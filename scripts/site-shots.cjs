@@ -41,14 +41,13 @@ app.whenReady().then(async () => {
     await js(`localStorage.setItem('lewilyn:The world of Corvane', ${JSON.stringify(world)}); location.reload();`).catch(() => {});
     await sleep(1500);
     await js(`await document.fonts.ready; await until('Open'); await click('Open', 3000);`);
-    await js(`await click('Home', 1500);`);
     await shot('desk.jpg');
     await shot('report.png', '.panel');
     await js(`await click('Holdings', 500);`); await shot('holdings.png', '.panel');
     await js(`await click('World', 500);`); await shot('world.png', '.panel');
     await js(`await click('Heralds', 500);`); await shot('heralds.png', '.panel');
-    await js(`await click('Report', 300); for (let i = 0; i < 3; i++) await click('−', 100);`); await shot('map.jpg', '.map');
-    await js(`await click('Home', 300); await click('Play the month', 2600);`); await shot('play.jpg', '.map');
+    await js(`await click('Report', 300); await click('−', 100);`); await shot('map.jpg', '.map');
+    await js(`await click('Play the month', 2600);`); await shot('play.jpg', '.map');
     app.exit(0);
   } catch (e) { console.log('FAILED: ' + String(e && e.message || e)); app.exit(1); }
 });

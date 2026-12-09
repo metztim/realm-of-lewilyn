@@ -2,7 +2,7 @@
 
 A deep, turn-based strategy game for people with little time. You head a house in a fantasy realm, write a month of orders in one sitting, seal them, and read the report when the courier returns. On a server the courier rides twice a week, so the game fits around a job and a family, and nobody is rushed.
 
-It is an old mechanic brought into a modern multiplayer game. Before the internet, people played vast strategy games by post: you mailed in a sheet of orders, a moderator ran the turn for hundreds of players, and weeks later a long report came back. The Realm of Lewilyn keeps what made those games good (simultaneous turns, written orders, a report per player, hidden information, diplomacy by letter, and days to think) and adds what the post never could: a painted map, a playback of each month, letters that arrive at once, a server that runs the turn on the hour, and a world anyone can join from a browser.
+It is an old mechanic brought into a modern multiplayer game. Before the internet, people played vast strategy games by post: you mailed in a sheet of orders, a moderator ran the turn for hundreds of players, and weeks later a long report came back. The Realm of Lewilyn keeps what made those games good (simultaneous turns, written orders, a report per player, hidden information, diplomacy by letter, and days to think) and adds what the post never could: a map in relief, a playback of each month, letters that arrive at once, a server that runs the turn on the hour, and a world anyone can join from a browser.
 
 There are two kinds of game. A closed chronicle has twelve houses, a last turn, and a winner; you play it alone against eleven houses run by the computer, or with up to eleven other people. A living world has no last turn: it keeps running on a game server, anyone can join at any time, and the map grows by a region for every house that settles. You can also keep a living world on your own computer and play it alone.
 
@@ -137,7 +137,7 @@ A living world is one persistent map that never closes. It differs from a closed
 
 ## The map, the playback, and paper
 
-The map is the main stage: painted terrain, the arms of each house on its forces and holdings, region names across the land, and blank parchment where nobody of your house has been. It zooms and pans with the mouse or with two fingers.
+The map is the main stage: the land in lit relief, by day or by night, the arms of each house on its forces and holdings, region names across the land, and mist where nobody of your house has been. It zooms and pans with the mouse or with two fingers, and a right drag turns it. The turn packet prints a flat painted sheet of the same land, and a machine without WebGL 2 shows that sheet as its map.
 
 When the courier returns, **Watch the month** plays the month back on the map: the marches your house made or witnessed, then each battle, capture, and cleared lair in turn, with a line of text for each. The written report is still the full account, and any past report can be played again from the Report tab.
 
@@ -187,7 +187,7 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 | `src/engine/ai.ts` | The computer-run houses and the stewards of absent players. |
 | `src/net/protocol.ts` | The shapes the server and the game exchange, and the courier's timetable. |
 | `server/` | The game server: plain Node HTTP with no dependencies, JSON files on disk, and seats held by a key that is stored hashed. |
-| `src/ui/` | The interface in Preact: start screen, lobby, painted map with playback, report, orders desk, holdings, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
+| `src/ui/` | The interface in Preact: start screen, lobby, relief map with playback, report, orders desk, holdings, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
 | `electron/` | The desktop shell. The page runs sandboxed and reaches save files through a four-call bridge. |
 | `site/` | The game's page, a single HTML file that lists the servers in `servers.json` and the worlds on each. |
 | `deploy/` | What a host needs to keep the server running on a Mac. |
