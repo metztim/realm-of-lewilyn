@@ -19,7 +19,7 @@
     "server:bundle": "vite build && esbuild server/main.ts --bundle --platform=node --format=esm --outfile=dist-server/server.mjs",
     "test:mp": "tsx scripts/mp.ts",
     "fuzz": "tsx scripts/fuzz.ts",
-    "site:publish": "rm -rf ../timmetz-nl/public/realm-of-lewilyn && mkdir -p ../timmetz-nl/public/realm-of-lewilyn && cp -R site/index.html site/img ../timmetz-nl/public/realm-of-lewilyn/"
+    "site:publish": "rm -rf ../timmetz-nl/public/realm-of-lewilyn && mkdir -p ../timmetz-nl/public/realm-of-lewilyn && cp -R site/index.html site/img site/fonts ../timmetz-nl/public/realm-of-lewilyn/"
   },
   "devDependencies": {
     "@electron/packager": "^18.3.6",
