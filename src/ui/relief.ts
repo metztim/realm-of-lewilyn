@@ -374,7 +374,7 @@ const FS = `#version 300 es
     ${VEIL}
     if (kind == 0 && g.x > uCols.x - .02 && g.x < uCols.z + .02 && g.y > uCols.y - .02 && g.y < uCols.w + .02) {
       vec2 d = min(fract(g), 1. - fract(g)), fw = fwidth(g), cell = floor(g); float px = min(d.x / fw.x, d.y / fw.y);
-      col = mix(col, uGrid, (1. - smoothstep(0., 1.3, px)) * uGridA * (1. - .85 * veil) * (1. - smoothstep(.12, .3, max(fw.x, fw.y))));
+      col = mix(col, uGrid, (1. - smoothstep(0., 1.3, px)) * uGridA * (1. - smoothstep(.1, .75, veil)) * (1. - smoothstep(.12, .3, max(fw.x, fw.y))));
       if (cell == uHover) col = mix(col, vec3(1., .86, .4), .1 + .55 * (1. - smoothstep(0., 3., px)));
       if (cell == uSpot) col = mix(col, vec3(.95, .68, .14), .22 + .7 * (1. - smoothstep(1.5, 3.5, px)));
       if (cell == uSel) { col = mix(col, vec3(1., .97, .9), 1. - smoothstep(2.5, 4., px)); col = mix(col, vec3(.01, .014, .03), 1. - smoothstep(.8, 1.6, px)); }
