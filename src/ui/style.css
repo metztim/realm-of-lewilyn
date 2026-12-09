@@ -154,6 +154,10 @@ a.coord { text-decoration: underline dotted; }
 /* the shelf */
 .menu { height: 100%; overflow-y: auto; }
 .menu-inner { max-width: 860px; margin: 0 auto; padding: 44px 24px 60px; }
+.menu-inner.home { display: flex; flex-direction: column; }
+.menu-inner.home .sec-join { order: 2; }
+.menu-inner.home .sec-begin { order: 3; }
+.menu-inner.home footer { order: 4; }
 .menu h1 { font-size: 46px; line-height: 1.1; }
 .menu .lede { font: 18px/1.55 var(--serif); color: #4b4336; margin: 10px 0 0; max-width: 680px; }
 .menu h2 { font-size: 22px; margin: 34px 0 12px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }

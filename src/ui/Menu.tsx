@@ -165,7 +165,9 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
     catch (e) { setConn(null); setConnErr(said(e, 'The server did not answer.')); }
     setAsking(false);
   };
-  useEffect(() => { refresh(); homeServer().then(h => { if (h) { setServer(h); setMode('shared'); connect(h); } }); }, []);
+  // A page that came from a game server leads with that server's worlds, and a link ending in #join=CODE opens that world's form.
+  const [home, setHome] = useState(false);
+  useEffect(() => { refresh(); homeServer().then(h => { if (h) { setHome(true); setServer(h); setMode('shared'); connect(h); const m = /join=([A-Za-z0-9]{6})/.exec(location.hash); if (m) setJoining(m[1].toUpperCase()); } }); }, []);
 
   const start = async () => {
     const taken = new Set((list || []).map(s => s.file));
@@ -216,7 +218,7 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
 
   return (
     <div class="menu">
-      <div class="menu-inner">
+      <div class={`menu-inner ${home ? 'home' : ''}`}>
         <header>
           <h1>The Realm of Lewilyn</h1>
           <p class="lede">A strategy game played by courier. Write a month of orders for your house, seal them, and read what came of it when the courier returns: tomorrow, or next week. One sitting a turn. Play a closed chronicle of twelve houses, or settle in a living world that has no last turn and grows with every house that joins it.</p>
@@ -243,7 +245,7 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
           </section>
         )}
 
-        <section>
+        <section class="sec-begin">
           <h2>Begin a chronicle</h2>
           <div class="form">
             <div class="row start"><span class="lbl">Table</span>
@@ -310,8 +312,8 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
           </div>
         </section>
 
-        <section>
-          <h2>Join a shared chronicle or a living world</h2>
+        <section class="sec-join">
+          <h2>{home ? 'Worlds on this server' : 'Join a shared chronicle or a living world'}</h2>
           <div class="form">
             {serverRow}
             {serverNote}

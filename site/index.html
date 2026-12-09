@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Realm of Lewilyn</title>
+<meta name="description" content="A slow fantasy strategy game played in monthly turns. Head a house in a realm whose throne stands empty, in a living world that never ends. Free and open source.">
+<meta property="og:title" content="The Realm of Lewilyn">
+<meta property="og:description" content="A slow fantasy strategy game played in monthly turns, in a living world that never ends.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://timmetz.nl/realm-of-lewilyn/desk.png">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 4h22v12c0 7-5 10.500-11 13C10 26.500 5 23 5 16z' fill='%238c2f23'/%3E%3Cpath d='M16 9v13M10.500 14.500h11' stroke='%23f4eee0' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+:root {
+  --paper: #f4eee0; --paper2: #ebe3d1; --desk: #e2d8c2; --line: #cfc3a8; --ink: #2c2620; --soft: #6f6558;
+  --wax: #8c2f23; --wax2: #6f2219; --good: #3f6b3a; --gold: #b8862b;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--desk); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--wax); }
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; }
+p { margin: 0 0 14px; }
+.wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+.muted { color: var(--soft); }
+
+/* buttons and pills: the label is trimmed to cap height and centered in a fixed-height shape */
+.btn { height: 44px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: 600 15px/1 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.btn > span, .pill > span { display: block; text-box: trim-both cap alphabetic; }
+.btn:hover { background: #fffaf0; border-color: #b9ab8c; }
+.btn.seal { background: var(--wax); border-color: var(--wax2); color: #fff6ea; }
+.btn.seal:hover { background: var(--wax2); border-color: var(--wax2); }
+.btn.small { height: 36px; padding: 0 14px; font-size: 14px; }
+.pill { height: 22px; padding: 0 9px; display: inline-flex; align-items: center; border-radius: 11px; background: var(--paper2); border: 1px solid var(--line); font: 600 11px/1 var(--sans); color: var(--soft); white-space: nowrap; }
+.pill.gold { color: #7a5a17; border-color: #dcc48f; background: #f3e6c2; }
+.pill.good { color: var(--good); border-color: #a9c2a4; background: #e6eedd; }
+
+header.top { padding: 72px 0 36px; }
+.crest { display: block; width: 44px; height: 44px; margin-bottom: 22px; }
+h1 { font-size: 64px; line-height: 1.05; letter-spacing: -0.5px; }
+.lede { font: 22px/1.5 var(--serif); color: #4b4336; max-width: 720px; margin: 18px 0 28px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+figure { margin: 0; }
+.shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 40px rgba(60, 45, 20, 0.18); }
+figcaption { font-size: 13px; color: var(--soft); margin-top: 10px; }
+
+section { padding: 44px 0 8px; }
+h2 { font-size: 30px; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.points { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
+.point { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+.point h3 { font-size: 20px; margin-bottom: 6px; }
+.point p { margin: 0; color: #4b4336; font-size: 15px; }
+
+.server { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
+.server-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.server-head h3 { font-size: 22px; }
+.server .meta { font-size: 14px; color: var(--soft); margin: 4px 0 0; }
+.world { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; border-top: 1px solid var(--line); margin-top: 16px; padding-top: 16px; }
+.world .grow { flex: 1 1 320px; min-width: 0; }
+.world-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.world b { font: 600 18px/1.3 var(--serif); }
+.world .line { font-size: 14px; color: var(--soft); margin: 2px 0 0; }
+.world .line strong { color: var(--ink); font-weight: 600; }
+.quiet { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; font-size: 14px; color: var(--soft); }
+
+ol.steps { padding-left: 22px; margin: 0 0 14px; }
+ol.steps li { margin-bottom: 12px; }
+pre { background: #2c2620; color: #f4eee0; border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 8px 0 0; }
+code { font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--paper2); border-radius: 4px; padding: 1px 5px; }
+pre code { background: none; padding: 0; font-size: inherit; }
+footer { padding: 40px 0 56px; font-size: 14px; color: var(--soft); }
+footer p { margin: 0 0 6px; }
+
+@media (max-width: 720px) {
+  header.top { padding: 44px 0 28px; }
+  h1 { font-size: 42px; }
+  .lede { font-size: 19px; }
+  h2 { font-size: 25px; }
+  .points { grid-template-columns: 1fr; }
+  .world .btn { width: 100%; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <svg class="crest" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4h22v12c0 7-5 10.500-11 13C10 26.500 5 23 5 16z" fill="#8c2f23"/><path d="M16 9v13M10.500 14.500h11" stroke="#f4eee0" stroke-width="3"/></svg>
+    <h1>The Realm of Lewilyn</h1>
+    <p class="lede">A slow strategy game played in monthly turns. The High Warden is dead, the Tide Throne stands empty, and you head one of the houses left to settle what comes next. Write your orders, seal them, and read what came of them when the courier returns.</p>
+    <div class="cta">
+      <a class="btn seal" href="#worlds"><span>Join a running world</span></a>
+      <a class="btn" href="https://github.com/metztim/realm-of-lewilyn"><span>Get the game on GitHub</span></a>
+    </div>
+  </header>
+
+  <figure>
+    <img class="shot" src="desk.png" width="1440" height="900" alt="The game's desk: a painted map of explored land on the left, and the month's written report for House Corvane on the right.">
+    <figcaption>The desk: the map as your house knows it, and the report the courier brought back.</figcaption>
+  </figure>
+
+  <section>
+    <h2>How it plays</h2>
+    <div class="points">
+      <div class="point"><h3>One sitting a turn</h3><p>A turn is one month in the realm. You read a long written report, give your house its orders, and seal them. The courier rides twice a week, so the game fits around a life.</p></div>
+      <div class="point"><h3>A world that never ends</h3><p>A living world has no last turn and no winner. Each year the heralds count every house by realm, arms, deeds, and trade, write the year into the annals, and begin again.</p></div>
+      <div class="point"><h3>The map grows with its people</h3><p>Every house that settles brings a new region with it, stitched onto the frontier. There is always unknown country past the edge of your map.</p></div>
+      <div class="point"><h3>Four ways to play a house</h3><p>Rule a walled town as a warden, lead a company from a castle as a captain, keep a hall of gifted characters, or wander as a hero band with no land at all.</p></div>
+      <div class="point"><h3>Contests inside the endless game</h3><p>Hunts, crusades, fairs, tourneys, and wagers open for a few months and end with a victor and a purse. Pledge to the ones you like and ignore the rest.</p></div>
+      <div class="point"><h3>Free and open source</h3><p>The game is MIT licensed. Play in a browser on someone's server, run it alone on your own computer, or host a world for your friends.</p></div>
+    </div>
+  </section>
+
+  <section id="worlds">
+    <h2>Worlds you can join</h2>
+    <p class="muted">These are the game servers people have listed. The list below asks each one for its worlds as you load this page. Joining takes a name for yourself and a name for your house.</p>
+    <div id="servers"><p class="muted">Asking the servers for their worlds.</p></div>
+  </section>
+
+  <section>
+    <h2>Host your own world</h2>
+    <p>Anyone can run a server. It is plain Node with no database: every world is two JSON files in a folder.</p>
+    <ol class="steps">
+      <li>Get the code and start the server. It builds the game and serves it to browsers on port 5184.
+        <pre><code>git clone https://github.com/metztim/realm-of-lewilyn.git
+cd realm-of-lewilyn
+npm install
+npm run server</code></pre></li>
+      <li>Open <code>http://localhost:5184</code>, choose "With others" and "A living world", and found the first house. For play over the internet, put the server behind a reverse proxy or tunnel that serves HTTPS. The <a href="https://github.com/metztim/realm-of-lewilyn#playing-with-others">README</a> covers the settings, keeping the server running, and updating a world that is already going.</li>
+      <li>List it here. Add your server to <a href="https://github.com/metztim/realm-of-lewilyn/blob/master/servers.json"><code>servers.json</code></a> with a pull request, or fill in the <a href="https://github.com/metztim/realm-of-lewilyn/issues/new?template=list-a-server.yml">listing form</a>. Once it is merged, your worlds show up on this page.</li>
+    </ol>
+  </section>
+
+  <footer>
+    <p>The Realm of Lewilyn is an original design in the play-by-mail tradition, made by <a href="https://timmetz.nl">Tim Metz</a> with Claude.</p>
+    <p><a href="https://github.com/metztim/realm-of-lewilyn">Source on GitHub</a> · MIT license</p>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const LIST = 'https://raw.githubusercontent.com/metztim/realm-of-lewilyn/master/servers.json';
+  const FALLBACK = [{ name: 'The home server', url: 'https://macmini.tailb71b6e.ts.net', host: 'Tim Metz', note: 'The original running world. The courier rides on Monday and Thursday.', original: true }];
+  const box = document.getElementById('servers');
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+  const pill = (text, tone) => { const p = el('span', 'pill' + (tone ? ' ' + tone : '')); p.append(el('span', '', text)); return p; };
+  const get = async (url, ms = 8000) => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); try { const r = await fetch(url, { signal: c.signal }); if (!r.ok) throw new Error(String(r.status)); return await r.json(); } finally { clearTimeout(t); } };
+  const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const list = a => a.length < 2 ? a.join('') : a.length === 2 ? a.join(' and ') : a.slice(0, -1).join(', ') + ', and ' + a[a.length - 1];
+  const pace = g => g.days && g.days.length ? 'Courier rides ' + list(g.days.map(d => DAYS[d])) : g.cadenceH >= 168 ? 'One turn a week' : g.cadenceH >= 72 ? 'One turn every three days' : g.cadenceH > 0 ? 'One turn a day' : 'Untimed';
+  const when = t => new Date(t).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' });
+  const until = t => { const m = Math.max(0, Math.round((t - Date.now()) / 60000)), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60); return d ? `${d} d ${h} h` : h ? `${h} h ${m % 60} min` : `${m} min`; };
+  const safeUrl = u => { try { const x = new URL(u); return x.protocol === 'https:' ? x.origin : ''; } catch { return ''; } };
+
+  function world(server, g) {
+    const row = el('div', 'world'), main = el('div', 'grow'), head = el('div', 'world-head');
+    head.append(el('b', '', g.name));
+    if (g.world) head.append(pill('Living world', 'gold'));
+    if (g.locked) head.append(pill('Needs the word'));
+    main.append(head);
+    const players = g.seats.length;
+    const facts = g.status === 'lobby' ? `In the lobby, ${players} at the table.`
+      : g.world ? `${g.date}. ${g.regions} regions, ${g.houses} houses, ${players === 1 ? '1 with a player' : players + ' with a player'}.`
+      : `${g.date}, turn ${g.turn} of ${g.maxTurns}. ${players} at the table.`;
+    main.append(el('p', 'line', facts));
+    if (g.status === 'running' && g.nextAt > 0) {
+      const p = el('p', 'line'); p.append(pace(g) + '. Next: ');
+      p.append(el('strong', '', when(g.nextAt)), ` your time, in ${until(g.nextAt)}.`);
+      main.append(p);
+    }
+    row.append(main);
+    const room = g.status === 'lobby' || (g.status === 'running' && (g.world || g.open.length > 0));
+    if (room) { const a = el('a', 'btn seal small'); a.href = `${server}/#join=${g.id}`; a.append(el('span', '', g.world ? 'Settle here' : g.status === 'lobby' ? 'Join' : 'Take a house')); row.append(a); }
+    return row;
+  }
+
+  async function card(s) {
+    const url = safeUrl(s.url); if (!url) return null;
+    const c = el('div', 'server'), head = el('div', 'server-head');
+    head.append(el('h3', '', String(s.name || url).slice(0, 60)));
+    if (s.original) head.append(pill('The original world', 'good'));
+    c.append(head);
+    c.append(el('p', 'meta', [s.host ? 'Hosted by ' + String(s.host).slice(0, 60) : '', String(s.note || '').slice(0, 200)].filter(Boolean).join(' · ')));
+    const body = el('div'); c.append(body);
+    body.append(el('p', 'quiet', 'Asking this server for its worlds.'));
+    get(url + '/api/games').then(games => {
+      body.textContent = '';
+      const shown = games.filter(g => g.status !== 'over').sort((a, b) => (b.world - a.world) || b.seats.length - a.seats.length);
+      if (!shown.length) body.append(el('p', 'quiet', 'This server has no world running right now.'));
+      for (const g of shown.slice(0, 12)) body.append(world(url, g));
+    }).catch(() => { body.textContent = ''; body.append(el('p', 'quiet', 'This server is not answering right now. Try again later.')); });
+    return c;
+  }
+
+  (async () => {
+    let servers = FALLBACK;
+    try { const l = await get(LIST, 6000); if (Array.isArray(l) && l.length) servers = l; } catch { /* the list could not be read: show the original world */ }
+    servers = servers.slice().sort((a, b) => (b.original ? 1 : 0) - (a.original ? 1 : 0)).slice(0, 60);
+    box.textContent = '';
+    for (const s of servers) { const c = await card(s); if (c) box.append(c); }
+    if (!box.children.length) box.append(el('p', 'muted', 'No servers are listed yet.'));
+  })();
+})();
+</script>
+</body>
+</html>

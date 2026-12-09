@@ -4,6 +4,8 @@ A turn-based strategy game for the desktop, played by courier. You write a month
 
 There are two kinds of game. A closed chronicle has twelve houses, a last turn, and a winner; you play it alone against eleven houses run by the computer, or with up to eleven other people. A living world has no last turn: it keeps running on a game server, anyone can join at any time, and the map grows by a region for every house that settles. You can also keep a living world on your own computer and play it alone.
 
+The game's page, with the worlds you can join right now, is at [timmetz.nl/realm-of-lewilyn](https://timmetz.nl/realm-of-lewilyn/).
+
 The game is an original design in the play-by-mail tradition, inspired by the game Legends. It is not affiliated with that game or its publishers and uses none of its names, setting, text, or art.
 
 ## Running the game

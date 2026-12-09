@@ -18,7 +18,8 @@
     "server:dev": "tsx server/main.ts",
     "server:bundle": "vite build && esbuild server/main.ts --bundle --platform=node --format=esm --outfile=dist-server/server.mjs",
     "test:mp": "tsx scripts/mp.ts",
-    "fuzz": "tsx scripts/fuzz.ts"
+    "fuzz": "tsx scripts/fuzz.ts",
+    "site:publish": "mkdir -p ../timmetz-nl/public/realm-of-lewilyn && cp site/index.html site/desk.png ../timmetz-nl/public/realm-of-lewilyn/"
   },
   "devDependencies": {
     "@electron/packager": "^18.3.6",
@@ -31,5 +32,6 @@
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
   },
-  "productName": "The Realm of Lewilyn"
+  "productName": "The Realm of Lewilyn",
+  "homepage": "https://timmetz.nl/realm-of-lewilyn/"
 }
