@@ -3,6 +3,7 @@ import type { Game, Report } from '../engine';
 import { Btn, useUI } from './ctx';
 import { glassOf } from './art';
 import { Icon } from './Act';
+import { INK, V, hash, makeIso, tone, type Kids } from './iso';
 
 // A battle from the report, played back on a field. The clerks write down the line-up, what each round cost
 // each side, and which companies broke; the picture is drawn from those lines and from nothing else.
@@ -74,30 +75,45 @@ function framesOf(F: Fight): Frame[] {
   return frames;
 }
 
-const W = 720, H = 860, S = 1.7, MID = 465;
-function Company(p: { u: Unit; n: number; n0: number; per: number; glass: string; x: number; y: number; ran: boolean; out: boolean; hit: boolean; flip: boolean }) {
-  const cols = 6, hero = p.n0 === 0, full = Math.max(1, Math.min(24, Math.ceil(p.n0 / p.per))), alive = hero ? (p.out ? 0 : 1) : p.n > 0 ? Math.max(1, Math.min(full, Math.ceil(p.n / p.per))) : 0, figs = [];
-  const horse = /riders|knights/i.test(p.u.what), bow = /archers|wardens/i.test(p.u.what), spear = /spearmen|militia|riders/i.test(p.u.what);
+const W = 720, H = 860, MID = 440, S = 1.7;
+// the ground of the field, and the same ground at the size of a soldier, measured from where a company stands
+const G = makeIso(W / 2, MID, 1), J = makeIso(0, 0, S);
+const f1 = (n: number) => n.toFixed(1);
+/** A horse under its rider, seen from behind when it faces up the field and from the front when it faces down. */
+function mount(x: number, y: number, up: boolean, n: number) {
+  const coat = tone(V('wood'), n % 3 ? -6 : 22), head = <ellipse key="h" cx={f1(x)} cy={f1(y - (up ? 9.6 : 3) * S)} rx={1.7 * S} ry={2.3 * S} fill={coat} stroke={INK} stroke-width="0.8" />;
+  return (
+    <g key="horse">
+      <ellipse cx={f1(x + 3)} cy={f1(y)} rx={5.4 * S} ry={2.4 * S} fill={V('shade')} opacity="0.22" />
+      {[-1.9, 1.9].map(a => <path key={a} d={`M${f1(x + a * S)},${f1(y - 2.6 * S)} V${f1(y)}`} stroke={INK} stroke-width="1.5" stroke-linecap="round" />)}
+      {up && head}
+      <rect x={f1(x - 2.7 * S)} y={f1(y - 8.4 * S)} width={5.4 * S} height={6.2 * S} rx={2.4 * S} fill={coat} stroke={INK} stroke-width="0.8" />
+      <path d={`M${f1(x)},${f1(y - 8.2 * S)} h${f1(0.3 * S)} a${2.4 * S},${2.4 * S} 0 0 1 ${2.4 * S},${2.4 * S} v${1.4 * S} a${2.4 * S},${2.4 * S} 0 0 1 ${-2.4 * S},${2.4 * S} h${f1(-0.3 * S)} Z`} fill={V('shade')} opacity="0.2" />
+      {!up && head}
+    </g>
+  );
+}
+/** One company: its soldiers in ranks, the fallen left where they stood, a banner if a leader is with them, and the count behind. */
+function Company(p: { u: Unit; n: number; n0: number; per: number; glass: string; x: number; y: number; ran: boolean; out: boolean; hit: boolean; fight: boolean; up: boolean }) {
+  const cols = 6, hero = p.n0 === 0, full = Math.max(1, Math.min(24, Math.ceil(p.n0 / p.per))), alive = hero ? (p.out ? 0 : 1) : p.n > 0 ? Math.max(1, Math.min(full, Math.ceil(p.n / p.per))) : 0, figs: [number, Kids][] = [];
+  const horse = /riders|knights/i.test(p.u.what), bow = /archers|wardens/i.test(p.u.what), spear = /spearmen|militia|riders/i.test(p.u.what), rows = Math.ceil(full / cols), back = p.up ? 1 : -1, CW = horse ? 22 : 19, RH = horse ? 19 : 14;
   for (let i = 0; i < full; i++) {
-    const r = Math.floor(i / cols), k = i % cols, fx = (p.flip ? -1 : 1) * (-r * 15), fy = (k - (cols - 1) / 2) * 11.5, dead = i >= alive;
-    figs.push(dead
-      ? <path key={i} d={`M${fx - 5},${fy + 2} h10`} stroke="var(--sc-lead)" stroke-width="2.4" stroke-linecap="round" opacity="0.32" />
+    const r = Math.floor(i / cols), k = i % cols, x = (k - (Math.min(cols, full) - 1) / 2) * CW, y = back * r * RH, dead = i >= alive, [wx, wy] = J.world(x, y);
+    figs.push([y + k * 0.01, dead
+      ? <ellipse key={i} cx={f1(x)} cy={f1(y - 1)} rx="6.4" ry="2.8" fill={p.glass} stroke={INK} stroke-width="0.6" opacity="0.42" />
       : (
-        <g key={i} transform={`translate(${fx} ${fy})`}>
-          {horse && <ellipse cx="0" cy="1" rx="7" ry="3.4" fill="var(--sc-wood)" stroke="var(--sc-lead)" stroke-width="1" />}
-          {spear && <path d={`M${p.flip ? -4 : 4},-17 V2`} stroke="var(--sc-lead)" stroke-width="1.2" />}
-          {bow && <path d={`M${p.flip ? -4 : 4},-12 q${p.flip ? -5 : 5},5 0,10`} fill="none" stroke="var(--sc-lead)" stroke-width="1.2" />}
-          <path d="M-3.2,2 l0.9,-6.6 q2.3,-2.2 4.6,0 l0.9,6.6 Z" fill={p.glass} stroke="var(--sc-lead)" stroke-width="1" />
-          <circle cx="0" cy="-7.6" r="2.6" fill="var(--sc-skin)" stroke="var(--sc-lead)" stroke-width="1" />
-        </g>));
+        <g key={i}>
+          {horse && mount(x, y, p.up, i)}
+          {J.man('m', wx, wy, p.glass, { spear, z: horse ? 6.6 : 0, s: horse ? 0.92 : 1, bob: p.fight, n: i })}
+          {bow && <path d={`M${f1(x + 4.6 * S)},${f1(y - 10.5 * S)} q${4.2 * S},${4.4 * S} 0,${8.8 * S}`} fill="none" stroke={INK} stroke-width="1.2" />}
+        </g>)]);
   }
+  const [lx, ly] = J.world(-Math.min(cols, full) * CW / 2 - 9, back * 3), ty = p.up ? rows * RH + 14 : -(rows - 1) * RH - (horse ? 34 : 26) * S / 1.7 - 12;
   return (
     <g class={`company ${p.ran ? 'ran' : ''} ${p.out && !p.ran ? 'gone' : ''} ${p.hit ? 'hit' : ''}`} style={{ transform: `translate(${p.x}px, ${p.y}px)` }}>
-      <g transform={`scale(${S})`}>
-        <g class="company-in">{figs}</g>
-        {p.u.leader && !p.out && <g transform={`translate(${p.flip ? 18 : -18} -30)`}><path d="M0,0 V-20 H14 L10,-15 L14,-10 H0" fill="var(--sc-gold)" stroke="var(--sc-lead)" stroke-width="1.3" stroke-linejoin="round" /></g>}
-      </g>
-      <text x={(p.flip ? 1 : -1) * ((Math.ceil(full / cols) - 1) * 15 * S + 30)} y="6" class="company-n" text-anchor="middle">{p.n > 0 ? p.n : ''}</text>
+      <g class="company-in">{figs.sort((a, b) => a[0] - b[0]).map(x => x[1])}</g>
+      {p.u.leader && !p.out && J.flag('lead', lx, ly, 0, 20, V('gold'), true)}
+      <text x="0" y={f1(ty + 6)} class="company-n" text-anchor="middle">{p.n > 0 ? p.n : ''}</text>
     </g>
   );
 }
@@ -124,25 +140,59 @@ export function BattleScene(p: { rep: number; i: number }) {
   const f = frames[at], U = F.units, met = at > 0 && /^Round|field/.test(f.label), over = at === frames.length - 1;
   const [ga, pa] = sideGlass(g, F.names[0], '#c2262e'), [gd, pd] = sideGlass(g, F.names[1], '#2456cc'), glass = [ga === gd ? '#c2262e' : ga, gd];
   const most = Math.max(1, ...U.map(u => u.n)), per = Math.max(10, Math.ceil(most / 24 / 5) * 5);
-  const place = (u: Unit, i: number): [number, number] => {
-    const mine = U.filter(x => x.side === u.side), frontN = mine.filter(x => f.front[U.indexOf(x)]), k = frontN.indexOf(u), dir = u.side ? 1 : -1;
-    if (k >= 0) { const gap = Math.min(128, 560 / Math.max(1, frontN.length)), y = MID + (k - (frontN.length - 1) / 2) * gap; return [W / 2 + dir * (met ? (F.walls && u.side ? 92 : 46) : 128), y]; }
-    const back = mine.filter(x => !f.front[U.indexOf(x)]), b = back.indexOf(u), gap = Math.min(128, 560 / Math.max(1, back.length));
-    return [W / 2 + dir * 268, MID + (b - (back.length - 1) / 2) * gap];
+  // the attackers come up from the foot of the picture; the defenders stand at its head, behind their wall if they have one
+  const place = (u: Unit): [number, number] => {
+    const mine = U.filter(x => x.side === u.side), frontN = mine.filter(x => f.front[U.indexOf(x)]), k = frontN.indexOf(u), dir = u.side ? -1 : 1;
+    if (k >= 0) { const gap = Math.min(134, 640 / Math.max(1, frontN.length)); return [W / 2 + (k - (frontN.length - 1) / 2) * gap, MID + dir * (met ? (F.walls && u.side ? 66 : 34) : 104)]; }
+    const back = mine.filter(x => !f.front[U.indexOf(x)]), b = back.indexOf(u), gap = Math.min(134, 640 / Math.max(1, back.length));
+    return [W / 2 + (b - (back.length - 1) / 2) * gap, MID + dir * 214];
   };
+  const hW = (9 + F.walls * 3.4) * S, stoneW = F.walls >= 2, wc = stoneW ? V('stone') : tone(V('wood'), 8), WY = MID - 16, WX = 46, WL = W - 92;
+  const missiles = at > 0 && /missile/i.test(f.label), company = (u: Unit, i: number) => { const [x, y] = place(u); return <Company key={`${u.side}-${u.slot}`} u={u} n={f.n[i]} n0={u.n} per={per} glass={glass[u.side]} x={x} y={y} ran={f.ran[i]} out={f.out[i]} hit={at > 0 && f.loss[u.side] > 0 && f.front[i] && !f.out[i]} fight={met && !over && f.front[i] && !f.out[i]} up={u.side === 0} />; };
+  const edge: [number, number, number][] = [];
+  for (let i = 0; i < 260 && edge.length < 30; i++) { const sx = -200 + hash(i, 3, 7) * (W + 400), sy = 130 + hash(i, 4, 7) * (H - 150), side = Math.min(sx, W - sx); if (side < -14 || (side > 16 && side < 84 && Math.abs(sy - MID) > 96) || (sy > MID + 318 && side > 16)) edge.push([sx, sy, hash(i, 5, 7)]); }
+  edge.sort((a, b) => a[1] - b[1]);
   const winner = F.atkWon ? 0 : 1, yours = pa === P.id ? 0 : pd === P.id ? 1 : -1;
   return (
     <div class="scene battle">
       <div class="scene-stage field">
         <svg class="battle-pic" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={F.title}>
-          <defs><linearGradient id="bt-sky" gradientUnits="userSpaceOnUse" x1="0" y1="-80" x2="0" y2="150"><stop offset="0" stop-color="var(--sc-sky1)" /><stop offset="1" stop-color="var(--sc-sky2)" /></linearGradient></defs>
-          <rect x="-3000" y="-3000" width="7000" height="3150" fill="url(#bt-sky)" />
-          {[-1, 0, 1].map(i => <path key={i} transform={i ? `translate(${i < 0 ? 0 : 2 * W} 0) scale(-1 1)` : undefined} d="M0,150 Q120,96 240,138 T480,126 T720,112 V160 H0 Z" fill="var(--sc-far)" stroke="var(--sc-lead)" stroke-width="2" />)}
-          <rect x="-3000" y="150" width="7000" height="4000" fill="var(--sc-grass)" /><path d="M-3000,150 H4000" stroke="var(--sc-lead)" stroke-width="2" />
-          {Array.from({ length: 34 }, (_, i) => <path key={i} d={`M${(i * 137) % W},${190 + ((i * 71) % (H - 240))} q4,-9 8,0`} fill="none" stroke="var(--sc-grass2)" stroke-width="2" />)}
-          {F.walls > 0 && <g><rect x={W / 2 + 18} y="170" width={10 + F.walls * 4} height={H - 190} fill="var(--sc-stone)" stroke="var(--sc-lead)" stroke-width="2" />{Array.from({ length: Math.floor((H - 190) / 42) }, (_, i) => <rect key={i} x={W / 2 + 14} y={176 + i * 42} width={18 + F.walls * 4} height="13" fill="var(--sc-stone2)" stroke="var(--sc-lead)" stroke-width="1.5" />)}</g>}
-          {U.map((u, i) => { const [x, y] = place(u, i); return <Company key={`${u.side}-${u.slot}`} u={u} n={f.n[i]} n0={u.n} per={per} glass={glass[u.side]} x={x} y={y} ran={f.ran[i]} out={f.out[i]} hit={at > 0 && f.loss[u.side] > 0 && f.front[i] && !f.out[i]} flip={u.side === 1} />; })}
-          {met && !over && <g key={at} class="clash"><path transform={`translate(${W / 2 + (F.walls ? 6 : 0)} ${MID}) scale(1.5)`} d="M0,-40 l10,22 l24,-4 l-16,18 l12,22 l-24,-10 l-18,18 l2,-26 l-22,-12 l24,-6 Z" fill="var(--sc-gold)" stroke="var(--sc-lead)" stroke-width="2" stroke-linejoin="round" /></g>}
+          <defs>
+            <linearGradient id="bt-haze" gradientUnits="userSpaceOnUse" x1="0" y1="-120" x2="0" y2="260"><stop offset="0" stop-color={V('haze')} stop-opacity="0.85" /><stop offset="1" stop-color={V('haze')} stop-opacity="0" /></linearGradient>
+            <radialGradient id="bt-cloud"><stop offset="0" stop-color={V('shade')} stop-opacity="0.2" /><stop offset="1" stop-color={V('shade')} stop-opacity="0" /></radialGradient>
+          </defs>
+          <rect x="-3000" y="-3000" width="7000" height="7000" fill={V('grass')} />
+          {Array.from({ length: 22 }, (_, i) => { const [x, y] = G.world(-200 + hash(i, 1, 8) * (W + 400), -100 + hash(i, 2, 8) * (H + 200)), d = 60 + hash(i, 3, 8) * 120; return G.patch('gp' + i, x - d / 2, y - d / 2, d, d * (0.6 + hash(i, 4, 8) * 0.6), i % 2 ? V('grass2') : tone(V('grass'), -9), { sw: 0, op: 0.5 }); })}
+          {Array.from({ length: 60 }, (_, i) => { const x = -100 + hash(i, 5, 8) * (W + 200), y = 20 + hash(i, 6, 8) * (H - 40); return <path key={'tf' + i} d={`M${x.toFixed(0)},${y.toFixed(0)} l2,-5 l1.5,5 l2.5,-4`} fill="none" stroke={tone(V('grass'), -22)} stroke-width="0.9" opacity="0.6" />; })}
+          <ellipse cx={W / 2} cy={MID} rx="350" ry="74" fill={V('soil')} opacity="0.3" />
+          {edge.map(([sx, sy, r], i) => { const [x, y] = G.world(sx, sy); return r > 0.86 ? G.rock('rk' + i, x, y, 11 + r * 9, 9 + r * 12, V('rock'), { n: i, sides: 5 }) : G.tree('tr' + i, x, y, 1.5 + r * 0.8, r > 0.4, i); })}
+          {U.map((u, i) => u.side === 1 && company(u, i))}
+          {F.walls > 0 && (
+            <g>
+              <rect x={WX - 6} y={WY - 3} width={WL + 12} height="9" rx="4" fill={V('shade')} opacity="0.22" />
+              <rect x={WX} y={WY - hW - 9} width={WL} height="9" fill={tone(wc, 24)} stroke={INK} stroke-width="0.8" />
+              <rect x={WX} y={WY - hW} width={WL} height={hW} fill={tone(wc, -4)} stroke={INK} stroke-width="0.8" />
+              {stoneW
+                ? <>{Array.from({ length: Math.floor(hW / 7) }, (_, i) => <path key={'c' + i} d={`M${WX},${f1(WY - (i + 1) * 7)} h${WL}`} stroke={INK} stroke-width="0.7" opacity="0.2" />)}{Array.from({ length: Math.floor(WL / 17) }, (_, i) => <rect key={'m' + i} x={WX + 3 + i * 17} y={WY - hW - 6} width="9" height="6" fill={tone(wc, 6)} stroke={INK} stroke-width="0.8" />)}</>
+                : Array.from({ length: Math.floor(WL / 9) }, (_, i) => <path key={'p' + i} d={`M${WX + 9 + i * 9},${f1(WY - hW)} V${WY}`} stroke={INK} stroke-width="0.7" opacity="0.28" />)}
+              {stoneW && [WX - 4, WX + WL + 4].map(x => { const [wx, wy] = G.world(x, WY + 6); return G.tower('t' + x, wx - 13, wy - 13, 26, hW + 16, V('stone')); })}
+              <rect x={W / 2 - 34} y={WY - hW - 20} width="68" height={hW + 24} fill={tone(wc, -4)} stroke={INK} stroke-width="0.8" />
+              <rect x={W / 2 - 34} y={WY - hW - 30} width="68" height="10" fill={tone(wc, 24)} stroke={INK} stroke-width="0.8" />
+              {stoneW && [0, 1, 2, 3].map(i => <rect key={'g' + i} x={W / 2 - 31 + i * 17.6} y={WY - hW - 27} width="9.5" height="7" fill={tone(wc, 6)} stroke={INK} stroke-width="0.8" />)}
+              <path d={`M${W / 2 - 15},${WY + 4} v${f1(-hW * 0.62)} a15,15 0 0 1 30,0 v${f1(hW * 0.62)} Z`} fill={V('door')} stroke={INK} stroke-width="0.8" />
+              {[-28, 28].map(dx => { const [wx, wy] = G.world(W / 2 + dx, WY - hW - 25); return G.flag('f' + dx, wx, wy, 0, 22, glass[1]); })}
+            </g>)}
+          {U.map((u, i) => u.side === 0 && company(u, i))}
+          {missiles && Array.from({ length: 10 }, (_, i) => { const up = i % 2 === 0, x0 = W / 2 - 230 + hash(i, 1, 4) * 460, dx = (hash(i, 2, 4) - 0.5) * 70, y0 = MID + (up ? 90 : -100), dy = up ? -170 : 170, l = Math.hypot(dx, dy); return (
+            <g key={'ar' + i} class="arrow" style={`--dx:${dx.toFixed(0)}px;--dy:${dy}px;animation-delay:${-(i * 0.17).toFixed(2)}s`} pointer-events="none">
+              <path d={`M${f1(x0)},${y0} l${f1(dx / l * 18)},${f1(dy / l * 18)}`} stroke={INK} stroke-width="1.6" stroke-linecap="round" />
+            </g>); })}
+          {met && !over && <g key={at} class="clash"><path transform={`translate(${W / 2} ${MID - (F.walls ? 24 : 6)}) scale(1.5)`} d="M0,-40 l10,22 l24,-4 l-16,18 l12,22 l-24,-10 l-18,18 l2,-26 l-22,-12 l24,-6 Z" fill={V('gold')} stroke={INK} stroke-width="1.4" stroke-linejoin="round" /></g>}
+          <g pointer-events="none">
+            <ellipse class="cloud" cx="0" cy="300" rx="300" ry="130" fill="url(#bt-cloud)" /><ellipse class="cloud late" cx="0" cy="660" rx="340" ry="140" fill="url(#bt-cloud)" />
+            <rect x="-3000" y="-3000" width="7000" height="3200" fill="url(#bt-haze)" />
+            <g class="birds">{[[0, 0], [16, 9], [-13, 12]].map(([x, y], i) => <path key={i} class="bird" style={`animation-delay:${-i * 0.17}s`} d={`M${x - 5},${y} q2.5,-3.5 5,0 q2.5,-3.5 5,0`} fill="none" stroke={INK} stroke-width="1.2" stroke-linecap="round" />)}</g>
+          </g>
         </svg>
         <div class="scene-bar"><Btn small onClick={() => { ui.setTab('report'); ui.open({ k: 'map' }); }}>To the map</Btn><span class="scene-title">{F.title}</span></div>
         <div class="tallies">

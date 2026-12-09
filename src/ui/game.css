@@ -5,10 +5,11 @@
 /* ---------- the colours of the pictures, by day and by night ---------- */
 :root {
   --sc-lead: #121827; --sc-skin: #f1cfa6; --sc-plaster: #f6eedb; --sc-wood: #8a5a32; --sc-leaf: #37a873; --sc-pine: #1f8a5b;
-  --sc-roof1: #c2262e; --sc-roof2: #2456cc; --sc-roof3: #d9892b; --sc-stone: #cfd6de; --sc-stone2: #9aa5b5; --sc-gold: #f0b429;
-  --sc-smoke: rgba(86,96,122,.42); --sc-glow: #f7d774; --sc-folk: #f7d774; --sc-idle: #aab3c2; --sc-road: #e6d7b0; --sc-soil: #c9a877;
-  --sc-amethyst: #6b3fa0; --sc-sky1: #8fbaf0; --sc-sky2: #e4eefb; --sc-grass: #a5d48c; --sc-grass2: #c7e4aa; --sc-sun: #f7d774;
-  --sc-far: #8fb3a3; --sc-water: #6fa2f5; --sc-rock: #9aa5b5; --sc-field: #f0b429; --sc-field2: #dcc65c; --sc-fallow: #c9b98f; --sc-town: #ecdcb4;
+  --sc-roof1: #b8402f; --sc-roof2: #3d5fa8; --sc-roof3: #cf9645; --sc-stone: #d6d1c3; --sc-stone2: #a8a294; --sc-gold: #f0b429;
+  --sc-smoke: rgba(120,124,136,.5); --sc-glow: #f7d774; --sc-folk: #f7d774; --sc-idle: #aab3c2; --sc-road: #e6d7b0; --sc-soil: #c9a877;
+  --sc-amethyst: #6b3fa0; --sc-sky1: #8fbaf0; --sc-sky2: #e4eefb; --sc-grass: #a9cf86; --sc-grass2: #c3dd9f; --sc-sun: #f7d774;
+  --sc-far: #8fb3a3; --sc-water: #6fa2f5; --sc-rock: #a9a497; --sc-field: #e8b53a; --sc-field2: #d6c465; --sc-fallow: #c4b48a; --sc-town: #e3d2a8;
+  --sc-ink: #2a2433; --sc-shade: #1f2547; --sc-lit: #fff6dc; --sc-door: #3f2c1e; --sc-pane: #46506b; --sc-timber: #5b3b23; --sc-snow: #f6f9fb; --sc-haze: #eef3f6;
 }
 :root[data-theme="dark"] {
   --sc-lead: #0a0d14; --sc-skin: #e2bd94; --sc-plaster: #d6cfba; --sc-wood: #6e4526; --sc-leaf: #2c8f60; --sc-pine: #1a6f4a;
@@ -16,6 +17,7 @@
   --sc-smoke: rgba(200,210,230,.28); --sc-glow: #f7d774; --sc-folk: #f7d774; --sc-idle: #7d889d; --sc-road: #4f4a39; --sc-soil: #4a3a26;
   --sc-amethyst: #6b3fa0; --sc-sky1: #0b1230; --sc-sky2: #1f2c5c; --sc-grass: #163f2d; --sc-grass2: #1e5139; --sc-sun: #e6ebe2;
   --sc-far: #16233f; --sc-water: #2456cc; --sc-rock: #46527a; --sc-field: #b97f0a; --sc-field2: #8f7a1f; --sc-fallow: #4a4433; --sc-town: #37321f;
+  --sc-ink: #05070d; --sc-shade: #02040c; --sc-lit: #9fb2e6; --sc-door: #150e09; --sc-pane: #f7c95a; --sc-timber: #33200f; --sc-snow: #aebbd6; --sc-haze: #0b1230;
 }
 .city-pic.winter { --sc-grass: #e3eaef; --sc-grass2: #f3f7f9; --sc-field: #d9e0e5; --sc-field2: #e6ecf0; --sc-fallow: #d3dbe1; --sc-leaf: #9fb8ad; --sc-far: #b9c6d0; --sc-town: #e9e4d6; }
 :root[data-theme="dark"] .city-pic.winter { --sc-grass: #2a3550; --sc-grass2: #34405e; --sc-field: #3a4664; --sc-field2: #323d58; --sc-fallow: #2f3952; --sc-leaf: #3d5a52; --sc-far: #1b2542; --sc-town: #3a3a40; }
@@ -248,8 +250,40 @@
 .part .glow { fill: var(--amber); opacity: 0; filter: blur(9px); transition: opacity .15s; pointer-events: none; }
 .part:hover .glow, .part:focus-visible .glow { opacity: .4; }
 .part.on .glow { opacity: .62; }
-.smoke { animation: smoke 4s ease-in-out infinite alternate; }
-@keyframes smoke { from { opacity: .35; transform: translateY(3px); } to { opacity: 1; transform: translateY(-3px); } }
+/* the place is alive: smoke, pennons, trees, people, water, the mill, clouds, and birds all move a little */
+.puff { transform-box: fill-box; transform-origin: center; opacity: 0; animation: puff 5.1s linear infinite; }
+@keyframes puff { 0% { transform: translate(0, 0) scale(.45); opacity: 0; } 12% { opacity: .85; } 100% { transform: translate(13px, -40px) scale(2.5); opacity: 0; } }
+.flag { animation: flag 1.7s ease-in-out infinite alternate; }
+@keyframes flag { from { transform: skewY(-7deg) scaleX(1); } to { transform: skewY(8deg) scaleX(.86); } }
+.sway { animation: sway 5s ease-in-out infinite alternate; }
+@keyframes sway { from { transform: rotate(-1.7deg); } to { transform: rotate(1.7deg); } }
+.walk { animation: walk 12s ease-in-out infinite; }
+@keyframes walk { 0%, 6% { transform: translate(0, 0); } 44%, 56% { transform: translate(var(--dx), var(--dy)); } 94%, 100% { transform: translate(0, 0); } }
+.bob { animation: bob .8s ease-in-out infinite alternate; }
+@keyframes bob { from { transform: translateY(0); } to { transform: translateY(-1.6px); } }
+.graze { animation: graze 9s ease-in-out infinite alternate; }
+@keyframes graze { from { transform: translate(-5px, -1px); } to { transform: translate(6px, 2px); } }
+.hoist { animation: hoist 6s ease-in-out infinite alternate; }
+@keyframes hoist { from { transform: translateY(0); } to { transform: translateY(-9px); } }
+.spin { animation: spin 16s linear infinite; }
+.spin.still { animation: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ripple { stroke-dasharray: 22 46; animation: ripple 7s linear infinite; }
+@keyframes ripple { to { stroke-dashoffset: -136; } }
+.ember { animation: ember .5s ease-in-out infinite alternate; }
+@keyframes ember { from { opacity: .35; } to { opacity: 1; } }
+.cloud { animation: cloud 80s linear infinite; }
+.cloud.late { animation-duration: 115s; animation-delay: -50s; }
+@keyframes cloud { from { transform: translateX(-500px); } to { transform: translateX(1500px); } }
+.birds { animation: birds 46s linear infinite; }
+@keyframes birds { from { transform: translate(-120px, 330px); } 55%, to { transform: translate(1150px, 60px); } }
+.bird { transform-box: fill-box; transform-origin: center; animation: wing .42s ease-in-out infinite alternate; }
+@keyframes wing { from { transform: scaleY(1); } to { transform: scaleY(-.35); } }
+:root[data-theme="dark"] .pane { animation: lamp 3.3s ease-in-out infinite alternate; }
+@keyframes lamp { from { opacity: 1; } 60% { opacity: .82; } to { opacity: .95; } }
+.arrow { animation: fly 1s linear infinite; }
+@keyframes fly { from { transform: translate(0, 0); opacity: 0; } 10%, 85% { opacity: 1; } to { transform: translate(var(--dx), var(--dy)); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .city-pic *, .battle-pic * { animation: none !important; } .puff { opacity: .5; } }
 .cap-name, .cap-sub, .cap-key, .company-n { paint-order: stroke; stroke-linejoin: round; text-anchor: middle; }
 .cap-name { font: 600 22px var(--serif); fill: var(--bright); stroke: var(--sc-grass2); stroke-width: 5px; }
 .cap-sub { font: 500 16px var(--sans); fill: var(--text); stroke: var(--sc-grass2); stroke-width: 4px; }
@@ -485,6 +519,11 @@
   .cmd-acts { margin-left: auto; }
   .scene { flex-direction: column; overflow-y: auto; }
   .scene-stage { flex: none; height: 46vh; }
+  .scene-stage.field { height: auto; display: flex; flex-direction: column; }
+  .scene-stage.field .battle-pic { position: relative; inset: auto; flex: none; height: 60vh; }
+  .cap-name { font-size: 32px; stroke-width: 7px; }
+  .cap-sub, .cap-key { font-size: 24px; stroke-width: 6px; }
+  .company-n { font-size: 26px; }
   .scene-stage.muster, .scene-stage.portrait { height: auto; overflow: visible; }
   .scene-sub, .scene-hint { display: none; }
   .scene-title { font-size: 22px; }
@@ -496,7 +535,7 @@
   .dial { grid-template-columns: 104px auto 1fr; }
   .dial .pips i { width: 12px; }
   .tallies { top: 60px; gap: 8px; }
-  .ticker { bottom: 8px; padding: 8px 10px; }
+  .ticker { position: static; transform: none; width: auto; margin: 0 8px 8px; padding: 8px 10px; }
   .ticker-text span { font-size: 14px; }
   .inhand.float { position: fixed; top: auto; left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 72%; }
   .toast { position: fixed; bottom: 14px; }
