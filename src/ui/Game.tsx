@@ -11,6 +11,7 @@ import { ReportTab } from './Report';
 import { RealmTab, ReachTab } from './Realm';
 import { AlmanacTab } from './Almanac';
 import { LettersTab } from './Letters';
+import { ModeSwitch } from './theme';
 
 // ------------------------------------------------------------------ the desk
 
@@ -98,6 +99,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net }) {
           {!g.over && (!net || P.alive) && (g.sealed
             ? <Btn onClick={() => ui.act(g => { g.sealed = false; })}>Break the seal</Btn>
             : <Btn kind="seal" onClick={() => setConfirm(true)}>{!net && (!timed || waiting) ? 'Seal and send' : 'Seal the orders'}</Btn>)}
+          <ModeSwitch />
           <Btn kind="quiet" onClick={() => { if (net) net.changed(0); p.onClose(); }}>Chronicles</Btn>
         </header>
         <main class="main">

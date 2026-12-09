@@ -18,7 +18,7 @@ ipcMain.handle('desk:remove', (_e, name) => { try { fs.unlinkSync(file(name)); }
 
 function createWindow() {
   const win = new BrowserWindow({
-    width: 1480, height: 940, minWidth: 1120, minHeight: 700, title: 'The Realm of Lewilyn', backgroundColor: '#efe8d9',
+    width: 1480, height: 940, minWidth: 1120, minHeight: 700, title: 'The Realm of Lewilyn', backgroundColor: '#e8edf1',
     webPreferences: { preload: path.join(__dirname, 'preload.cjs'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });

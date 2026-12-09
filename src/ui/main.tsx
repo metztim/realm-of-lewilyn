@@ -1,6 +1,11 @@
 import { render } from 'preact';
 import { App } from './App';
+import './fonts/fonts.css';
 import './style.css';
+import { applyMode, savedMode } from './theme';
+
+// Day or night, before the first paint.
+applyMode(savedMode());
 
 // Saves and seats kept under the game's first name move to its new one, once.
 try {

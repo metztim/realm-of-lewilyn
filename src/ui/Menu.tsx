@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ARCHETYPES, FACTIONS, createGame, createWorld, type Game } from '../engine';
 import type { GameInfo, ServerInfo, Status } from '../net/protocol';
+import { glassOf } from './art';
 import { Btn, Pill } from './ctx';
+import { ModeSwitch } from './theme';
 import { Refused, api, cleanServer, homeServer, lastServer, myName, parseSeatKey, seats, type SeatRef } from './remote';
 import { cadenceName, desk, fmtWhen, isDesktop, listChronicles, loadChronicle, safeName, turnLine, type Summary } from './store';
 
@@ -28,7 +30,7 @@ function FactionChoice(p: { value: number; onPick: (f: number) => void; full?: n
   return (
     <div class="choices">{[1, 2, 3, 4].map(f => (
       <button type="button" key={f} disabled={p.full?.includes(f)} class={`choice ${p.value === f ? 'on' : ''}`} onClick={() => p.onPick(f)}>
-        <b><span class="dot" style={{ background: FACTIONS[f].color }} /> {FACTIONS[f].name}</b><span>{p.full?.includes(f) ? 'Three houses here already have a player.' : FACTIONS[f].blurb}</span>
+        <b><span class="dot" style={{ background: glassOf(f) }} /> {FACTIONS[f].name}</b><span>{p.full?.includes(f) ? 'Three houses here already have a player.' : FACTIONS[f].blurb}</span>
       </button>))}
     </div>
   );
@@ -219,8 +221,9 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
   return (
     <div class="menu">
       <div class={`menu-inner ${home ? 'home' : ''}`}>
+        <div class="menu-bar"><ModeSwitch /></div>
         <header>
-          <h1>The Realm of Lewilyn</h1>
+          <h1>The Realm of <em>Lewilyn</em></h1>
           <p class="lede">A strategy game played by courier. Write a month of orders for your house, seal them, and read what came of it when the courier returns: tomorrow, or next week. One sitting a turn. Play a closed chronicle of twelve houses, or settle in a living world that has no last turn and grows with every house that joins it.</p>
         </header>
         {((list && list.length > 0) || held.length > 0) && (
