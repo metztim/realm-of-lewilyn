@@ -199,6 +199,13 @@ td .dot { vertical-align: calc(0.3525em - 5px); }
   .top .top-item { min-height: 14px; }
   .main { flex-direction: column; }
   .map { flex: none; height: 34vh; }
+  .map.playing { height: 64vh; }
+  .report-bar { flex-wrap: wrap; }
+  .report-bar select { order: -1; flex: 1 1 100%; }
+  .report-bar .grow { display: none; }
+  .play { bottom: 8px; padding: 8px 10px 8px 12px; }
+  .play-text span { font-size: 14px; }
+  .prov { max-height: 60%; }
   .panel { width: auto; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
   .tabs { overflow-x: auto; }
   .tabs button { flex: 1 0 auto; padding: 0 12px; }
@@ -219,10 +226,53 @@ td .dot { vertical-align: calc(0.3525em - 5px); }
   .actions { flex-wrap: wrap; }
 }
 
+/* arms, seals, heralds, playback */
+.shield, .seal { display: inline-block; flex-shrink: 0; }
+td .shield, .prov-row .shield, p .shield { vertical-align: calc(0.352em - 7px); }
+.prov-row .shield { vertical-align: calc(0.352em - 8px); }
+.who { display: flex; gap: 10px; align-items: center; }
+.contest.done { background: transparent; }
+.contest .pill { margin-left: 2px; }
+.facts { display: grid; gap: 3px; margin: 6px 0 8px; }
+.facts i { font-style: normal; color: var(--soft); margin-right: 4px; }
+.heralds details, .almanac details { border-top: 1px solid var(--line); }
+.heralds details summary { font: 600 15px var(--serif); padding: 8px 0; cursor: pointer; }
+.unknown { border-left: 3px solid var(--gold); padding-left: 10px; margin-top: 8px; }
+.play { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); width: min(560px, calc(100% - 20px)); display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; align-items: center; padding: 10px 12px 10px 14px; background: rgba(44,38,32,0.92); color: #f4eee0; border-radius: 10px; box-shadow: 0 6px 24px rgba(0,0,0,0.3); }
+.play-text { display: grid; gap: 2px; min-width: 0; }
+.play-text b { font: 600 12px/1.3 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; color: #d9c9a0; }
+.play-text span { font: 15px/1.35 var(--serif); min-height: 2.7em; }
+.play-bar { grid-column: 1 / -1; height: 3px; background: rgba(255,255,255,0.18); border-radius: 2px; overflow: hidden; }
+.play-bar span { display: block; height: 100%; width: 0; background: #e2b23a; }
+.play .btn { grid-row: 1; grid-column: 2; }
+.map { background: #ded3ba; }
+.map::after { content: ""; position: absolute; inset: 0; pointer-events: none; box-shadow: inset 0 0 90px rgba(96,74,40,0.28); }
+.map canvas { touch-action: none; }
+.packet { display: none; }
+
 @media print {
   body { overflow: visible; background: #fff; }
   html, body, #app, .app { height: auto; }
   .noprint, .map, .top { display: none !important; }
   .main, .panel, .tabbody { display: block; width: auto; overflow: visible; border: 0; background: #fff; padding: 0; }
   .paper { box-shadow: none; border: 0; max-width: none; margin: 0; padding: 0; background: #fff; }
+  body.packet-print .main { display: none !important; }
+  body.packet-print .packet { display: block; color: #000; font: 10.5pt/1.35 var(--sans); }
+  .packet .sheet { break-after: page; }
+  .packet .sheet:last-child { break-after: auto; }
+  .packet h1 { font-size: 22pt; }
+  .packet h2 { font-size: 13pt; margin: 14pt 0 5pt; }
+  .packet h3 { font: 600 10pt var(--sans); margin: 9pt 0 3pt; }
+  .packet .kicker { font: 600 8.5pt var(--sans); letter-spacing: 0.08em; text-transform: uppercase; color: #555; }
+  .packet .dateline, .packet .pnote { color: #444; font-size: 9.5pt; margin: 3pt 0 8pt; }
+  .packet .pmap { display: block; width: 100%; max-height: 205mm; object-fit: contain; object-position: left top; border: 0.5pt solid #999; }
+  .packet table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+  .packet th, .packet td { border: 0.5pt solid #999; padding: 2.5pt 5pt; text-align: left; vertical-align: top; }
+  .packet th { background: #eee; font-weight: 600; }
+  .packet td i { color: #555; font-style: normal; font-size: 8.5pt; }
+  .packet .lines th:nth-child(1) { width: 26%; } .packet .lines th:nth-child(2) { width: 26%; }
+  .packet .lines tr.blank td { height: 17pt; }
+  .packet .pslot { break-inside: avoid; }
+  .packet .codes { font-size: 8.5pt; margin: 0 0 4pt; color: #222; }
 }
+@page { margin: 14mm; }

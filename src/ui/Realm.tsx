@@ -1,9 +1,10 @@
 import {
   ATTRS, DEEDS, FACTIONS, GOODS, GUILDS, ITEMS, JOBLIST, JOBS, LOCKIND, RACES, SKILLS, SPELLS, TROOPS, capacity, charsIn, captivesIn, coord, leanOf, defStr, efficiency, factionScore, fmt,
-  forceKind, forceStr, hostile, marketPrice, maxMP, ownChars, ownForces, soldiers, stat, stewardOf, stockWeight, warKey, workName,
+  forceKind, forceStr, hostile, met, knows, deedLimit, regionsSeen, marketPrice, maxMP, ownChars, ownForces, soldiers, stat, stewardOf, stockWeight, warKey, workName,
   type Character, type Force, type Seen, type Skill,
 } from '../engine';
 import { Btn, Pill, useUI } from './ctx';
+import { Seal, Shield } from './art';
 import { planned } from './Orders';
 
 const label = (k: string) => GOODS[k]?.name || ITEMS[k]?.name || k;
@@ -16,7 +17,7 @@ function CharCard(p: { c: Character }) {
   return (
     <div class="card">
       <div class="card-head">
-        <div><b>{c.name}</b> <span class="muted">C{c.id} · {c.role}{c.main ? ' · head of house' : ''} · {RACES[c.race].name}</span></div>
+        <div class="who"><Seal c={c} g={g} /><div><b>{c.name}</b> <span class="muted">C{c.id} · {c.role}{c.main ? ' · head of house' : ''} · {RACES[c.race].name}</span></div></div>
         {c.state === 'ok' ? <Btn small onClick={() => ui.compose(c.id)}>Orders</Btn> : <Pill tone="bad">Captive</Pill>}
       </div>
       <div class="stats">{(Object.keys(ATTRS) as (keyof typeof ATTRS)[]).map(k => <span key={k}><i>{ATTRS[k]}</i> {stat(c, k)}</span>)}{skills.map(k => <span key={k}><i>{SKILLS[k]}</i> {stat(c, k)}</span>)}</div>
@@ -108,7 +109,7 @@ export function RealmTab() {
     <div class="tabbody">
       <h3>Holdings</h3>
       {forces.filter(f => f.type === 'location').map(f => <HoldingCard key={f.id} f={f} />)}
-      {!forces.some(f => f.type === 'location') && <p class="muted">Your house holds no ground.</p>}
+      {!forces.some(f => f.type === 'location') && <p class="muted">{P.arch === 'hero' ? 'Yours is a band without a hall. It holds no ground and needs none: it lives by bounties (C22), single combat (C23), service for pay (M12), lairs, and contests.' : 'Your house holds no ground.'}</p>}
       <h3>Forces in the field</h3>
       {forces.filter(f => f.type === 'field').map(f => <ForceCard key={f.id} f={f} />)}
       {!forces.some(f => f.type === 'field') && <p class="muted">No force of yours is in the field. A character can raise a new banner with order B6.</p>}
@@ -121,32 +122,33 @@ export function RealmTab() {
 export function ReachTab() {
   const ui = useUI(), { g, P } = ui;
   const known = (id: number) => g.forces[id]?.pos === P.id || !!P.seen[id];
-  const shared = !!ui.net;
+  const shared = !!ui.net, world = !!g.world;
   const seen = (Object.entries(P.seen) as [string, Seen][]);
   const fields = seen.filter(([, s]) => s.type === 'field').sort((a, b) => b[1].turn - a[1].turn);
   const lairs = seen.filter(([, s]) => s.type === 'lair');
   const go = (x: number, y: number) => (e: Event) => { e.preventDefault(); ui.select(x, y, true); };
   return (
     <div class="tabbody">
-      <h3>The seven Seats</h3>
-      <p class="muted">A faction that holds four Seats for three months together wins the Reach. {g.seatHold.faction ? `${FACTIONS[g.seatHold.faction].name} has held four for ${g.seatHold.turns} month${g.seatHold.turns === 1 ? '' : 's'}.` : ''}</p>
+      <h3>{world ? 'Seats your house knows of' : 'The seven Seats'}</h3>
+      <p class="muted">{world ? `Each region has a Seat. The world has ${g.world!.regions.length} regions now; your house has walked ${regionsSeen(P)} of them. A Seat makes a house great in the yearly reckoning, and nothing more: nobody wins the world.` : 'A faction that holds four Seats for three months together wins the Reach.'} {!world && g.seatHold.faction ? `${FACTIONS[g.seatHold.faction].name} has held four for ${g.seatHold.turns} month${g.seatHold.turns === 1 ? '' : 's'}.` : ''}</p>
       <div class="tblwrap"><table>
         <thead><tr><th>Seat</th><th>Held by</th><th>At</th></tr></thead>
-        <tbody>{g.seats.map(id => { const f = g.forces[id]; return <tr key={id}><td>{f.name}</td><td>{known(id) ? g.pos[f.pos].name : 'unknown'}</td><td>{known(id) ? <a href="#" class="coord" onClick={go(f.x, f.y)}>{coord(f.x, f.y)}</a> : 'not yet found'}</td></tr>; })}</tbody>
+        <tbody>{g.seats.filter(id => g.forces[id] && (!world || known(id))).map(id => { const f = g.forces[id]; return <tr key={id}><td>{f.name}</td><td>{known(id) ? g.pos[f.pos].name : 'unknown'}</td><td>{known(id) ? <a href="#" class="coord" onClick={go(f.x, f.y)}>{coord(f.x, f.y)}</a> : 'not yet found'}</td></tr>; })}</tbody>
       </table></div>
       <h3>The factions</h3>
       <div class="tblwrap"><table>
-        <thead><tr><th>Faction</th><th>Seats</th><th>Score</th><th>With you</th><th>Your council</th></tr></thead>
+        <thead><tr><th>Faction</th><th>Seats</th>{!world && <th>Score</th>}<th>With you</th><th>Your council</th></tr></thead>
         <tbody>{[1, 2, 3, 4, 5].map(f => {
           const own = f === P.faction, war = !own && (f === 5 || !!g.war[warKey(P.faction, f)]), l = own || f === 5 ? 0 : leanOf(g, P.faction, f);
-          return <tr key={f}><td><span class="dot" style={{ background: FACTIONS[f].color }} /> {FACTIONS[f].name}</td><td>{g.seats.filter(s => g.pos[g.forces[s].pos].faction === f).length}</td><td>{factionScore(g, f)}</td><td>{own ? 'Your faction' : war ? 'At war' : 'At peace'}</td><td>{own || f === 5 ? '' : l > 0.7 ? 'set on war' : l > 0.3 ? 'leaning to war' : l < -0.3 ? 'for peace' : 'undecided'}</td></tr>;
+          return <tr key={f}><td><span class="dot" style={{ background: FACTIONS[f].color }} /> {FACTIONS[f].name}</td><td>{g.seats.filter(s => g.forces[s] && (!world || known(s)) && g.pos[g.forces[s].pos].faction === f).length}</td>{!world && <td>{factionScore(g, f)}</td>}<td>{own ? 'Your faction' : war ? 'At war' : 'At peace'}</td><td>{own || f === 5 ? '' : l > 0.7 ? 'set on war' : l > 0.3 ? 'leaning to war' : l < -0.3 ? 'for peace' : 'undecided'}</td></tr>;
         })}</tbody>
       </table></div>
-      <p class="muted small">Score is the renown of a faction’s houses plus 30 for each Seat. If no faction holds four Seats, the highest score wins when the chronicle closes at turn {g.maxTurns}.</p>
-      <h3>The houses</h3>
+      {!world && <p class="muted small">Score is the renown of a faction’s houses plus 30 for each Seat. If no faction holds four Seats, the highest score wins when the chronicle closes at turn {g.maxTurns}.</p>}
+      {world && <p class="muted small">Seats are counted among those you know of.</p>}
+      <h3>{world ? 'Houses you have met' : 'The houses'}</h3>
       <div class="tblwrap"><table>
         <thead><tr><th>House</th><th>Faction</th><th>Regard for you</th><th>Renown</th>{shared && <th>At the desk</th>}</tr></thead>
-        <tbody>{g.pos.filter(Q => Q.id > 1 && Q.faction >= 1 && Q.faction <= 4).sort((a, b) => b.renown - a.renown).map(Q => <tr key={Q.id} class={Q.id === P.id ? 'me' : ''}><td>{Q.name}{Q.alive ? '' : ' (fallen)'}</td><td>{FACTIONS[Q.faction].short}</td><td>{Q.id === P.id || Q.kind === 'player' ? '' : Math.round(Q.regard[P.id] ?? 0)}</td><td>{Q.renown}</td>{shared && <td>{Q.kind === 'player' ? Q.player || 'a player' : <span class="muted">stewards</span>}</td>}</tr>)}</tbody>
+        <tbody>{g.pos.filter(Q => Q.id > 1 && Q.faction >= 1 && Q.faction <= 4 && Q.name !== 'a house unknown' && (!world || shared || Q.id === P.id || met(g, P, Q))).sort((a, b) => b.renown - a.renown).map(Q => <tr key={Q.id} class={Q.id === P.id ? 'me' : ''}><td><Shield name={Q.name} faction={Q.faction} size={14} /> {Q.name}{Q.alive ? '' : ' (fallen)'}</td><td>{FACTIONS[Q.faction].short}</td><td>{Q.id === P.id || Q.kind === 'player' ? '' : Math.round(Q.regard[P.id] ?? 0)}</td><td>{Q.renown}</td>{shared && <td>{Q.kind === 'player' ? Q.player || 'a player' : <span class="muted">stewards</span>}</td>}</tr>)}</tbody>
       </table></div>
       <h3>Foreign forces sighted</h3>
       {fields.length ? (
@@ -165,8 +167,9 @@ export function ReachTab() {
       <h3>Deeds</h3>
       <div class="tblwrap"><table>
         <thead><tr><th>Deed</th><th>Terms</th><th>Reward</th><th>Left</th></tr></thead>
-        <tbody>{DEEDS.map(d => <tr key={d.id}><td>{d.name}</td><td>{d.desc}</td><td>{d.reward}; {d.renown} renown</td><td>{Math.max(0, d.limit - (g.deeds[d.id]?.length || 0))} of {d.limit}</td></tr>)}</tbody>
+        <tbody>{DEEDS.filter(d => knows(g, P, `d:${d.id}`)).map(d => <tr key={d.id}><td>{d.name}</td><td>{d.desc}</td><td>{d.reward}; {d.renown} renown</td><td>{Math.max(0, deedLimit(g, d) - (g.deeds[d.id]?.length || 0))} of {deedLimit(g, d)}</td></tr>)}</tbody>
       </table></div>
+      {world && <p class="muted small">Only the deeds your house has heard of are listed. The almanac says how many more there are.</p>}
     </div>
   );
 }

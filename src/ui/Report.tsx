@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { verdictFor, type Entry, type Report } from '../engine';
 import { Btn, Linked, useUI } from './ctx';
+import { printPacket } from './Packet';
 
 function EntryView(p: { e: Entry }) {
   const e = p.e;
@@ -34,11 +35,13 @@ export function ReportTab() {
         </select>
         <Btn small kind="quiet" disabled={at >= ui.P.reports.length - 1} onClick={() => setAt(at + 1)}>Later</Btn>
         <span class="grow" />
+        {!!r.events?.length && <Btn small onClick={() => ui.play(r.events!)} title="Watch this month’s marches and battles on the map">Play the month</Btn>}
         <Btn small kind="quiet" onClick={() => window.print()} title="Print this report or save it as a PDF">Print</Btn>
+        <Btn small kind="quiet" onClick={printPacket} title="Print the turn on paper: your map, your forces, what you have seen, and an order sheet to plan on">Turn packet</Btn>
       </div>
       <article class="paper">
         <header>
-          <div class="kicker">{r.briefing ? 'A briefing for the new head of the house' : r.turn === 0 ? 'The opening of the chronicle' : `Turn report ${r.turn}`}</div>
+          <div class="kicker">{r.briefing ? 'A briefing for the new head of the house' : r.turn === 0 ? (g.world ? 'The founding of the house' : 'The opening of the chronicle') : `Turn report ${r.turn}`}</div>
           <h2>{P.name}</h2>
           <div class="dateline">{r.date} · about {Math.max(1, Math.round(words / 220))} min to read</div>
         </header>

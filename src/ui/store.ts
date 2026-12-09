@@ -74,4 +74,6 @@ export function fmtWhen(t: number): string {
   const day = d.toDateString() === now.toDateString() ? 'today' : d.toDateString() === tom.toDateString() ? 'tomorrow' : 'on ' + d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   return `${day} at ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
 }
-export const cadenceName = (h: number) => h <= 0 ? 'Untimed' : h <= 24 ? 'One turn a day' : h <= 72 ? 'One turn every three days' : 'One turn a week';
+export const cadenceName = (h: number) => h <= 0 ? 'Untimed' : h <= 24 ? 'One turn a day' : h <= 72 ? 'One turn every three days' : h <= 84 ? 'Two turns a week' : 'One turn a week';
+/** "turn 4 of 36", or just "turn 4" in a living world, which has no last turn. */
+export const turnLine = (turn: number, max: number) => max > 0 ? `turn ${Math.min(turn, max)} of ${max}` : `turn ${turn}`;

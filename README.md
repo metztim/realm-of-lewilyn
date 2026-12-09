@@ -2,7 +2,7 @@
 
 A turn-based strategy game for the desktop, played by courier. You write a month of orders for your house, seal them, and read the report when the courier returns: the next morning, three days later, or a week later. One sitting a turn, with a lot to decide in it.
 
-You can play alone against eleven houses run by the computer, or with up to eleven other people, each at their own desk, in a chronicle kept on a game server that one of you runs.
+There are two kinds of game. A closed chronicle has twelve houses, a last turn, and a winner; you play it alone against eleven houses run by the computer, or with up to eleven other people. A living world has no last turn: it keeps running on a game server, anyone can join at any time, and the map grows by a region for every house that settles. You can also keep a living world on your own computer and play it alone.
 
 The game is an original design inspired by the play-by-mail game Legends (Midnight Games, later Harlequin Games). It borrows the structure that made that game deep, and none of its names, setting, text, or art.
 
@@ -82,6 +82,24 @@ Open the address the host gave you in a browser, or start the desktop app and ty
 - **The host's keys:** the host can send the courier now, stop and start the clock, give everyone another day, and hand an absent player's house to its stewards.
 - **If a turn fails:** the server puts the chronicle back as it was before the turn and stops its clock, so nothing is lost while the fault is looked at.
 
+## The living world
+
+A living world is one persistent map that never closes. It differs from a closed chronicle in these ways:
+
+- **It grows.** The world opens with four regions. Each player who founds a house brings a new region with it, stitched onto the frontier: a Seat, free settlements, lairs, a ruin, relics made for that world alone, and houses run by stewards. A newcomer starts far from the old powers. A player can also take over a steward-run house.
+- **Nobody wins it.** At the end of each year the heralds count every house in four ways (realm, arms, deeds, and trade), name the first in each, and write the year into the annals. Then the count begins again.
+- **Contests are the games inside it.** The heralds proclaim hunts, crusades against the Ashen Host, fairs, tourneys, and wagers, and a house can proclaim one too. Each runs a few months and ends with a victor and a purse. A house pledges (order B19) to the ones it likes and ignores the rest. Most are open only to houses with a banner nearby; a few are open to the whole world. Steward-run houses and wandering bands pledge as well. Contests also run in a closed chronicle.
+- **A house knows only its corner.** The map shows what the house has explored, houses it has not met have no name, and the almanac holds only the beasts, relics, spells, and deeds the house has seen, owned, or heard of, with a count of what is still unknown. The rest comes by scouting, rumor, and letters.
+- **The pace is set by weekdays.** A world on a server turns on Monday and Thursday mornings by default; the host can choose every day or every Monday. A world kept on your own computer uses the same paces as a closed chronicle, untimed included.
+
+## The map, the playback, and paper
+
+The map is the main stage: painted terrain, the arms of each house on its forces and holdings, region names across the land, and blank parchment where nobody of your house has been. It zooms and pans with the mouse or with two fingers.
+
+When the courier returns, **Watch the month** plays the month back on the map: the marches your house made or witnessed, then each battle, capture, and cleared lair in turn, with a line of text for each. The written report is still the full account, and any past report can be played again from the Report tab.
+
+**Turn packet** (Report tab) prints the turn on paper: the map as your house knows it with numbered columns and rows, your forces and characters, what you have sighted, and an order sheet in the sequence the orders are carried out, with the orders you have already written filled in. It is for planning away from the screen. Orders are still written and sealed at the desk; reading a filled-in sheet back from a photo is not built.
+
 ## How it plays
 
 You head one house of twelve, sworn to one of four factions in the Reach of Ysmere. The High Warden is dead, seven walled Seats stand free, and a fifth power, the Ashen Host, raids out of the eastern waste. A faction that holds four Seats for three months together wins. Otherwise the highest score wins when the chronicle closes, and your own house is ranked among all houses by renown.
@@ -89,7 +107,7 @@ You head one house of twelve, sworn to one of four factions in the Reach of Ysme
 A turn is one month in the Reach and one sitting for you:
 
 1. Read the turn report. It covers your treasury, holdings, forces, characters, battles round by round, sightings, the faction council, deeds, and the tidings of the Reach.
-2. Write orders at the orders desk. There are 61 orders: assignments and transfers, building, character actions (study, muster, drill, parley, spy, sabotage, cast, claim a deed), trade, military orders (conquer, sack, besiege, patrol, assail a lair), marches plotted on the map, and production settings.
+2. Write orders at the orders desk. There are 66 orders: assignments and transfers, building, character actions (study, muster, drill, parley, spy, sabotage, cast, claim a deed), trade, military orders (conquer, sack, besiege, patrol, assail a lair), marches plotted on the map, and production settings.
 3. Seal the orders. In a timed chronicle the courier leaves at four in the morning. When you play alone and you are not ready, the courier waits. Nothing in the Reach moves until your orders are sealed, so an absence costs you nothing. In a shared chronicle the courier keeps its hour.
 
 An order that cannot be carried out is not refused at the desk. It fails in the field and the report says why, as in the postal games.
@@ -98,13 +116,14 @@ An order that cannot be carried out is not refused at the desk. It fails in the 
 
 - **Pace:** one turn a day, one every three days, one a week, or untimed for practice or for an evening at one table.
 - **Candle:** an optional limit on desk time per turn. The top bar counts the minutes and shows when the limit has passed. It never locks you out. In a shared chronicle each player sets their own.
-- **Length:** 24, 36, or 60 turns.
+- **Length:** 24, 36, or 60 turns for a closed chronicle. A living world has none.
 
 ### Kinds of house
 
 - **Warden:** a walled town, a levy, and an economy to run. The most to do each turn.
 - **Captain:** a small castle and a trained company. Strong in the field, thin in the purse.
 - **Company:** seven gifted characters and a hamlet. Lives by lairs, deeds, and covert work.
+- **Hero:** a band of four with no hall and no land, only in a living world. It cannot conquer or sway a holding. It lives by bounties (C22), single combat (C23), service for pay at a settlement's gate (M12), lairs, and contests, and it travels farther than any house.
 
 ## What comes from Legends, and what does not
 
@@ -117,7 +136,7 @@ Taken as structure, from the Legends rulebook and the Harlequin Games site:
 - A population split among trades, a harvest that follows the seasons, and wares worth more the farther they travel.
 - Deeds that only a limited number of characters can claim, chances given in words, and long written reports.
 
-Original to this game: the setting, factions, peoples, names, deeds, spells, items, map generator, combat formulas, economy, computer-run houses, the faction council that votes on war and peace, the waiting courier, the stewards who keep an absent player's house, and the candle.
+Original to this game: the setting, factions, peoples, names, deeds, spells, items, map generator, combat formulas, economy, computer-run houses, the faction council that votes on war and peace, the waiting courier, the stewards who keep an absent player's house, the candle, the living world with its regions, yearly reckoning, and contests, the hero band, the hidden almanac, the playback of the month, and the turn packet.
 
 ## Layout of the code
 
@@ -126,13 +145,15 @@ Original to this game: the setting, factions, peoples, names, deeds, spells, ite
 | `src/engine/` | The whole game as pure TypeScript with a seeded random generator. A save is the game object as JSON. |
 | `src/engine/orders.ts` | Every order as data: its fields, help text, odds, and effect. The orders desk builds its forms from this list, and every order's fields are cleaned here before the order runs. |
 | `src/engine/turn.ts` | Turn processing, production, upkeep, the council, sighting, victory, and one report per house with a player. |
+| `src/engine/world.ts` | The living world: regions, how a new one is made and joined to the map, and the hero band. |
+| `src/engine/contests.ts` | Contests, the yearly reckoning, the annals, and what a house knows of the almanac. |
 | `src/engine/view.ts` | What one house may know of the game. The server sends each desk this view and nothing more. |
 | `src/engine/ai.ts` | The computer-run houses and the stewards of absent players. |
 | `src/net/protocol.ts` | The shapes the server and the game exchange, and the courier's timetable. |
 | `server/` | The game server: plain Node HTTP with no dependencies, JSON files on disk, and seats held by a key that is stored hashed. |
-| `src/ui/` | The interface in Preact: start screen, lobby, map canvas, report, orders desk, realm, the Reach, letters, and the almanac. |
+| `src/ui/` | The interface in Preact: start screen, lobby, painted map with playback, report, orders desk, realm, the Reach, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
 | `electron/` | The desktop shell. The page runs sandboxed and reaches save files through a four-call bridge. |
-| `scripts/` | The headless simulation, the order smoke test, the shared-play test, and the fuzzer. |
+| `scripts/` | The headless simulation, the living-world simulation, the order smoke test, the shared-play test, and the fuzzer. |
 
 ## Known limits
 
@@ -142,8 +163,11 @@ Original to this game: the setting, factions, peoples, names, deeds, spells, ite
 - Stewards do not read letters, and their regard for other houses means nothing between two houses that both have a player.
 - Shared play is tested by script and by hand at one computer with several browser windows. It has not been played yet by a real table over days.
 - Balance is tuned by all-computer simulation over a handful of seeds, with little play by a person so far.
+- A living world is tested by simulation up to 24 regions and 120 months, where a save is about 11 MB and the slowest turn about 160 ms. Nothing larger or longer has been run, and old regions are never retired.
+- A war for a vacant Seat is not a contest kind yet. The kinds are hunt, crusade, fair, tourney, and wager.
+- In a living world kept on your own computer, the save file holds the whole world, so the fog is a courtesy there. On a server each desk receives only what its house knows.
 - The Mac app is built for Apple silicon and is unsigned.
-- The interface is laid out for a desktop window. A narrow window or a phone gets a simpler stacked layout that is enough to read a report, write orders, and seal them.
+- The interface is laid out for a desktop window. A phone gets a stacked layout that suits reading the report, watching the playback, letters, contests, sealing, and small changes to orders. Writing a full turn is easier on a desktop or tablet.
 
 ## Sources
 

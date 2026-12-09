@@ -161,7 +161,7 @@ export function contests(g: Game) {
 }
 
 // ---------------- the reckoning of the year ----------------
-const CATS: { id: string; name: string; of: (g: Game, P: Position) => number; unit: string }[] = [
+export const CATS: { id: string; name: string; of: (g: Game, P: Position) => number; unit: string }[] = [
   { id: 'realm', name: 'Realm', unit: 'people under its banner', of: (g, P) => ownLocs(g, P.id).reduce((s, L) => s + L.loc!.pop + (L.loc!.seat ? 2000 : 0), 0) },
   { id: 'arms', name: 'Arms', unit: 'foes slain this year', of: (_g, P) => (P.feats.slain || 0) - (P.year?.slain || 0) },
   { id: 'deeds', name: 'Deeds', unit: 'renown won this year', of: (_g, P) => P.renown - (P.year?.renown || 0) },

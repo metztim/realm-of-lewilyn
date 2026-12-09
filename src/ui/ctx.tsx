@@ -1,10 +1,10 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
-import { DIRS, SPECS, type Force, type Game, type Order, type Position } from '../engine';
+import { DIRS, SPECS, type Ev, type Force, type Game, type Order, type Position } from '../engine';
 import type { GameInfo, Letter } from '../net/protocol';
 import type { SeatRef } from './remote';
 
-export type Tab = 'report' | 'orders' | 'realm' | 'reach' | 'letters' | 'almanac';
+export type Tab = 'report' | 'orders' | 'realm' | 'reach' | 'heralds' | 'letters' | 'almanac';
 
 /** The line to the game server, when the chronicle is shared. */
 export interface Net {
@@ -35,6 +35,10 @@ export interface UI {
   compose: (who: number, code?: string) => void;
   locked: boolean;
   net?: Net;
+  /** Plays a month's events back on the map. */
+  play: (evs: Ev[]) => void;
+  playing: { evs: Ev[]; n: number } | null;
+  stopPlay: () => void;
 }
 
 export const UICtx = createContext<UI>(null as any);
@@ -75,13 +79,13 @@ export const sponsorForce = (g: Game, who: number): Force | undefined => g.force
 /** Wraps province coordinates in the text in links that show them on the map. */
 export function Linked(p: { t: string }) {
   const ui = useUI();
-  const parts = p.t.split(/(\b\d{1,2},\d{1,2}\b)/g);
+  const parts = p.t.split(/(\u2060\d{1,3},\d{1,3}|\b\d{1,2},\d{1,2}\b)/g);
   return (
     <>
       {parts.map((s, i) => {
         if (i % 2) {
-          const [x, y] = s.split(',').map(Number);
-          if (x < ui.g.w && y < ui.g.h) return <a key={i} class="coord" href="#" onClick={e => { e.preventDefault(); ui.select(x, y, true); }}>{s}</a>;
+          const [x, y] = s.replace('\u2060', '').split(',').map(Number);
+          if (x < ui.g.w && y < ui.g.h) return <a key={i} class="coord" href="#" onClick={e => { e.preventDefault(); ui.select(x, y, true); }}>{s.replace('\u2060', '')}</a>;
         }
         return s;
       })}

@@ -10,7 +10,7 @@ export * from './orders';
 export { newGame, defaultAlloc, type NewGameOpts, type HumanSeat } from './worldgen';
 export { processTurn, initialReport, efficiency, stewardOf, councilLean, factionScore, verdictFor, takeOver, giveUp, welcome, met } from './turn';
 export { newWorld, settle, adopt, regionOf, regionAt, RW, RH, type WorldOpts } from './world';
-export { openContests, contestScore, contestWhat, contestUnit, inReach, monthName, knows, allLore, loreName, isYearEnd } from './contests';
+export { openContests, contestScore, contestWhat, contestUnit, inReach, monthName, knows, allLore, loreName, isYearEnd, CATS, regionsSeen } from './contests';
 export { viewFor, leanOf } from './view';
 export { eligible } from './deeds';
 export { trimPath } from './ai';

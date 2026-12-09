@@ -27,7 +27,8 @@ export const dist = (ax: number, ay: number, bx: number, by: number) => Math.max
 export const month = (g: Game) => (START_MONTH + g.turn - 1) % 12;
 export const isWinter = (g: Game) => { const m = month(g); return m >= 10 || m === 0; };
 export const dateStr = (g: Game, turn = g.turn) => `${MONTHS[(START_MONTH + turn - 1) % 12]}, year ${START_YEAR + Math.floor((START_MONTH + turn - 1) / 12)}`;
-export const coord = (x: number, y: number) => `${x},${y}`;
+/** A province as written in reports. The unseen mark in front lets the desk tell it from a number like 1,116. */
+export const coord = (x: number, y: number) => `\u2060${x},${y}`;
 
 export function moveCost(g: Game, x0: number, y0: number, x1: number, y1: number): number {
   const p = prov(g, x1, y1);

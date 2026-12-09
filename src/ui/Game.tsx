@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { FACTIONS, courierReady, dateStr, fmt, runCourier, verdictFor, type Game, type Order } from '../engine';
+import { FACTIONS, openContests, courierReady, dateStr, fmt, runCourier, verdictFor, type Ev, type Game, type Order } from '../engine';
 import { Btn, SLOT_NAMES, UICtx, orderSlot, type Net, type Pick, type Tab, type UI } from './ctx';
-import { flush, fmtDur, fmtWhen, saveSoon } from './store';
+import { flush, fmtDur, fmtWhen, saveSoon, turnLine } from './store';
+import { HeraldsTab } from './World';
+import { Packet } from './Packet';
+import { Shield } from './art';
 import { MapView } from './Map';
 import { OrdersTab, pickOnMap, settle } from './Orders';
 import { ReportTab } from './Report';
@@ -23,15 +26,17 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net }) {
   const [pick, setPick] = useState<Pick | null>(null);
   const [confirm, setConfirm] = useState(false);
   const [arrived, setArrived] = useState(false);
+  const [playing, setPlaying] = useState<{ evs: Ev[]; n: number } | null>(null);
   const locked = g.sealed || !!g.over || (!!net && !P.alive);
 
   const ui: UI = useMemo(() => ({
-    g, P, ver, sel, center, tab, draft, editing, pick, locked, net,
+    g, P, ver, sel, center, tab, draft, editing, pick, locked, net, playing,
+    play: evs => { if (evs.length) { setSel(null); setPlaying({ evs, n: Date.now() }); } }, stopPlay: () => setPlaying(null),
     act: fn => { fn(g); if (net) net.changed(); else saveSoon(g); setVer(v => v + 1); },
     select: (x, y, c) => { setSel([x, y]); if (c) setCenter({ x, y, n: Date.now() }); },
     setTab, setDraft, setEditing, setPick,
     compose: (who, code) => { setTab('orders'); if (locked) return; setEditing(null); setPick(null); setDraft(settle(g, { uid: 0, code: code || '', who, p: {} })); },
-  }), [g, ver, sel, center, tab, draft, editing, pick, locked, net]);
+  }), [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing]);
 
   const ride = () => {
     runCourier(g); saveSoon(g); flush();
@@ -62,15 +67,17 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net }) {
   const seal = () => { setConfirm(false); setPick(null); setDraft(null); setEditing(null); ui.act(g => { g.sealed = true; }); if (net) net.changed(0); else if (courierReady(g)) ride(); };
   const spent = g.spent[g.turn] || 0, budget = (g.budgetMin || 0) * 60, timed = g.cadenceH > 0, waiting = !net && timed && now >= g.nextAt;
   const desks = net ? net.info.seats.filter(s => s.alive) : [], sealedN = desks.filter(s => s.sealed).length;
-  const tabs: [Tab, string][] = [['report', 'Report'], ['orders', `Orders${P.orders.length ? ` (${P.orders.length})` : ''}`], ['realm', 'Realm'], ['reach', 'The Reach'], ...(net ? [['letters', `Letters${net.unread ? ` (${net.unread})` : ''}`] as [Tab, string]] : []), ['almanac', 'Almanac']];
+  const heraldN = openContests(g, P.id).length;
+  const lastRep = P.reports[P.reports.length - 1];
+  const tabs: [Tab, string][] = [['report', 'Report'], ['orders', `Orders${P.orders.length ? ` (${P.orders.length})` : ''}`], ['realm', P.home ? 'Realm' : 'Band'], ['reach', g.world ? 'World' : 'Reach'], ['heralds', `Heralds${heraldN ? ` (${heraldN})` : ''}`], ...(net ? [['letters', `Letters${net.unread ? ` (${net.unread})` : ''}`] as [Tab, string]] : []), ['almanac', 'Almanac']];
 
   return (
     <UICtx.Provider value={ui}>
       <div class="app">
         <header class="top noprint">
           <div class="brand"><span class="t">Sealed Orders</span></div>
-          <div class="top-item"><b class="t">{P.name}</b><span class="t muted wide">{FACTIONS[P.faction].name}</span></div>
-          <div class="top-item"><b class="t">{dateStr(g)}</b><span class="t muted mid">turn {Math.min(g.turn, g.maxTurns)} of {g.maxTurns}</span></div>
+          <div class="top-item"><Shield name={P.name} faction={P.faction} size={24} /><b class="t">{P.name}</b><span class="t muted wide">{FACTIONS[P.faction].name}</span></div>
+          <div class="top-item"><b class="t">{dateStr(g)}</b><span class="t muted mid">{turnLine(g.turn, g.maxTurns)}</span></div>
           <div class="top-item"><b class="t">{fmt(P.crowns)} crowns</b><span class="t muted wide">{P.income >= 0 ? '+' : ''}{fmt(P.income)} last month · renown {P.renown}</span></div>
           <div class={`top-item candle ${budget && spent > budget ? 'over' : ''}`} title="Time at the desk this turn">
             <b class="t">{Math.floor(spent / 60)}{budget ? ` of ${g.budgetMin}` : ''} min<span class="mid"> at the desk</span></b>
@@ -100,10 +107,12 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net }) {
             {tab === 'orders' && <OrdersTab />}
             {tab === 'realm' && <RealmTab />}
             {tab === 'reach' && <ReachTab />}
+            {tab === 'heralds' && <HeraldsTab />}
             {tab === 'letters' && net && <LettersTab />}
             {tab === 'almanac' && <AlmanacTab />}
           </aside>
         </main>
+        <Packet />
         {confirm && (
           <div class="veil noprint" onClick={() => setConfirm(false)}>
             <div class="dialog" onClick={e => e.stopPropagation()}>
@@ -124,7 +133,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net }) {
               <h2>{g.over ? 'The chronicle has closed' : 'The courier has returned'}</h2>
               <p>{g.over ? verdictFor(g, P) : `The report for ${P.reports[P.reports.length - 1]?.date} is on your desk. It is now ${dateStr(g)}.`}</p>
               {!g.over && timed && <p class="muted">{net ? `The next courier rides ${fmtWhen(g.nextAt)}. It keeps its hour: whatever lies on your desk then is carried out.` : `The next courier rides ${fmtWhen(g.nextAt)}. Read, write your orders when it suits you, and seal them before then, or after: the courier waits.`}</p>}
-              <div class="actions"><Btn kind="primary" onClick={() => setArrived(false)}>Read the report</Btn></div>
+              <div class="actions">{!g.over && !!lastRep?.events?.length && <Btn kind="seal" onClick={() => { setArrived(false); ui.play(lastRep.events!); }}>Watch the month</Btn>}<Btn kind="primary" onClick={() => setArrived(false)}>Read the report</Btn></div>
             </div>
           </div>
         )}
