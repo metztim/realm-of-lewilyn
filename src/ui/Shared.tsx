@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ARCHETYPES, FACTIONS } from '../engine';
 import { courierAfter, type Desk, type Full, type Letter, type Status } from '../net/protocol';
+import { glassOf } from './art';
 import { Btn, type Net } from './ctx';
 import { GameScreen } from './Game';
 import { DeskPill, Twice } from './Letters';
@@ -146,7 +147,7 @@ function Lobby(p: { net: Net; seat: number; onClose: () => void }) {
           <tbody>{info.seats.map((s, i) => (
             <tr key={i} class={s === mine ? 'me' : ''}>
               <td>{s.house}</td>
-              <td><span class="dot" style={{ background: FACTIONS[s.faction].color }} /> {FACTIONS[s.faction].name}</td>
+              <td><span class="dot" style={{ background: glassOf(s.faction) }} /> {FACTIONS[s.faction].name}</td>
               <td>{ARCHETYPES[s.arch]?.name}</td>
               <td>{s.player}{s.host ? ' (host)' : ''}</td>
               <td><DeskPill s={s} running={false} /></td>

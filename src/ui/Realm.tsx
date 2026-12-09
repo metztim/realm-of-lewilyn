@@ -4,7 +4,7 @@ import {
   type Character, type Force, type Seen, type Skill,
 } from '../engine';
 import { Btn, Pill, useUI } from './ctx';
-import { Seal, Shield } from './art';
+import { Seal, Shield, glassOf } from './art';
 import { planned } from './Orders';
 
 const label = (k: string) => GOODS[k]?.name || ITEMS[k]?.name || k;
@@ -140,7 +140,7 @@ export function ReachTab() {
         <thead><tr><th>Faction</th><th>Seats</th>{!world && <th>Score</th>}<th>With you</th><th>Your council</th></tr></thead>
         <tbody>{[1, 2, 3, 4, 5].map(f => {
           const own = f === P.faction, war = !own && (f === 5 || !!g.war[warKey(P.faction, f)]), l = own || f === 5 ? 0 : leanOf(g, P.faction, f);
-          return <tr key={f}><td><span class="dot" style={{ background: FACTIONS[f].color }} /> {FACTIONS[f].name}</td><td>{g.seats.filter(s => g.forces[s] && (!world || known(s)) && g.pos[g.forces[s].pos].faction === f).length}</td>{!world && <td>{factionScore(g, f)}</td>}<td>{own ? 'Your faction' : war ? 'At war' : 'At peace'}</td><td>{own || f === 5 ? '' : l > 0.7 ? 'set on war' : l > 0.3 ? 'leaning to war' : l < -0.3 ? 'for peace' : 'undecided'}</td></tr>;
+          return <tr key={f}><td><span class="dot" style={{ background: glassOf(f) }} /> {FACTIONS[f].name}</td><td>{g.seats.filter(s => g.forces[s] && (!world || known(s)) && g.pos[g.forces[s].pos].faction === f).length}</td>{!world && <td>{factionScore(g, f)}</td>}<td>{own ? 'Your faction' : war ? 'At war' : 'At peace'}</td><td>{own || f === 5 ? '' : l > 0.7 ? 'set on war' : l > 0.3 ? 'leaning to war' : l < -0.3 ? 'for peace' : 'undecided'}</td></tr>;
         })}</tbody>
       </table></div>
       {!world && <p class="muted small">Score is the renown of a faction’s houses plus 30 for each Seat. If no faction holds four Seats, the highest score wins when the chronicle closes at turn {g.maxTurns}.</p>}

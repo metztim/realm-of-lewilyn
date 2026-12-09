@@ -1,22 +1,31 @@
-import { FACTIONS, type Character, type Game } from '../engine';
+import { type Character, type Game } from '../engine';
 
-// Heraldry and seals, drawn from nothing but a name. The same arms appear on the map (canvas) and in the panels (SVG).
+// Heraldry and seals, drawn from nothing but a name, as panels of stained glass held in lead. The same
+// arms appear on the map (canvas) and in the panels (SVG). The faction gives the glass of the field;
+// the house's name gives its division, second glass, and charge.
 
 export interface Arms { div: number; a: string; b: string; charge: number; cc: string }
 
-const METALS = ['#f1e6c8', '#dcae3c'];
-const COLOURS = ['#7a2e2e', '#2f4d6b', '#3f5f3a', '#2c2620', '#5b4a5e', '#8a5a2b'];
+/** Lead: every outline. */
+export const LEAD = '#0a0d14';
+/** The glass of each power: [field, lighter piece]. */
+export const GLASS: [string, string][] = [['#c9d0c6', '#e3e8e0'], ['#f0b429', '#f7d774'], ['#c2262e', '#de4a3c'], ['#1f8a5b', '#37a873'], ['#2456cc', '#4f8cf0'], ['#6b3fa0', '#8a5cc0']];
+/** A faction's glass, for a marker beside its name. */
+export const glassOf = (faction: number) => (GLASS[faction] || GLASS[0])[0];
+
+const METALS = ['#f7f1dc', '#f7d774'];
+const COLOURS = ['#c2262e', '#2456cc', '#1f8a5b', '#1a2030', '#6b3fa0', '#d97a1e'];
 function seed(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 
 export function armsOf(name: string, faction: number): Arms {
-  const a = FACTIONS[faction]?.color || '#8a8577';
-  if (faction === 0) return { div: 0, a: '#b3ab98', b: '#b3ab98', charge: 0, cc: '#2c2620' };
-  if (faction === 5) return { div: 4, a, b: '#2c2620', charge: 7, cc: '#d8693a' };
+  const a = glassOf(faction);
+  if (faction === 0) return { div: 0, a: GLASS[0][0], b: GLASS[0][0], charge: 0, cc: LEAD };
+  if (faction === 5) return { div: 4, a, b: '#1a2030', charge: 7, cc: '#de4a3c' };
   const h = seed(name);
   const div = h % 7, metal = METALS[(h >>> 3) % 2];
   const colour = COLOURS.filter(c => c !== a)[(h >>> 5) % 5];
   const b = (h >>> 8) % 3 === 0 ? colour : metal;
-  return { div, a, b, charge: 1 + ((h >>> 11) % 7), cc: b === metal ? ((h >>> 14) % 2 ? '#2c2620' : metal) : metal };
+  return { div, a, b, charge: 1 + ((h >>> 11) % 7), cc: b === metal ? ((h >>> 14) % 2 ? '#1a2030' : metal) : metal };
 }
 export const armsFor = (g: Game, pos: number) => armsOf(g.pos[pos]?.name || '', g.pos[pos]?.faction ?? 0);
 
@@ -31,6 +40,16 @@ const DIVS: string[] = [
   'M0,0 H1 V0.3 H0 Z',                                  // a chief
   'M0.5,0 H1 V0.48 H0.5 Z M0,0.48 H0.5 V1 H0 Z',        // quarterly
 ];
+// The lead between the two glasses of each division.
+const CAMES: string[] = [
+  '',
+  'M0.5,0 V1',
+  'M0,0.48 H1',
+  'M0.3,0 L1,0.7 M0,0.3 L0.7,1',
+  'M0,0.78 L0.5,0.3 L1,0.78 M0,1 L0.5,0.56 L1,1',
+  'M0,0.3 H1',
+  'M0.5,0 V1 M0,0.48 H1',
+];
 const star = (cx: number, cy: number, r: number) => { let d = ''; for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; d += `${i ? 'L' : 'M'}${(cx + Math.cos(a) * rr).toFixed(3)},${(cy + Math.sin(a) * rr).toFixed(3)} `; } return d + 'Z'; };
 const CHARGES: string[] = [
   '',
@@ -44,9 +63,9 @@ const CHARGES: string[] = [
 ];
 
 let uid = 0;
-/** A house's arms. */
+/** A house's arms: a small panel of heraldic glass. */
 export function Shield(p: { name: string; faction: number; size?: number; title?: string }) {
-  const A = armsOf(p.name, p.faction), id = `sh${++uid}`, size = p.size ?? 22;
+  const A = armsOf(p.name, p.faction), id = `sh${++uid}`, size = p.size ?? 22, small = size < 18;
   return (
     <svg class="shield" width={size} height={size} viewBox="0 0 1 1" role="img" aria-label={p.title || `Arms of ${p.name}`}>
       <title>{p.title || `Arms of ${p.name}`}</title>
@@ -54,26 +73,29 @@ export function Shield(p: { name: string; faction: number; size?: number; title?
       <g clip-path={`url(#${id})`}>
         <rect width="1" height="1" fill={A.a} />
         {DIVS[A.div] && <path d={DIVS[A.div]} fill={A.b} />}
-        {CHARGES[A.charge] && <path d={CHARGES[A.charge]} fill={A.cc} stroke="rgba(0,0,0,0.35)" stroke-width="0.015" />}
-        <path d="M0,0 H1 V0.2 H0 Z" fill="rgba(255,255,255,0.12)" />
+        {CAMES[A.div] && <path d={CAMES[A.div]} fill="none" stroke={LEAD} stroke-width={small ? 0.05 : 0.035} />}
+        <path d="M0,0 H1 V0.2 H0 Z" fill="#fff" opacity="0.16" />
       </g>
-      <path d={OUTLINE} fill="none" stroke="#2c2620" stroke-width="0.055" stroke-linejoin="round" />
+      {CHARGES[A.charge] && <path d={CHARGES[A.charge]} fill={A.cc} stroke={LEAD} stroke-width={small ? 0.03 : 0.035} stroke-linejoin="round" />}
+      <path d={OUTLINE} fill="none" stroke={LEAD} stroke-width={small ? 0.09 : 0.07} stroke-linejoin="round" />
     </svg>
   );
 }
 
 const paths = new Map<string, Path2D>();
 const path = (d: string) => { let p = paths.get(d); if (!p) { p = new Path2D(d); paths.set(d, p); } return p; };
-/** The same arms on a canvas, in a box of `size` with its top left at x, y. */
+/** The same arms on a canvas, in a box of `size` with its top left at x, y. A ring is a roundel of silver stain behind your own. */
 export function drawShield(c: CanvasRenderingContext2D, A: Arms, x: number, y: number, size: number, ring = false) {
   c.save(); c.translate(x, y); c.scale(size, size);
-  if (ring) { c.beginPath(); c.arc(0.5, 0.5, 0.72, 0, 7); c.fillStyle = 'rgba(255,250,240,0.92)'; c.fill(); c.lineWidth = 0.05; c.strokeStyle = '#2c2620'; c.stroke(); }
+  if (ring) { c.beginPath(); c.arc(0.5, 0.5, 0.72, 0, 7); c.fillStyle = '#f7d774'; c.fill(); c.lineWidth = 0.07; c.strokeStyle = LEAD; c.stroke(); }
   c.save(); c.clip(path(OUTLINE));
   c.fillStyle = A.a; c.fillRect(0, 0, 1, 1);
   if (DIVS[A.div]) { c.fillStyle = A.b; c.fill(path(DIVS[A.div])); }
-  if (CHARGES[A.charge] && size >= 11) { c.fillStyle = A.cc; c.fill(path(CHARGES[A.charge])); }
+  if (CAMES[A.div] && size >= 11) { c.lineWidth = Math.max(0.04, 0.8 / size); c.strokeStyle = LEAD; c.stroke(path(CAMES[A.div])); }
+  c.fillStyle = 'rgba(255,255,255,0.16)'; c.fillRect(0, 0, 1, 0.2);
   c.restore();
-  c.lineWidth = Math.max(0.06, 1 / size); c.strokeStyle = '#2c2620'; c.lineJoin = 'round'; c.stroke(path(OUTLINE));
+  if (CHARGES[A.charge] && size >= 11) { c.fillStyle = A.cc; c.fill(path(CHARGES[A.charge])); c.lineWidth = Math.max(0.03, 0.7 / size); c.strokeStyle = LEAD; c.lineJoin = 'round'; c.stroke(path(CHARGES[A.charge])); }
+  c.lineWidth = Math.max(0.08, 1.4 / size); c.strokeStyle = LEAD; c.lineJoin = 'round'; c.stroke(path(OUTLINE));
   c.restore();
 }
 
@@ -101,18 +123,18 @@ function glyphFor(c: Character): string {
   if (/bard|minstrel|clerk|steward/.test(r) || (sk.lore || 0) >= 4 || (sk.steward || 0) >= 4) return 'quill';
   return 'sword';
 }
-/** A wax seal for a character: the house's colour, and a sign for what they are. */
+/** A roundel for a character: the glass of the house's faction in lead, and a sign for what they are. */
 export function Seal(p: { c: Character; g: Game; size?: number }) {
-  const { c, g } = p, size = p.size ?? 34, col = FACTIONS[g.pos[c.pos]?.faction ?? 0]?.color || '#8a8577';
-  const h = seed(c.name), tilt = (h % 17) - 8, dead = c.state !== 'ok';
+  const { c, g } = p, size = p.size ?? 34, [a, b] = GLASS[g.pos[c.pos]?.faction ?? 0] || GLASS[0], dead = c.state !== 'ok', id = `se${++uid}`;
+  const free = (g.pos[c.pos]?.faction ?? 0) === 0;
   return (
     <svg class="seal" width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={`${c.name}, ${c.role}`}>
       <title>{c.name}, {c.role}</title>
-      <g transform={`rotate(${tilt} 12 12)`} opacity={dead ? 0.5 : 1}>
-        <path d="M12,0.8 C15,0.2 17.5,2 19.6,3.6 C22,5.4 23.4,8.6 23.2,12 C23.5,15.4 21.6,18.4 19.4,20.6 C17.2,22.6 14.6,23.6 12,23.2 C9,23.6 6.2,22.2 4.2,20.2 C1.8,18 0.6,15 0.8,12 C0.4,8.6 2.2,5.6 4.6,3.6 C6.8,1.8 9.2,0.4 12,0.8 Z" fill={col} stroke="rgba(0,0,0,0.4)" stroke-width="0.6" />
-        <circle cx="12" cy="12" r="9.2" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="0.7" />
-        <circle cx="12" cy="12" r="9.2" fill="rgba(0,0,0,0.12)" />
-        <path d={GLYPH[glyphFor(c)]} fill="#fbf1dc" fill-rule="evenodd" opacity="0.94" />
+      <defs><radialGradient id={id} cx="0.32" cy="0.26" r="0.9"><stop offset="0" stop-color={b} /><stop offset="1" stop-color={a} /></radialGradient></defs>
+      <g opacity={dead ? 0.45 : 1}>
+        <circle cx="12" cy="12" r="11" fill={LEAD} />
+        <circle cx="12" cy="12" r="9.6" fill={`url(#${id})`} />
+        <path d={GLYPH[glyphFor(c)]} fill={free ? '#1a2030' : '#f7f1dc'} fill-rule="evenodd" stroke={LEAD} stroke-width="0.7" stroke-linejoin="round" />
       </g>
     </svg>
   );

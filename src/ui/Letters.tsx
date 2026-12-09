@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { FACTIONS, type Game } from '../engine';
 import type { Letter, SeatInfo } from '../net/protocol';
+import { glassOf } from './art';
 import { Btn, Pill, useUI } from './ctx';
 import { seatKey } from './remote';
 import { fmtWhen } from './store';
@@ -68,7 +69,7 @@ export function LettersTab() {
         <tbody>{info.seats.map(s => (
           <tr key={s.pos} class={s.pos === me ? 'me' : ''}>
             <td>{s.house}</td>
-            <td><span class="dot" style={{ background: FACTIONS[s.faction].color }} /> {FACTIONS[s.faction].short}</td>
+            <td><span class="dot" style={{ background: glassOf(s.faction) }} /> {FACTIONS[s.faction].short}</td>
             <td>{s.player}{s.host ? ' (host)' : ''}</td>
             <td><DeskPill s={s} running /></td>
             {mine?.host && <td>{s.pos !== me && <Twice label="Remove" sure="Give the house to its stewards" onDo={run(() => net.host('remove', s.pos))} />}</td>}
