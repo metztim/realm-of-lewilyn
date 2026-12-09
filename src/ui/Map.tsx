@@ -675,6 +675,7 @@ function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; 
     const wake = () => { dirty.current = true; };
     const mo = new MutationObserver(wake); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     const ro = new ResizeObserver(wake); ro.observe(el);
+    document.fonts?.ready.then(wake); // the names are drawn in fonts that may still be on their way
     const gone = (e: Event) => { e.preventDefault(); p.lost(); };
     el.addEventListener('webglcontextlost', gone);
     const tick = (now: number) => {
