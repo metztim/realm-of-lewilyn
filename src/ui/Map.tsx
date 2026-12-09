@@ -669,7 +669,7 @@ function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; 
   useEffect(() => {
     const el = glc.current!, ov = over.current!, R = createRelief(el);
     if (!R) { p.lost(); return; }
-    relief.current = R; R.setWorld(live.current.world.inp);
+    relief.current = R; // the world is handed over by the effect below, which also runs now
     const still = window.matchMedia('(prefers-reduced-motion: reduce)'), t0 = performance.now();
     let raf = 0, last = -1e9, night = isDark() ? 1 : 0;
     const wake = () => { dirty.current = true; };
