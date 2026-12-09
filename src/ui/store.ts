@@ -1,0 +1,71 @@
+import { dateStr, type Game } from '../engine';
+
+/** Where chronicles are kept: files in the desktop app, localStorage in a browser. */
+export interface Desk {
+  list(): Promise<string[]>;
+  read(name: string): Promise<string | null>;
+  write(name: string, data: string): Promise<boolean>;
+  remove(name: string): Promise<boolean>;
+}
+
+const PREFIX = 'sealed-orders:';
+const local: Desk = {
+  async list() { return Object.keys(localStorage).filter(k => k.startsWith(PREFIX)).map(k => k.slice(PREFIX.length)); },
+  async read(n) { return localStorage.getItem(PREFIX + n); },
+  async write(n, d) { localStorage.setItem(PREFIX + n, d); return true; },
+  async remove(n) { localStorage.removeItem(PREFIX + n); return true; },
+};
+export const desk: Desk = (globalThis as any).desk ?? local;
+export const isDesktop = !!(globalThis as any).desk;
+
+export const safeName = (name: string) => name.replace(/[^a-zA-Z0-9 _-]/g, '').trim().slice(0, 60) || 'chronicle';
+
+export interface Summary {
+  file: string; name: string; house: string; faction: number; turn: number; maxTurns: number; date: string;
+  cadenceH: number; nextAt: number; sealed: boolean; over: boolean;
+}
+
+export async function listChronicles(): Promise<Summary[]> {
+  const out: Summary[] = [];
+  for (const file of await desk.list()) {
+    try {
+      const g = JSON.parse((await desk.read(file)) || 'null') as Game | null;
+      if (!g || !g.pos) continue;
+      const P = g.pos[g.player];
+      out.push({ file, name: g.name, house: P.name, faction: P.faction, turn: g.turn, maxTurns: g.maxTurns, date: dateStr(g), cadenceH: g.cadenceH, nextAt: g.nextAt, sealed: g.sealed, over: !!g.over });
+    } catch { /* an unreadable file is left alone and not listed */ }
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export async function loadChronicle(file: string): Promise<Game | null> {
+  const raw = await desk.read(file);
+  return raw ? (JSON.parse(raw) as Game) : null;
+}
+
+let timer: any = null;
+let pending: Game | null = null;
+export function saveSoon(g: Game) {
+  pending = g;
+  if (timer) return;
+  timer = setTimeout(() => { timer = null; flush(); }, 500);
+}
+export async function flush() {
+  if (!pending) return;
+  const g = pending; pending = null;
+  await desk.write(safeName(g.name), JSON.stringify(g));
+}
+
+export function fmtDur(ms: number): string {
+  if (ms <= 0) return 'now';
+  const m = Math.ceil(ms / 60000), d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+  if (d > 0) return `${d} d ${h} h`;
+  if (h > 0) return `${h} h ${mm} min`;
+  return `${mm} min`;
+}
+export function fmtWhen(t: number): string {
+  const d = new Date(t), now = new Date(), tom = new Date(now.getTime() + 86400000);
+  const day = d.toDateString() === now.toDateString() ? 'today' : d.toDateString() === tom.toDateString() ? 'tomorrow' : 'on ' + d.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  return `${day} at ${d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}`;
+}
+export const cadenceName = (h: number) => h <= 0 ? 'Untimed' : h <= 24 ? 'One turn a day' : h <= 72 ? 'One turn every three days' : 'One turn a week';

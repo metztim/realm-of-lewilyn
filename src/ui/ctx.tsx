@@ -1,0 +1,73 @@
+import { createContext, type ComponentChildren } from 'preact';
+import { useContext } from 'preact/hooks';
+import { DIRS, SPECS, type Force, type Game, type Order, type Position } from '../engine';
+
+export type Tab = 'report' | 'orders' | 'realm' | 'reach' | 'almanac';
+export interface Pick { type: 'path' | 'spot'; key: string }
+
+export interface UI {
+  g: Game; P: Position; ver: number;
+  /** Changes the game and saves it. */
+  act: (fn: (g: Game) => void) => void;
+  sel: [number, number] | null;
+  select: (x: number, y: number, center?: boolean) => void;
+  center: { x: number; y: number; n: number } | null;
+  tab: Tab; setTab: (t: Tab) => void;
+  draft: Order | null; setDraft: (o: Order | null) => void;
+  editing: number | null; setEditing: (uid: number | null) => void;
+  pick: Pick | null; setPick: (p: Pick | null) => void;
+  compose: (who: number, code?: string) => void;
+  locked: boolean;
+}
+
+export const UICtx = createContext<UI>(null as any);
+export const useUI = () => useContext(UICtx);
+
+/** A button whose label sits on the cap-height centre of the shape. */
+export function Btn(p: { onClick?: (e: MouseEvent) => void; kind?: 'primary' | 'quiet' | 'danger' | 'seal'; small?: boolean; disabled?: boolean; title?: string; children: ComponentChildren }) {
+  return (
+    <button type="button" class={`btn ${p.kind || ''} ${p.small ? 'small' : ''}`} onClick={p.onClick} disabled={p.disabled} title={p.title}>
+      <span>{p.children}</span>
+    </button>
+  );
+}
+export function Pill(p: { tone?: string; title?: string; children: ComponentChildren }) {
+  return <span class={`pill ${p.tone || ''}`} title={p.title}><span>{p.children}</span></span>;
+}
+
+/** The provinces a route passes through, starting after the force's own. */
+export function walk(f: { x: number; y: number }, path: string): [number, number][] {
+  const out: [number, number][] = []; let x = f.x, y = f.y;
+  for (const ch of path) { const k = +ch - 1; if (!(k >= 0 && k < 8)) break; x += DIRS[k][0]; y += DIRS[k][1]; out.push([x, y]); }
+  return out;
+}
+
+/** Where in the month an order is carried out: 0 basic, 1 actions before the march, 2 military before, 3 march, 4 military after, 5 actions after, 6 production. */
+export function orderSlot(o: Order): number {
+  const s = SPECS[o.code]; if (!s) return 0;
+  if (s.phase === 'basic') return 0;
+  if (s.phase === 'act') return (o.p.when || 'pre') === 'post' ? 5 : 1;
+  if (s.phase === 'mil') return (o.p.when || 'post') === 'pre' ? 2 : 4;
+  if (s.phase === 'move') return 3;
+  return 6;
+}
+export const SLOT_NAMES = ['Basic orders', 'Character actions and trade, before the march', 'Military orders, before the march', 'The march', 'Military orders, after the march', 'Character actions and trade, after the march', 'Production'];
+
+export const sponsorForce = (g: Game, who: number): Force | undefined => g.forces[who] || g.forces[g.chars[who]?.force];
+
+/** Wraps province coordinates in the text in links that show them on the map. */
+export function Linked(p: { t: string }) {
+  const ui = useUI();
+  const parts = p.t.split(/(\b\d{1,2},\d{1,2}\b)/g);
+  return (
+    <>
+      {parts.map((s, i) => {
+        if (i % 2) {
+          const [x, y] = s.split(',').map(Number);
+          if (x < ui.g.w && y < ui.g.h) return <a key={i} class="coord" href="#" onClick={e => { e.preventDefault(); ui.select(x, y, true); }}>{s}</a>;
+        }
+        return s;
+      })}
+    </>
+  );
+}

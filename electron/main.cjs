@@ -18,6 +18,27 @@ function createWindow() {
   });
   win.webContents.setWindowOpenHandler(({ url }) => { if (url.startsWith('https://')) shell.openExternal(url); return { action: 'deny' }; });
   if (process.env.SEALED_DEV) win.loadURL('http://localhost:5183'); else win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
+  if (process.env.SEALED_SMOKE) smoke(win);
+}
+
+// Self-test for the shell: SEALED_SMOKE=1 loads the page, round-trips a save file through the bridge, prints the result, and quits.
+function smoke(win) {
+  win.webContents.on('did-fail-load', (_e, code, desc) => { console.log('SMOKE FAIL load', code, desc); app.exit(1); });
+  win.webContents.on('did-finish-load', async () => {
+    try {
+      const r = await win.webContents.executeJavaScript(`(async () => {
+        await new Promise(r => setTimeout(r, 800));
+        await window.desk.write('smoke test', JSON.stringify({ ok: 1 }));
+        const listed = (await window.desk.list()).includes('smoke test');
+        const read = await window.desk.read('smoke test');
+        await window.desk.remove('smoke test');
+        const gone = !(await window.desk.list()).includes('smoke test');
+        return { title: document.title, heading: document.querySelector('h1')?.textContent, listed, read, gone, node: typeof require };
+      })()`);
+      console.log('SMOKE', JSON.stringify(r));
+      app.exit(r.heading === 'Sealed Orders' && r.listed && r.gone && r.node === 'undefined' ? 0 : 1);
+    } catch (e) { console.log('SMOKE FAIL', String(e)); app.exit(1); }
+  });
 }
 app.whenReady().then(() => { createWindow(); app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); }); });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

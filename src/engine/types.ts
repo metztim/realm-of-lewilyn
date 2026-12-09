@@ -122,6 +122,7 @@ export interface Game {
   reports: Report[];
   over: null | { winner: number; text: string };
   spent: Record<number, number>;
+  budgetMin?: number;
   cur?: Report;
 }
 

@@ -79,11 +79,11 @@ function setupPosition(g: Game, p: Position, home: Force, arch: string, race: Ra
     mk('Scout', { cmb: 4, tac: 3, sk: { wood: 4, shadow: 3 } });
     L.steward = st.id; p.persona = 'builder'; void m;
   } else if (arch === 'captain') {
-    L.kind = 'castle'; L.pop = 1500; L.walls = 4; L.guilds = [{ kind: 'hall', lvl: 1 }];
+    L.kind = 'castle'; L.pop = 2200; L.walls = 4; L.guilds = [{ kind: 'hall', lvl: 1 }];
     home.slots[0] = troop(race, 'militia', 80, 2);
     host.slots[0] = troop(race, 'swordsmen', 150, 4); host.slots[1] = troop(race, 'archers', 100, 3); host.slots[2] = troop(race, 'riders', 60, 3);
     home.stock = { food: 4500, iron: 40, timber: 80, stone: 120, swords: 30, mail: 20, shields: 30, horses: 20, bows: 30, spears: 30 };
-    p.crowns = 500;
+    p.crowns = 700;
     mk('Captain', { main: true, cmb: 9, tac: 8, inf: 5, slot: 9, gear: ['fineblade'] }, host.id);
     mk('Lieutenant', { cmb: 7, tac: 5, inf: 3, slot: 1 }, host.id);
     const q = mk('Quartermaster', { cmb: 3, inf: 4, sk: { steward: 4, commerce: 3, engineer: 4 } });

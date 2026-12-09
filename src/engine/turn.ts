@@ -135,7 +135,7 @@ function upkeep(g: Game) {
   for (const P of g.pos) {
     if (P.id <= 1 || !P.alive) continue;
     let pay = 0;
-    for (const f of ownForces(g, P.id)) for (const t of f.slots) if (t) pay += t.n * TROOPS[t.kind].pay;
+    for (const f of ownForces(g, P.id)) { const L = locAt(g, f.x, f.y), home = !!L && L.pos === P.id && !L.loc!.siege; for (const t of f.slots) if (t) pay += t.n * TROOPS[t.kind].pay * (home ? 0.5 : 1); }
     pay += ownChars(g, P.id).length * 6;
     pay = Math.round(pay); P.feats.pay = pay;
     P.crowns -= pay;
@@ -180,9 +180,9 @@ function upkeep(g: Game) {
 function ashen(g: Game) {
   const P = g.pos.find(p => p.faction === 5); if (!P || !P.alive) return;
   const home = g.forces[P.home]; if (!home || home.pos !== P.id) return;
-  if (g.turn < 6 || g.turn % 4 !== 2) return;
-  if (ownForces(g, P.id).filter(f => f.type === 'field').length >= 5) return;
-  const n = 70 + g.turn * 7;
+  if (g.turn < 6 || g.turn % 5 !== 2) return;
+  if (ownForces(g, P.id).filter(f => f.type === 'field').length >= 4) return;
+  const n = 70 + g.turn * 6;
   const f = newForce(g, { name: `Ashen warband`, pos: P.id, x: home.x, y: home.y, type: 'field', retreat: 60 });
   f.slots[0] = troop('orrok', 'raiders', Math.round(n * 0.6), 2 + Math.floor(g.turn / 15)); f.slots[1] = troop('orrok', 'raiders', Math.round(n * 0.4), 2);
   f.stock.food = n * 4; f.enc = { resp: 'attack', max: 90 };
@@ -270,9 +270,9 @@ function overview(g: Game, first = false) {
   const P = g.pos[g.player], id = P.id;
   const locs = ownLocs(g, id), fields = ownForces(g, id).filter(f => f.type === 'field'), cs = ownChars(g, id);
   const rank = g.pos.filter(p => p.id > 1 && p.faction !== 5).sort((a, b) => b.renown - a.renown).findIndex(p => p.id === id) + 1;
-  sayE(g, id, 'overview', { k: 'p', t: `${P.name} of ${FACTIONS[P.faction].name}. ${first ? 'The chronicle opens in' : 'This report covers'} ${dateStr(g)} (turn ${g.turn} of ${g.maxTurns}). Treasury: ${fmt(P.crowns)} crowns${first ? '' : ` (${P.income >= 0 ? '+' : ''}${fmt(P.income)} this month, of which ${fmt(P.feats.pay || 0)} went on pay)`}. Renown: ${P.renown}, ranked ${rank} among the houses.` });
-  sayE(g, id, 'overview', { k: 'tbl', head: ['Holding', 'Kind', 'At', 'People', 'Prosperity', 'Unrest', 'Food in store', 'Food made / eaten', 'Walls', 'Garrison'], rows: locs.map(L => [L.name + (L.loc!.seat ? ' (Seat)' : ''), LOCKIND[L.loc!.kind].name, coord(L.x, L.y), fmt(L.loc!.pop), Math.round(L.loc!.prosperity), Math.round(L.loc!.unrest), fmt(L.stock.food || 0), L.loc!.last ? `${fmt(L.loc!.last.food || 0)} / ${fmt(L.loc!.last.eat || 0)}` : '', L.loc!.walls - L.loc!.breach, soldiers(L)]) });
-  if (fields.length) sayE(g, id, 'overview', { k: 'tbl', head: ['Force', 'Kind', 'At', 'Soldiers', 'Commander', 'Food carried', 'Strength'], rows: fields.map(f => [fname(f), forceKind(f), coord(f.x, f.y), soldiers(f), allChars(g).find(c => c.force === f.id && c.slot === 9 && c.state === 'ok')?.name || 'none', fmt(f.stock.food || 0), fmt(forceStr(g, f))]) });
+  sayE(g, id, 'overview', { k: 'p', t: `${P.name} of the ${FACTIONS[P.faction].name.slice(4)}. ${first ? 'The chronicle opens in' : 'This report covers'} ${dateStr(g)} (turn ${g.turn} of ${g.maxTurns}). Treasury: ${fmt(P.crowns)} crowns${first ? '' : ` (${P.income >= 0 ? '+' : ''}${fmt(P.income)} this month, of which ${fmt(P.feats.pay || 0)} went on pay)`}. Renown: ${P.renown}, ranked ${rank} among the houses.` });
+  sayE(g, id, 'overview', { k: 'tbl', head: ['Holding', 'Kind', 'At', 'People', 'Prosp.', 'Unrest', 'Food', 'Made / eaten', 'Walls', 'Garrison'], rows: locs.map(L => [L.name + (L.loc!.seat ? ' (Seat)' : ''), LOCKIND[L.loc!.kind].name, coord(L.x, L.y), fmt(L.loc!.pop), Math.round(L.loc!.prosperity), Math.round(L.loc!.unrest), fmt(L.stock.food || 0), L.loc!.last ? `${fmt(L.loc!.last.food || 0)} / ${fmt(L.loc!.last.eat || 0)}` : '', L.loc!.walls - L.loc!.breach, soldiers(L)]) });
+  if (fields.length) sayE(g, id, 'overview', { k: 'tbl', head: ['Force', 'Kind', 'At', 'Soldiers', 'Commander', 'Food', 'Strength'], rows: fields.map(f => [fname(f), forceKind(f), coord(f.x, f.y), soldiers(f), allChars(g).find(c => c.force === f.id && c.slot === 9 && c.state === 'ok')?.name || 'none', fmt(f.stock.food || 0), fmt(forceStr(g, f))]) });
   sayE(g, id, 'overview', { k: 'tbl', head: ['Character', 'Role', 'With', 'Combat', 'Tactics', 'Influence', 'Wounds', 'Standing'], rows: cs.map(c => [cname(c) + (c.main ? ' (head of house)' : ''), c.role, g.forces[c.force]?.name || '', stat(c, 'cmb'), stat(c, 'tac'), stat(c, 'inf'), `${Math.round(c.wounds)}%`, c.state === 'captive' ? `CAPTIVE of ${pname(g, g.forces[c.force]?.pos ?? 0)}` : c.titles.join(', ') || '']) });
   // holdings detail
   for (const L of locs) {
@@ -291,7 +291,7 @@ export function initialReport(g: Game) {
   startReport(g);
   const P = g.pos[g.player], home = g.forces[P.home];
   sayE(g, P.id, 'overview', { k: 'p', t: `The High Warden is dead and the Tide Throne of Ysmere stands empty. Seven Seats keep the old law, each behind its own walls, and none of them has yet bent a knee. Four factions mourn, count their spears, and watch each other. In the east, the Ashwaste is stirring.`, tone: 'info' });
-  sayE(g, P.id, 'overview', { k: 'p', t: `You are the head of ${P.name}, sworn to ${FACTIONS[P.faction].name}, and your home is ${home.name} at ${coord(home.x, home.y)}. Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes. Your own house is ranked by its renown: deeds, lairs, victories, and Seats.` });
+  sayE(g, P.id, 'overview', { k: 'p', t: `You are the head of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}, and your home is ${home.name} at ${coord(home.x, home.y)}. Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes. Your own house is ranked by its renown: deeds, lairs, victories, and Seats.` });
   sayE(g, P.id, 'overview', { k: 'p', t: `Write your orders, seal them, and the courier will carry them when the month turns. Nothing happens in the Reach until then. Take your time.` });
   sight(g); overview(g, true);
   const r = endReport(g); r.turn = 0;
