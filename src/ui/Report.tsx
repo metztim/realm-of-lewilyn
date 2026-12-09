@@ -30,7 +30,7 @@ export function ReportTab() {
       <div class="report-bar noprint">
         <Btn small kind="quiet" disabled={at <= 0} onClick={() => setAt(at - 1)}>Earlier</Btn>
         <select value={at} onChange={e => setAt(+(e.target as HTMLSelectElement).value)}>
-          {ui.P.reports.map((x, i) => <option key={i} value={i}>{x.turn === 0 ? 'The opening' : `Turn ${x.turn}`} · {x.date}</option>)}
+          {ui.P.reports.map((x, i) => <option key={i} value={i}>{x.briefing ? 'Briefing' : x.turn === 0 ? 'The opening' : `Turn ${x.turn}`} · {x.date}</option>)}
         </select>
         <Btn small kind="quiet" disabled={at >= ui.P.reports.length - 1} onClick={() => setAt(at + 1)}>Later</Btn>
         <span class="grow" />
@@ -38,7 +38,7 @@ export function ReportTab() {
       </div>
       <article class="paper">
         <header>
-          <div class="kicker">{r.turn === 0 ? 'The opening of the chronicle' : `Turn report ${r.turn}`}</div>
+          <div class="kicker">{r.briefing ? 'A briefing for the new head of the house' : r.turn === 0 ? 'The opening of the chronicle' : `Turn report ${r.turn}`}</div>
           <h2>{P.name}</h2>
           <div class="dateline">{r.date} · about {Math.max(1, Math.round(words / 220))} min to read</div>
         </header>

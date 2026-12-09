@@ -283,7 +283,7 @@ function overview(g: Game, P: Position, first = false) {
   const id = P.id;
   const locs = ownLocs(g, id), fields = ownForces(g, id).filter(f => f.type === 'field'), cs = ownChars(g, id);
   const rank = houseRank(g, id);
-  sayE(g, id, 'overview', { k: 'p', t: `${P.name} of the ${FACTIONS[P.faction].name.slice(4)}. ${first ? 'The chronicle opens in' : 'This report covers'} ${dateStr(g)} (turn ${g.turn} of ${g.maxTurns}). Treasury: ${fmt(P.crowns)} crowns${first ? '' : ` (${P.income >= 0 ? '+' : ''}${fmt(P.income)} this month, of which ${fmt(P.feats.pay || 0)} went on pay)`}. Renown: ${P.renown}, ranked ${rank} among the houses.` });
+  sayE(g, id, 'overview', { k: 'p', t: `${P.name} of the ${FACTIONS[P.faction].name.slice(4)}. ${g.cur?.[id]?.briefing ? 'This briefing is written in' : first ? 'The chronicle opens in' : 'This report covers'} ${dateStr(g)} (turn ${g.turn} of ${g.maxTurns}). Treasury: ${fmt(P.crowns)} crowns${first ? '' : ` (${P.income >= 0 ? '+' : ''}${fmt(P.income)} this month, of which ${fmt(P.feats.pay || 0)} went on pay)`}. Renown: ${P.renown}, ranked ${rank} among the houses.` });
   sayE(g, id, 'overview', { k: 'tbl', head: ['Holding', 'Kind', 'At', 'People', 'Prosp.', 'Unrest', 'Food', 'Made / eaten', 'Walls', 'Garrison'], rows: locs.map(L => [L.name + (L.loc!.seat ? ' (Seat)' : ''), LOCKIND[L.loc!.kind].name, coord(L.x, L.y), fmt(L.loc!.pop), Math.round(L.loc!.prosperity), Math.round(L.loc!.unrest), fmt(L.stock.food || 0), L.loc!.last ? `${fmt(L.loc!.last.food || 0)} / ${fmt(L.loc!.last.eat || 0)}` : '', L.loc!.walls - L.loc!.breach, soldiers(L)]) });
   if (fields.length) sayE(g, id, 'overview', { k: 'tbl', head: ['Force', 'Kind', 'At', 'Soldiers', 'Commander', 'Food', 'Strength'], rows: fields.map(f => [fname(f), forceKind(f), coord(f.x, f.y), soldiers(f), allChars(g).find(c => c.force === f.id && c.slot === 9 && c.state === 'ok')?.name || 'none', fmt(f.stock.food || 0), fmt(forceStr(g, f))]) });
   sayE(g, id, 'overview', { k: 'tbl', head: ['Character', 'Role', 'With', 'Combat', 'Tactics', 'Influence', 'Wounds', 'Standing'], rows: cs.map(c => [cname(c) + (c.main ? ' (head of house)' : ''), c.role, g.forces[c.force]?.name || '', stat(c, 'cmb'), stat(c, 'tac'), stat(c, 'inf'), `${Math.round(c.wounds)}%`, c.state === 'captive' ? `CAPTIVE of ${pname(g, g.forces[c.force]?.pos ?? 0)}` : c.titles.join(', ') || '']) });
@@ -322,6 +322,7 @@ export function takeOver(g: Game, id: number, player = '') {
   if (!P || P.id <= 1 || P.faction === 5 || P.kind !== 'ai') return false;
   P.kind = 'player'; P.player = player; P.orders = []; P.reports ||= []; P.regent = false;
   startReport(g, [id], g.turn - 1);
+  g.cur![id].briefing = true;
   sayE(g, id, 'overview', { k: 'p', t: `You take up the seals of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}. Its stewards have kept the house until now. What follows is how it stands. Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes.`, tone: 'info' });
   sightFor(g, P); overview(g, P, true); councilReport(g, P);
   endReport(g);

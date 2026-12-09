@@ -1,8 +1,24 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext } from 'preact/hooks';
 import { DIRS, SPECS, type Force, type Game, type Order, type Position } from '../engine';
+import type { GameInfo, Letter } from '../net/protocol';
+import type { SeatRef } from './remote';
 
-export type Tab = 'report' | 'orders' | 'realm' | 'reach' | 'almanac';
+export type Tab = 'report' | 'orders' | 'realm' | 'reach' | 'letters' | 'almanac';
+
+/** The line to the game server, when the chronicle is shared. */
+export interface Net {
+  seat: SeatRef; info: GameInfo; mail: Letter[];
+  /** The server has stopped answering. Orders are kept on this desk until it does. */
+  offline: boolean;
+  unread: number; markRead: () => void;
+  regent: boolean; setRegent: (v: boolean) => void;
+  /** The desk changed: send it to the server after this many milliseconds. */
+  changed: (ms?: number) => void;
+  send: (scope: Letter['scope'], to: number[], text: string) => Promise<void>;
+  host: (action: string, pos?: number) => Promise<void>;
+  leave: () => Promise<void>;
+}
 export interface Pick { type: 'path' | 'spot'; key: string }
 
 export interface UI {
@@ -18,6 +34,7 @@ export interface UI {
   pick: Pick | null; setPick: (p: Pick | null) => void;
   compose: (who: number, code?: string) => void;
   locked: boolean;
+  net?: Net;
 }
 
 export const UICtx = createContext<UI>(null as any);

@@ -106,7 +106,7 @@ export type Entry =
   | { k: 'tbl'; head: string[]; rows: (string | number)[][] };
 
 export interface Section { id: string; title: string; entries: Entry[] }
-export interface Report { turn: number; date: string; sections: Section[] }
+export interface Report { turn: number; date: string; sections: Section[]; /** Written for a player who took the house over in mid-chronicle. */ briefing?: boolean }
 
 export interface Game {
   v: number; name: string;

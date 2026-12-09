@@ -22,6 +22,7 @@ function createWindow() {
 }
 
 // Self-test for the shell: SEALED_SMOKE=1 loads the page, round-trips a save file through the bridge, prints the result, and quits.
+// With SEALED_SMOKE_SERVER set to a game server's address it also asks that server for its name from inside the page.
 function smoke(win) {
   win.webContents.on('did-fail-load', (_e, code, desc) => { console.log('SMOKE FAIL load', code, desc); app.exit(1); });
   win.webContents.on('did-finish-load', async () => {
@@ -33,7 +34,10 @@ function smoke(win) {
         const read = await window.desk.read('smoke test');
         await window.desk.remove('smoke test');
         const gone = !(await window.desk.list()).includes('smoke test');
-        return { title: document.title, heading: document.querySelector('h1')?.textContent, listed, read, gone, node: typeof require };
+        let server = null;
+        const addr = ${JSON.stringify(process.env.SEALED_SMOKE_SERVER || '')};
+        if (addr) { try { server = (await (await fetch(addr + '/api')).json()).name; } catch (e) { server = 'unreachable: ' + e.message; } }
+        return { title: document.title, heading: document.querySelector('h1')?.textContent, listed, read, gone, node: typeof require, server };
       })()`);
       console.log('SMOKE', JSON.stringify(r));
       app.exit(r.heading === 'Sealed Orders' && r.listed && r.gone && r.node === 'undefined' ? 0 : 1);

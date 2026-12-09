@@ -134,7 +134,7 @@ select:focus, input:focus, .btn:focus-visible { outline: 2px solid var(--info); 
 .tblwrap { overflow-x: auto; margin: 6px 0 12px; }
 table { border-collapse: collapse; width: 100%; font: 12px/1.35 var(--sans); }
 th { text-align: left; font-weight: 600; color: var(--soft); border-bottom: 1px solid var(--ink); padding: 4px 8px 4px 0; vertical-align: bottom; white-space: nowrap; }
-td { border-bottom: 1px solid var(--line); padding: 4px 8px 4px 0; vertical-align: top; }
+td { border-bottom: 1px solid var(--line); padding: 4px 8px 4px 0; vertical-align: baseline; }
 tr.me td { font-weight: 600; }
 a.coord { text-decoration: underline dotted; }
 
@@ -168,6 +168,56 @@ a.coord { text-decoration: underline dotted; }
 .choice b span { color: inherit; }
 .choice.on { border-color: var(--wax); box-shadow: inset 0 0 0 1px var(--wax); background: #fffaf0; }
 .menu footer { margin-top: 30px; }
+
+/* shared chronicles */
+textarea { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: #fffaf0; color: var(--ink); font: 14px/1.5 var(--serif); resize: vertical; }
+textarea:focus { outline: 2px solid var(--info); outline-offset: 1px; }
+.check { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 12px; cursor: pointer; }
+.check input { margin: 3px 0 0; accent-color: var(--wax); flex-shrink: 0; }
+.form .check { margin-left: 140px; }
+.letter-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; margin-bottom: 4px; }
+.letter-text { font: 15px/1.55 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 6px; }
+.letter.mine { background: var(--paper2); }
+.actions.wrap { flex-wrap: wrap; }
+.form.join { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.choice:disabled { opacity: 0.5; cursor: default; }
+.menu .tblwrap { margin-bottom: 8px; }
+.menu table { font-size: 13px; }
+.menu td, .menu th { padding: 6px 10px 6px 0; }
+/* In a table cell a marker sits on the cap center of the row's text: cap height is 0.705em, a dot is 10px tall, a pill's own label is 11px. */
+td .pill, td .btn { vertical-align: baseline; }
+td .pill { vertical-align: 0.35px; }
+.menu td .pill { vertical-align: 0.7px; }
+td .dot { vertical-align: calc(0.3525em - 5px); }
+.top .warn { color: var(--bad); }
+.note.warn { border-color: #d9b0a6; background: #f3e0d9; }
+
+/* a narrow window or a phone: the map above the papers, labels above their fields */
+@media (max-width: 820px) {
+  .top { height: auto; min-height: 50px; flex-wrap: wrap; gap: 14px 16px; padding: 14px; }
+  .top .brand, .top > .grow { display: none; }
+  .top .top-item { min-height: 14px; }
+  .main { flex-direction: column; }
+  .map { flex: none; height: 34vh; }
+  .panel { width: auto; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
+  .tabs { overflow-x: auto; }
+  .tabs button { flex: 1 0 auto; padding: 0 12px; }
+  .menu-inner { padding: 28px 16px 48px; }
+  .menu h1 { font-size: 36px; }
+  .row { flex-wrap: wrap; }
+  .row > .lbl, .row > .small { flex-basis: 100%; width: auto; }
+  .row.start > .lbl { margin-top: 0; }
+  .choices, .choices.three { flex-basis: 100%; grid-template-columns: 1fr; }
+  .form .check { margin-left: 0; }
+  .shelf-head { flex-wrap: wrap; }
+  .shelf-head .t { flex-basis: 100%; margin-bottom: 4px; }
+  .shelf-head > .grow { display: none; }
+  .letter-head { flex-wrap: wrap; }
+  .alloc-row { grid-template-columns: 84px 1fr 62px; }
+  .alloc-row > .small { grid-column: 1 / -1; }
+  .paper { margin: 10px 0; padding: 18px 14px 24px; }
+  .actions { flex-wrap: wrap; }
+}
 
 @media print {
   body { overflow: visible; background: #fff; }

@@ -19,6 +19,8 @@ export interface GameInfo {
   status: 'lobby' | 'running' | 'over';
   turn: number; maxTurns: number; date: string;
   cadenceH: number; nextAt: number;
+  /** The hour the courier leaves, in the host's own time, and the host's offset from UTC in minutes. */
+  hour: number; tzOffset: number;
   /** The courier leaves as soon as every desk has sealed. */
   early: boolean;
   paused: boolean;
@@ -57,7 +59,18 @@ export interface JoinRunning { player: string; pos: number; word?: string }
 
 export interface Joined { id: string; token: string }
 export interface ServerInfo { name: string; version: number; needsKey: boolean; games: number }
-export interface Status { info: GameInfo; stamp: number; letters: number; you: number }
+/** `you` is your house once the chronicle is open; `seat` is your place in info.seats. */
+export interface Status { info: GameInfo; stamp: number; letters: number; you: number; seat: number }
 export interface Full extends Status { view: Game | null; desk: Desk; mail: Letter[] }
 
 export const PROTOCOL = 1;
+
+/** The next time the courier leaves: the host's hour, then every N days for the slower paces. 0 for an untimed chronicle. */
+export function courierAfter(now: number, cadenceH: number, hour: number, tzOffset: number): number {
+  if (cadenceH <= 0) return 0;
+  const shift = -tzOffset * 60000;
+  const d = new Date(now + shift); d.setUTCHours(hour, 0, 0, 0);
+  let t = d.getTime() - shift;
+  if (t <= now) t += 86400000;
+  return t + (Math.max(1, Math.round(cadenceH / 24)) - 1) * 86400000;
+}

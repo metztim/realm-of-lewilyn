@@ -1,0 +1,315 @@
+import { useEffect, useState } from 'preact/hooks';
+import { ARCHETYPES, FACTIONS, createGame, type Game } from '../engine';
+import type { GameInfo, ServerInfo, Status } from '../net/protocol';
+import { Btn, Pill } from './ctx';
+import { Refused, api, cleanServer, homeServer, lastServer, myName, parseSeatKey, seats, type SeatRef } from './remote';
+import { cadenceName, desk, fmtWhen, isDesktop, listChronicles, loadChronicle, safeName, type Summary } from './store';
+
+const HOUSE_IDEAS = ['Aldermere', 'Brackwater', 'Tolland', 'Hesketh', 'Marlowe', 'Pendry', 'Ravenhal', 'Strand'];
+const PACES: [number, string, string, string][] = [
+  [24, 'One turn a day', 'Write today, read tomorrow. The courier leaves at four each morning.', 'Write today, read tomorrow.'],
+  [72, 'One turn every three days', 'Two sittings a week.', 'Two sittings a week.'],
+  [168, 'One turn a week', 'The pace of the old postal games.', 'The pace of the old postal games.'],
+  [0, 'Untimed', 'The month turns as soon as you seal. For practice and for learning the orders.', 'The month turns as soon as every desk has sealed. For an evening at one table.'],
+];
+const span = (turns: number, h: number) => { const d = turns * h / 24; return d <= 0 ? 'as fast as you play' : d < 60 ? `about ${Math.round(d / 7)} weeks` : d < 730 ? `about ${Math.round(d / 30.4)} months` : `about ${(d / 365).toFixed(1)} years`; };
+const hourName = (h: number) => `${String(h).padStart(2, '0')}:00`;
+const said = (e: any, d: string) => (e instanceof Error && e.message) || d;
+
+interface Conn { server: string; info: ServerInfo; games: GameInfo[] }
+
+function FactionChoice(p: { value: number; onPick: (f: number) => void; full?: number[] }) {
+  return (
+    <div class="choices">{[1, 2, 3, 4].map(f => (
+      <button type="button" key={f} disabled={p.full?.includes(f)} class={`choice ${p.value === f ? 'on' : ''}`} onClick={() => p.onPick(f)}>
+        <b><span class="dot" style={{ background: FACTIONS[f].color }} /> {FACTIONS[f].name}</b><span>{p.full?.includes(f) ? 'Three houses here already have a player.' : FACTIONS[f].blurb}</span>
+      </button>))}
+    </div>
+  );
+}
+function ArchChoice(p: { value: string; onPick: (a: string) => void }) {
+  return (
+    <div class="choices three">{Object.entries(ARCHETYPES).map(([k, a]) => (
+      <button type="button" key={k} class={`choice ${p.value === k ? 'on' : ''}`} onClick={() => p.onPick(k)}><b>{a.name}</b><span>{a.blurb}</span></button>))}
+    </div>
+  );
+}
+
+/** A seat on the shelf, with what the server says about it right now. */
+function SeatRow(p: { seat: SeatRef; onOpen: () => void; onChange: () => void }) {
+  const s = p.seat;
+  const [st, setSt] = useState<Status | null>(null);
+  const [note, setNote] = useState('Asking the server…');
+  const [gone, setGone] = useState(false);
+  const [sure, setSure] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.status(s).then(x => { if (live) setSt(x); }).catch(e => { if (!live) return; if (e instanceof Refused && (e.code === 401 || e.code === 404)) { setGone(true); setNote('This seat no longer exists on the server.'); } else setNote(`The server at ${s.server} does not answer.`); });
+    return () => { live = false; };
+  }, [s.server, s.id, s.token]);
+  const i = st?.info, mine = i?.seats[st!.seat];
+  const line = !i ? note
+    : i.status === 'lobby' ? `In the lobby with ${i.seats.length} ${i.seats.length === 1 ? 'desk' : 'desks'}. The host has not opened the chronicle yet.`
+    : i.status === 'over' ? 'Closed.'
+    : i.paused ? 'The host has stopped the clock.'
+    : `${mine?.sealed ? 'Sealed.' : 'Orders not yet sealed.'} ${i.cadenceH > 0 ? `The courier rides ${fmtWhen(i.nextAt)}.` : 'The courier rides when every desk has sealed.'} ${i.seats.filter(x => x.sealed).length} of ${i.seats.length} sealed.`;
+  return (
+    <div class="card shelf">
+      <div class="grow">
+        <div class="shelf-head">
+          <b class="t">{i?.name || s.name || 'A shared chronicle'}</b><Pill tone="gold">Shared</Pill>{i && <Pill>{cadenceName(i.cadenceH)}</Pill>}<span class="grow" />
+          {!gone && <Btn kind="primary" onClick={p.onOpen}>Open</Btn>}
+          {sure ? <Btn kind="danger" onClick={() => { seats.drop(s); p.onChange(); }}>Forget this seat</Btn> : <Btn kind="quiet" onClick={() => setSure(true)}>{gone ? 'Remove' : 'Forget'}</Btn>}
+        </div>
+        <div class="muted">{mine?.house || s.house || 'A seat'}{i && i.status !== 'lobby' ? ` · ${i.date} · turn ${Math.min(i.turn, i.maxTurns)} of ${i.maxTurns}` : ''} · {s.server}</div>
+        <div class="muted">{line}{sure && !gone ? ' Forgetting takes the seat off this shelf only. Your house stays in the chronicle; keep the seat key if you want to return.' : ''}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Sit down in a chronicle someone else opened: a free house in the lobby, or a steward-run house in a running one. */
+function JoinForm(p: { conn: Conn; game: GameInfo; onSeat: (s: SeatRef) => void; onCancel: () => void }) {
+  const g = p.game, lobby = g.status === 'lobby';
+  const full = [1, 2, 3, 4].filter(f => g.seats.filter(s => s.faction === f).length >= 3);
+  const [player, setPlayer] = useState(myName.get());
+  const [house, setHouse] = useState(HOUSE_IDEAS[Math.floor(Math.random() * HOUSE_IDEAS.length)]);
+  const [faction, setFaction] = useState([1, 2, 3, 4].find(f => !full.includes(f)) || 1);
+  const [arch, setArch] = useState('warden');
+  const [pos, setPos] = useState(g.open[0]?.pos || 0);
+  const [word, setWord] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    setBusy(true); setErr('');
+    try {
+      const j = await api.join(p.conn.server, g.id, lobby ? { player, house, faction, arch, word } : { player, pos, word });
+      myName.set(player.trim());
+      const seat: SeatRef = { server: p.conn.server, id: j.id, token: j.token, name: g.name, house: lobby ? `House ${house}` : g.open.find(h => h.pos === pos)?.name || '', player: player.trim() };
+      seats.keep(seat); p.onSeat(seat);
+    } catch (e) { setErr(said(e, 'That did not work.')); setBusy(false); }
+  };
+  return (
+    <div class="form join">
+      <label class="row"><span class="lbl">Your name</span><input type="text" value={player} maxLength={30} placeholder="As the other players will see it" onInput={e => setPlayer((e.target as HTMLInputElement).value)} /></label>
+      {lobby ? (
+        <>
+          <label class="row"><span class="lbl">Your house</span><input type="text" value={house} maxLength={24} onInput={e => setHouse((e.target as HTMLInputElement).value)} /></label>
+          <div class="row start"><span class="lbl">Faction</span><FactionChoice value={faction} onPick={setFaction} full={full} /></div>
+          <div class="row start"><span class="lbl">Kind of house</span><ArchChoice value={arch} onPick={setArch} /></div>
+        </>
+      ) : (
+        <label class="row"><span class="lbl">House to take</span>
+          <select value={pos} onChange={e => setPos(+(e.target as HTMLSelectElement).value)}>
+            {g.open.map(h => <option key={h.pos} value={h.pos}>{h.name}, {FACTIONS[h.faction].name.slice(4)}, {ARCHETYPES[h.arch]?.name.toLowerCase() || h.arch} (renown {h.renown})</option>)}
+          </select>
+        </label>
+      )}
+      {!lobby && <p class="muted small">You take the house as its stewards have left it at turn {g.turn}, with a briefing in place of the reports you never read.</p>}
+      {g.locked && <label class="row"><span class="lbl">The word</span><input type="text" value={word} maxLength={60} placeholder="Ask the host" onInput={e => setWord((e.target as HTMLInputElement).value)} /></label>}
+      <div class="actions"><Btn kind="seal" disabled={busy || !player.trim() || (lobby ? !house.trim() : !pos)} onClick={go}>{lobby ? 'Sit down' : 'Take the house'}</Btn><Btn kind="quiet" onClick={p.onCancel}>Cancel</Btn>{err && <span class="warn">{err}</span>}</div>
+    </div>
+  );
+}
+
+export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => void }) {
+  const [list, setList] = useState<Summary[] | null>(null);
+  const [held, setHeld] = useState<SeatRef[]>(seats.list());
+  const [gone, setGone] = useState<string | null>(null);
+  const [mode, setMode] = useState<'alone' | 'shared'>('alone');
+  const [name, setName] = useState('');
+  const [house, setHouse] = useState(HOUSE_IDEAS[Math.floor(Math.random() * HOUSE_IDEAS.length)]);
+  const [faction, setFaction] = useState(1);
+  const [arch, setArch] = useState('warden');
+  const [pace, setPace] = useState(24);
+  const [turns, setTurns] = useState(36);
+  const [budget, setBudget] = useState(30);
+  const [seed, setSeed] = useState(Math.floor(Math.random() * 90000) + 10000);
+  // shared
+  const [server, setServer] = useState(lastServer.get());
+  const [conn, setConn] = useState<Conn | null>(null);
+  const [connErr, setConnErr] = useState('');
+  const [asking, setAsking] = useState(false);
+  const [player, setPlayer] = useState(myName.get());
+  const [hour, setHour] = useState(4);
+  const [early, setEarly] = useState(false);
+  const [word, setWord] = useState('');
+  const [adminKey, setAdminKey] = useState('');
+  const [err, setErr] = useState('');
+  const [joining, setJoining] = useState<string | null>(null);
+  const [key, setKey] = useState('');
+  const [keyErr, setKeyErr] = useState('');
+
+  const refresh = () => { listChronicles().then(setList); setHeld(seats.list()); };
+  const connect = async (addr = server) => {
+    const s = cleanServer(addr); if (!s) return;
+    setAsking(true); setConnErr('');
+    try { const info = await api.info(s); const games = await api.games(s); setConn({ server: s, info, games }); setServer(s); lastServer.set(s); }
+    catch (e) { setConn(null); setConnErr(said(e, 'The server did not answer.')); }
+    setAsking(false);
+  };
+  useEffect(() => { refresh(); homeServer().then(h => { if (h) { setServer(h); setMode('shared'); connect(h); } }); }, []);
+
+  const start = async () => {
+    const taken = new Set((list || []).map(s => s.file));
+    let nm = safeName(name || `The chronicle of ${house}`), n = 2;
+    while (taken.has(nm)) nm = `${safeName(name || `The chronicle of ${house}`)} ${n++}`;
+    const g = createGame({ seed, name: nm, house: safeName(house).slice(0, 24) || 'Aldermere', faction, arch, cadenceH: pace, maxTurns: turns });
+    g.budgetMin = budget;
+    await desk.write(nm, JSON.stringify(g));
+    p.onOpen(g);
+  };
+  const startShared = async () => {
+    if (!conn) return;
+    setErr('');
+    try {
+      const j = await api.create(conn.server, { name: name.trim() || `The chronicle of ${house}`, cadenceH: pace, maxTurns: turns, early, hour, tzOffset: new Date().getTimezoneOffset(), word: word.trim() || undefined, adminKey: adminKey || undefined, player, house, faction, arch });
+      myName.set(player.trim());
+      const seat: SeatRef = { server: conn.server, id: j.id, token: j.token, name: name.trim() || `The chronicle of ${house}`, house: `House ${house}`, player: player.trim() };
+      seats.keep(seat); p.onSeat(seat);
+    } catch (e) { setErr(said(e, 'The server would not open the chronicle.')); }
+  };
+  const useKey = async () => {
+    const k = parseSeatKey(key);
+    if (!k) { setKeyErr('That does not read as a seat key.'); return; }
+    setKeyErr('');
+    try {
+      const seat: SeatRef = { ...k, name: '', house: '', player: '' };
+      const st = await api.status(seat);
+      seat.name = st.info.name; seat.house = st.info.seats[st.seat]?.house || ''; seat.player = st.info.seats[st.seat]?.player || '';
+      seats.keep(seat); p.onSeat(seat);
+    } catch (e) { setKeyErr(said(e, 'The server did not answer.')); }
+  };
+
+  const now = Date.now();
+  const shared = mode === 'shared';
+  const serverRow = (
+    <div class="row"><span class="lbl">Game server</span>
+      <input type="text" value={server} placeholder="The address the host gave you, such as http://192.168.1.20:5184" onInput={e => setServer((e.target as HTMLInputElement).value)} onKeyDown={e => { if (e.key === 'Enter') connect(); }} />
+      <Btn onClick={() => connect()} disabled={asking || !server.trim()}>{conn && cleanServer(server) === conn.server ? 'Look again' : 'Connect'}</Btn>
+    </div>
+  );
+  const serverNote = connErr ? <p class="warn">{connErr}</p>
+    : conn ? <p class="muted small">Connected to {conn.server}. It holds {conn.games.length} {conn.games.length === 1 ? 'chronicle' : 'chronicles'}.</p>
+    : <p class="muted small">A shared chronicle lives on a game server that someone at the table runs. The readme says how to start one.</p>;
+  const joinable = (conn?.games || []).filter(g => g.status === 'lobby' || (g.status === 'running' && g.open.length > 0));
+  const mineOn = (g: GameInfo) => held.some(s => s.server === conn?.server && s.id === g.id);
+
+  return (
+    <div class="menu">
+      <div class="menu-inner">
+        <header>
+          <h1>Sealed Orders</h1>
+          <p class="lede">A strategy game played by courier. Write a month of orders for your house, seal them, and read what came of it when the courier returns: tomorrow, or next week. One sitting a turn. Play alone against the stewards of eleven other houses, or with other people at their own desks.</p>
+        </header>
+        {((list && list.length > 0) || held.length > 0) && (
+          <section>
+            <h2>Your chronicles</h2>
+            {held.map(s => <SeatRow key={s.server + s.id} seat={s} onOpen={() => p.onSeat(s)} onChange={refresh} />)}
+            {(list || []).map(s => (
+              <div class="card shelf" key={s.file}>
+                <div class="grow">
+                  <div class="shelf-head">
+                    <b class="t">{s.name}</b><Pill>{cadenceName(s.cadenceH)}</Pill><span class="grow" />
+                    <Btn kind="primary" onClick={async () => { const g = await loadChronicle(s.file); if (g) p.onOpen(g); }}>Open</Btn>
+                    {gone === s.file
+                      ? <Btn kind="danger" onClick={async () => { await desk.remove(s.file); setGone(null); refresh(); }}>Burn it for good</Btn>
+                      : <Btn kind="quiet" onClick={() => setGone(s.file)}>Burn</Btn>}
+                  </div>
+                  <div class="muted">{s.house}, {FACTIONS[s.faction].name} · {s.date} · turn {Math.min(s.turn, s.maxTurns)} of {s.maxTurns}</div>
+                  <div class="muted">{s.over ? 'Closed.' : s.cadenceH <= 0 ? 'Untimed.' : s.sealed ? (now >= s.nextAt ? 'The courier has ridden. A report is waiting.' : `Sealed. The courier rides ${fmtWhen(s.nextAt)}.`) : now >= s.nextAt ? 'The courier is waiting for your orders.' : `Orders are due ${fmtWhen(s.nextAt)}.`}</div>
+                </div>
+              </div>
+            ))}
+          </section>
+        )}
+
+        <section>
+          <h2>Begin a chronicle</h2>
+          <div class="form">
+            <div class="row start"><span class="lbl">Table</span>
+              <div class="choices">
+                <button type="button" class={`choice ${!shared ? 'on' : ''}`} onClick={() => setMode('alone')}><b>Alone</b><span>You and eleven houses run by their stewards, kept on this computer. The courier waits for you.</span></button>
+                <button type="button" class={`choice ${shared ? 'on' : ''}`} onClick={() => setMode('shared')}><b>With others</b><span>Up to twelve people, each at their own desk, on a game server. The courier keeps its hour and waits for no one.</span></button>
+              </div>
+            </div>
+            {shared && serverRow}
+            {shared && serverNote}
+            {shared && <label class="row"><span class="lbl">Your name</span><input type="text" value={player} maxLength={30} placeholder="As the other players will see it" onInput={e => setPlayer((e.target as HTMLInputElement).value)} /></label>}
+            <label class="row"><span class="lbl">Your house</span><input type="text" value={house} maxLength={24} onInput={e => setHouse((e.target as HTMLInputElement).value)} /></label>
+            <label class="row"><span class="lbl">Chronicle name</span><input type="text" value={name} placeholder={`The chronicle of ${house}`} maxLength={50} onInput={e => setName((e.target as HTMLInputElement).value)} /></label>
+            <div class="row start"><span class="lbl">Faction</span><FactionChoice value={faction} onPick={setFaction} /></div>
+            <div class="row start"><span class="lbl">Kind of house</span><ArchChoice value={arch} onPick={setArch} /></div>
+            <div class="row start"><span class="lbl">Pace</span>
+              <div class="choices">{PACES.map(([h, l, d, ds]) => (
+                <button type="button" key={h} class={`choice ${pace === h ? 'on' : ''}`} onClick={() => setPace(h)}><b>{l}</b><span>{shared ? ds : d}</span></button>))}
+              </div>
+            </div>
+            {shared && pace > 0 && (
+              <label class="row"><span class="lbl">Courier’s hour</span>
+                <select value={hour} onChange={e => setHour(+(e.target as HTMLSelectElement).value)}>
+                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourName(h)} by this computer’s clock</option>)}
+                </select>
+                <span class="muted small">Each player sees it in their own time.</span>
+              </label>)}
+            {shared && pace > 0 && (
+              <label class="check"><input type="checkbox" checked={early} onChange={e => setEarly((e.target as HTMLInputElement).checked)} /><span>Let the courier leave early when every desk has sealed. <span class="muted">Faster, but the pace is then set by the quickest table, and the slow turns are the point.</span></span></label>)}
+            <div class="row start"><span class="lbl">Length</span>
+              <div class="choices three">{[[24, 'Two years of the Reach'], [36, 'Three years'], [60, 'Five years']].map(([t, l]) => (
+                <button type="button" key={t} class={`choice ${turns === t ? 'on' : ''}`} onClick={() => setTurns(t as number)}><b>{t} turns</b><span>{l}. At this pace: {span(t as number, pace)}.</span></button>))}
+              </div>
+            </div>
+            {!shared && (
+              <label class="row"><span class="lbl">Candle</span>
+                <select value={budget} onChange={e => setBudget(+(e.target as HTMLSelectElement).value)}>
+                  <option value="0">No limit on desk time</option>
+                  {[15, 20, 30, 45, 60, 90].map(m => <option key={m} value={m}>{m} minutes a turn</option>)}
+                </select>
+                <span class="muted small">A gentle limit. The top bar shows when you have sat long enough.</span>
+              </label>)}
+            {!shared && <label class="row"><span class="lbl">World seed</span><input type="number" value={seed} onInput={e => setSeed(+(e.target as HTMLInputElement).value || 1)} /><span class="muted small">The same seed draws the same map.</span></label>}
+            {shared && <label class="row"><span class="lbl">A word to join</span><input type="text" value={word} maxLength={60} placeholder="Optional. Only people who know it can sit down." onInput={e => setWord((e.target as HTMLInputElement).value)} /></label>}
+            {shared && conn?.info.needsKey && <label class="row"><span class="lbl">Server key</span><input type="text" value={adminKey} placeholder="This server needs its key to open a chronicle" onInput={e => setAdminKey((e.target as HTMLInputElement).value)} /></label>}
+            <div class="actions">
+              {shared
+                ? <Btn kind="seal" disabled={!conn || !player.trim() || !house.trim()} onClick={startShared}>Open the lobby</Btn>
+                : <Btn kind="seal" onClick={start}>Open the chronicle</Btn>}
+              {shared && !conn && <span class="muted">Connect to a game server first.</span>}
+              {shared && conn && !player.trim() && <span class="muted">Give your name.</span>}
+              {err && <span class="warn">{err}</span>}
+            </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Join a shared chronicle</h2>
+          <div class="form">
+            {serverRow}
+            {serverNote}
+            {conn && joinable.length === 0 && <p class="muted">No chronicle on this server has a free house right now.</p>}
+            {conn && joinable.map(g => (
+              <div class="card shelf" key={g.id}>
+                <div class="grow">
+                  <div class="shelf-head">
+                    <b class="t">{g.name}</b><Pill>{cadenceName(g.cadenceH)}</Pill>{g.locked && <Pill>Needs the word</Pill>}<span class="grow" />
+                    {mineOn(g) ? <Pill tone="good">You have a seat here</Pill>
+                      : joining === g.id ? null
+                      : <Btn kind="primary" onClick={() => setJoining(g.id)}>{g.status === 'lobby' ? 'Join' : 'Take a house'}</Btn>}
+                  </div>
+                  <div class="muted">Code {g.id} · {g.status === 'lobby' ? `in the lobby, ${g.seats.length} at the table` : `${g.date}, turn ${g.turn} of ${g.maxTurns}, ${g.seats.length} at the table, ${g.open.length} houses run by stewards`}</div>
+                  <div class="muted">{g.seats.map(s => `${s.player} (${s.house})`).join(', ')}</div>
+                  {joining === g.id && <JoinForm conn={conn} game={g} onSeat={p.onSeat} onCancel={() => setJoining(null)} />}
+                </div>
+              </div>))}
+            <div class="row"><span class="lbl">Seat key</span>
+              <input type="text" value={key} placeholder="Paste a seat key to sit down at a seat you already hold" onInput={e => setKey((e.target as HTMLInputElement).value)} />
+              <Btn onClick={useKey} disabled={!key.trim()}>Sit down</Btn>
+            </div>
+            {keyErr && <p class="warn">{keyErr}</p>}
+          </div>
+        </section>
+        <footer class="muted small">{isDesktop ? 'Chronicles you play alone are kept as files on this computer.' : 'Running in a browser: chronicles you play alone are kept in this browser’s storage.'} Seats in shared chronicles are kept on this computer too; the chronicles themselves live on their server.</footer>
+      </div>
+    </div>
+  );
+}

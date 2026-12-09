@@ -4,7 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { ARCHETYPES, SPECS, dateStr, giveUp, initialReport, newGame, processTurn, takeOver, viewFor, type Game, type Order } from '../src/engine/index';
-import { PROTOCOL, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status } from '../src/net/protocol';
+import { PROTOCOL, courierAfter, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status } from '../src/net/protocol';
 
 // The game server for shared chronicles. It keeps the full state of each chronicle, hands every desk only what its
 // house may know, collects the orders, and sends the courier at the appointed hour whether or not every desk has sealed.
@@ -37,16 +37,6 @@ const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 const clean = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 const houseName = (s: unknown) => clean(s, 24).replace(/^house\s+/i, '').replace(/[^\p{L}\p{N} '-]/gu, '').trim();
 const MAX_GAMES = 200, MAX_BODY = 512 * 1024, MAX_ORDERS = 400, MAX_LETTERS = 4000;
-
-/** The next time the courier leaves: the creator's hour, then every N days for the slower paces. */
-export function courierAfter(now: number, cadenceH: number, hour: number, tzOffset: number): number {
-  if (cadenceH <= 0) return 0;
-  const shift = -tzOffset * 60000;
-  const d = new Date(now + shift); d.setUTCHours(hour, 0, 0, 0);
-  let t = d.getTime() - shift;
-  if (t <= now) t += 86400000;
-  return t + (Math.max(1, Math.round(cadenceH / 24)) - 1) * 86400000;
-}
 
 function cleanOrders(x: unknown): Order[] {
   if (!Array.isArray(x)) return [];
@@ -88,7 +78,7 @@ export function createServer(opts: ServerOpts) {
     const m = r.meta, g = r.game;
     return {
       id: m.id, name: m.name, status: m.status, turn: g ? g.turn : 0, maxTurns: m.maxTurns, date: g ? dateStr(g) : '',
-      cadenceH: m.cadenceH, nextAt: m.nextAt, early: m.early, paused: m.paused, locked: !!m.word,
+      cadenceH: m.cadenceH, nextAt: m.nextAt, hour: m.hour, tzOffset: m.tzOffset, early: m.early, paused: m.paused, locked: !!m.word,
       seats: m.seats.map(s => ({
         pos: s.pos, player: s.player, house: g && s.pos ? g.pos[s.pos].name : `House ${s.house}`, faction: s.faction, arch: s.arch,
         host: s.host, sealed: s.sealed, missed: s.missed, alive: g && s.pos ? g.pos[s.pos].alive : true,
@@ -103,7 +93,7 @@ export function createServer(opts: ServerOpts) {
     const mine = g.pos[s.pos].faction;
     return r.meta.letters.filter(l => l.from === s.pos || l.scope === 'all' || (l.scope === 'faction' && g.pos[l.from]?.faction === mine) || (l.scope === 'house' && l.to.includes(s.pos)));
   };
-  const status = (r: Room, s: Seat): Status => ({ info: info(r), stamp: r.meta.stamp, letters: mailFor(r, s).length, you: s.pos });
+  const status = (r: Room, s: Seat): Status => ({ info: info(r), stamp: r.meta.stamp, letters: mailFor(r, s).length, you: s.pos, seat: r.meta.seats.indexOf(s) });
   const deskOf = (r: Room, s: Seat): Desk => ({ turn: r.game ? r.game.turn : 0, orders: s.orders, sealed: s.sealed, spent: s.spent, budgetMin: s.budgetMin, regent: s.regent });
   const full = (r: Room, s: Seat): Full => {
     let view: Game | null = null;

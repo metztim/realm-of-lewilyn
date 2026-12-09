@@ -1,0 +1,173 @@
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { ARCHETYPES, FACTIONS } from '../engine';
+import { courierAfter, type Desk, type Full, type Letter, type Status } from '../net/protocol';
+import { Btn, type Net } from './ctx';
+import { GameScreen } from './Game';
+import { DeskPill, Twice } from './Letters';
+import { Refused, api, seatKey, seats, unsent, type SeatRef } from './remote';
+import { cadenceName, fmtWhen } from './store';
+
+const readKey = (s: SeatRef) => `sealed-read:${s.server}#${s.id}`;
+
+/** A seat in a shared chronicle: keeps the desk in step with the server, and shows the lobby or the game. */
+export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
+  const seat = p.seat;
+  const [full, setFull] = useState<Full | null>(null);
+  const [gone, setGone] = useState('');
+  const [offline, setOffline] = useState(false);
+  const [regent, setRegentState] = useState(false);
+  const [read, setRead] = useState(() => +(localStorage.getItem(readKey(seat)) || 0));
+  const cur = useRef<Full | null>(null); cur.current = full;
+  const reg = useRef(false);
+  const timer = useRef<any>(null), busy = useRef(false), dirty = useRef(false), dead = useRef(false);
+
+  const fail = (e: unknown) => {
+    if (e instanceof Refused && (e.code === 401 || e.code === 404)) { setGone(e.message); dead.current = true; }
+    else setOffline(true);
+  };
+  const load = async () => {
+    const f = await api.full(seat);
+    if (f.view) {
+      // Orders written here that the server never confirmed are put back on the desk and sent again.
+      const u = unsent.get(seat);
+      if (u && u.turn === f.view.turn) {
+        if (u.orders) f.view.pos[f.you] = { ...f.view.pos[f.you], orders: u.orders };
+        if (u.sealed !== undefined) f.view.sealed = u.sealed;
+        dirty.current = true; clearTimeout(timer.current); timer.current = setTimeout(push, 300);
+      } else if (u) unsent.clear(seat);
+      seats.keep({ ...seat, name: f.info.name, house: f.view.pos[f.you].name });
+    }
+    reg.current = f.desk.regent; setRegentState(f.desk.regent);
+    setOffline(false); setFull(f);
+  };
+  const onStatus = async (st: Status) => {
+    const f = cur.current; setOffline(false);
+    if (!f || st.info.turn !== f.info.turn || st.info.status !== f.info.status || st.you !== f.you) return load();
+    let mail = f.mail;
+    if (st.letters !== f.mail.length) { try { mail = await api.mail(seat); } catch { /* next time */ } }
+    const now = cur.current;
+    if (now && now.info.turn === st.info.turn) {
+      if (now.view) now.view.nextAt = st.info.nextAt;
+      setFull({ ...now, info: st.info, stamp: st.stamp, letters: st.letters, seat: st.seat, mail });
+    }
+  };
+  const deskNow = (): Partial<Desk> | null => {
+    const g = cur.current?.view; if (!g) return null;
+    return { turn: g.turn, orders: g.pos[g.player].orders, sealed: g.sealed, spent: g.spent, budgetMin: g.budgetMin || 0, regent: reg.current };
+  };
+  async function push() {
+    const d = deskNow();
+    if (!d || dead.current) return;
+    if (busy.current) { clearTimeout(timer.current); timer.current = setTimeout(push, 400); return; }
+    busy.current = true; dirty.current = false;
+    try {
+      const st = await api.desk(seat, d);
+      if (!dirty.current) unsent.clear(seat);
+      await onStatus(st);
+    } catch (e) {
+      if (e instanceof Refused && e.code === 409) { unsent.clear(seat); try { await load(); } catch (x) { fail(x); } }
+      else { dirty.current = true; fail(e); }
+    } finally { busy.current = false; }
+  }
+  const changed = (ms = 600) => {
+    const d = deskNow(); if (!d || cur.current?.info.status !== 'running') return;
+    unsent.set(seat, { turn: d.turn, orders: d.orders, sealed: d.sealed });
+    dirty.current = true; clearTimeout(timer.current); timer.current = setTimeout(push, ms);
+  };
+
+  useEffect(() => {
+    load().catch(fail);
+    const poll = async () => {
+      if (dead.current) return;
+      try { await onStatus(await api.status(seat)); if (dirty.current && !busy.current) push(); } catch (e) { fail(e); }
+    };
+    const id = setInterval(poll, 15000);
+    const wake = () => { if (document.visibilityState === 'visible') poll(); };
+    document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake);
+    // Leaving the desk: whatever is still unsent goes to the server now, not at the next visit.
+    return () => { clearInterval(id); clearTimeout(timer.current); if (dirty.current && !dead.current) push(); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
+  }, [seat.server, seat.id, seat.token]);
+
+  const you = full?.you || 0;
+  const net: Net | undefined = useMemo(() => full ? {
+    seat, info: full.info, mail: full.mail, offline, regent,
+    unread: full.mail.filter(l => l.id > read && l.from !== you).length,
+    markRead: () => { const top = full.mail.reduce((m, l) => Math.max(m, l.id), 0); if (top > read) { localStorage.setItem(readKey(seat), String(top)); setRead(top); } },
+    setRegent: v => { reg.current = v; setRegentState(v); changed(0); },
+    changed,
+    send: async (scope: Letter['scope'], to: number[], text: string) => { await onStatus(await api.write(seat, { scope, to, text })); },
+    host: async (action: string, pos?: number) => { await onStatus(await api.host(seat, action, pos)); },
+    leave: async () => { await api.leave(seat); seats.drop(seat); dead.current = true; p.onClose(); },
+  } : undefined, [full, offline, regent, read]);
+
+  if (gone) return (
+    <div class="menu"><div class="menu-inner">
+      <h1>The seat is gone</h1>
+      <p class="lede">{gone}</p>
+      <div class="actions"><Btn kind="primary" onClick={() => { seats.drop(seat); p.onClose(); }}>Take it off my shelf</Btn><Btn kind="quiet" onClick={p.onClose}>Back</Btn></div>
+    </div></div>
+  );
+  if (!full || !net) return (
+    <div class="menu"><div class="menu-inner">
+      <h1>{seat.name || 'A shared chronicle'}</h1>
+      <p class="lede">{offline ? `The game server at ${seat.server} does not answer. This desk will keep asking.` : 'Asking the game server…'}</p>
+      <div class="actions"><Btn kind="quiet" onClick={p.onClose}>Back</Btn></div>
+    </div></div>
+  );
+  if (!full.view) return <Lobby net={net} seat={full.seat} onClose={p.onClose} />;
+  return <GameScreen key={seat.id} g={full.view} net={net} onClose={p.onClose} />;
+}
+
+/** Before the chronicle opens: who has sat down, and the host's button to begin. */
+function Lobby(p: { net: Net; seat: number; onClose: () => void }) {
+  const { net } = p, info = net.info;
+  const [err, setErr] = useState('');
+  const [copied, setCopied] = useState(false);
+  const mine = info.seats[p.seat] || info.seats[0];
+  const host = info.seats.find(s => s.host);
+  const isHost = !!host && host === mine;
+  const run = (fn: () => Promise<void>) => async () => { setErr(''); try { await fn(); } catch (e: any) { setErr(e?.message || 'That could not be done.'); } };
+  const free = 12 - info.seats.length;
+  return (
+    <div class="menu"><div class="menu-inner">
+      <header>
+        <h1>{info.name}</h1>
+        <p class="lede">The chronicle has not opened yet. {isHost ? 'Wait for the others to sit down, then open it. Houses nobody takes are run by their stewards, and a latecomer can take one over at any time.' : `${host?.player || 'The host'} opens the chronicle when the table is ready.`}</p>
+      </header>
+      {net.offline && <div class="note warn">The game server does not answer. This desk keeps asking.</div>}
+      <section>
+        <h2>At the table</h2>
+        <div class="tblwrap"><table>
+          <thead><tr><th>House</th><th>Faction</th><th>Kind of house</th><th>At the desk</th><th /></tr></thead>
+          <tbody>{info.seats.map((s, i) => (
+            <tr key={i} class={s === mine ? 'me' : ''}>
+              <td>{s.house}</td>
+              <td><span class="dot" style={{ background: FACTIONS[s.faction].color }} /> {FACTIONS[s.faction].name}</td>
+              <td>{ARCHETYPES[s.arch]?.name}</td>
+              <td>{s.player}{s.host ? ' (host)' : ''}</td>
+              <td><DeskPill s={s} running={false} /></td>
+            </tr>))}</tbody>
+        </table></div>
+        <p class="muted">{free} of the twelve houses are still free. {cadenceName(info.cadenceH)}{info.cadenceH > 0 ? '' : ': the courier rides when every desk has sealed'}. {info.maxTurns} turns.</p>
+      </section>
+      <section>
+        <h2>Bring the others in</h2>
+        <p>Give them the server’s address and the chronicle’s code{info.locked ? ', and tell them the word' : ''}. They open the address in a browser, or type it into Sealed Orders under “Join a shared chronicle”.</p>
+        <div class="form">
+          <div class="row"><span class="lbl">Server</span><input type="text" readOnly value={net.seat.server} onFocus={e => (e.target as HTMLInputElement).select()} /></div>
+          <div class="row"><span class="lbl">Chronicle code</span><input type="text" readOnly value={info.id} onFocus={e => (e.target as HTMLInputElement).select()} /></div>
+          <div class="row"><span class="lbl">Your seat key</span><input type="text" readOnly value={seatKey(net.seat)} onFocus={e => (e.target as HTMLInputElement).select()} />
+            <Btn small onClick={async () => { try { await navigator.clipboard.writeText(seatKey(net.seat)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setErr('Select the key and copy it by hand.'); } }}>{copied ? 'Copied' : 'Copy'}</Btn></div>
+        </div>
+        <p class="muted small">The seat key is yours alone. It lets you sit down at this seat from another computer.</p>
+      </section>
+      <div class="actions">
+        {isHost && <Btn kind="seal" onClick={run(() => net.host('start'))}>Open the chronicle with {info.seats.length} {info.seats.length === 1 ? 'desk' : 'desks'}</Btn>}
+        <Btn kind="quiet" onClick={p.onClose}>Back to the shelf</Btn>
+        <Twice big label={isHost ? 'Withdraw the chronicle' : 'Give up my seat'} sure={isHost ? 'Withdraw it for everyone at the table' : 'Give up the seat for good'} onDo={run(net.leave)} />
+        {err && <span class="warn">{err}</span>}
+      </div>
+      {info.cadenceH > 0 && <p class="muted small" style={{ marginTop: '12px' }}>If the chronicle is opened now, the first courier rides {fmtWhen(courierAfter(Date.now(), info.cadenceH, info.hour, info.tzOffset))} by this computer’s clock.</p>}
+    </div></div>
+  );
+}

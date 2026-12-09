@@ -40,7 +40,13 @@ export async function listChronicles(): Promise<Summary[]> {
 
 export async function loadChronicle(file: string): Promise<Game | null> {
   const raw = await desk.read(file);
-  return raw ? (JSON.parse(raw) as Game) : null;
+  if (!raw) return null;
+  const g = JSON.parse(raw) as Game;
+  // Chronicles written before houses kept their own reports: move the one shelf of reports to the player's house.
+  const old = (g as any).reports;
+  for (const P of g.pos) P.reports ||= [];
+  if (Array.isArray(old)) { g.pos[g.player].reports = old; delete (g as any).reports; }
+  return g;
 }
 
 let timer: any = null;
