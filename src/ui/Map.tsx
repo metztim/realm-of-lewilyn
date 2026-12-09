@@ -1,12 +1,13 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-  FACTIONS, LOCKIND, TERRAIN, RW, RH, charsIn, fmt, forceKind, forceStr, friendly, hostile, maxMP, moveCost, ownForces, soldiers, trimPath,
+  FACTIONS, LOCKIND, TERRAIN, RW, RH, charsIn, findPath, fmt, forceKind, forceStr, friendly, hostile, maxMP, moveCost, ownForces, soldiers, trimPath,
   type Ev, type Force, type Game, type Position, type Seen,
 } from '../engine';
 import { Btn, Pill, useUI, walk, sponsorForce, type UI } from './ctx';
 import { Shield, armsFor, drawShield, type Arms } from './art';
 import { createRelief, reliefAble, type Camera, type Relief, type ReliefInput, type ReliefSite } from './relief';
+import { reachOf } from './counsel';
 import './map.css';
 
 const INK = '#151a28', RUBY = '#c2262e', EMERALD = '#1f8a5b', AMBER = '#f0b429', STAIN = '#f7d774', PARCH = [223, 229, 234];
@@ -21,6 +22,14 @@ const PAINT: Record<string, number[]> = {
 };
 
 interface View { s: number; ox: number; oy: number }
+/** What the map shows for the force it takes commands for: this month's reach, and the route being dragged out. */
+export interface Aim { fid: number; reach: Map<number, number> | null; ghost: { x: number; y: number; path: string } | null }
+type MapProps = { onCell: (x: number, y: number, shift: boolean) => void; onDrag: (fid: number, x: number, y: number) => void };
+function useAim(ui: UI): Aim | null {
+  const { g, P } = ui, f = ui.focus != null ? g.forces[ui.focus] : undefined;
+  const reach = useMemo(() => (f && !ui.locked ? reachOf(g, f, P.explored) : null), [f?.id, f?.x, f?.y, ui.ver, g.turn, ui.locked]);
+  return f ? { fid: f.id, reach, ghost: null } : null;
+}
 
 // ---------- the wash: the whole known world painted small, then drawn large and soft ----------
 const SUB = 4;
@@ -156,7 +165,7 @@ function drawPlay(c: CanvasRenderingContext2D, v: View, ui: UI, evs: Ev[], t: nu
   });
 }
 
-function draw(c: CanvasRenderingContext2D, W: number, H: number, v: View, ui: UI, hover: [number, number] | null, playT: number | null) {
+function draw(c: CanvasRenderingContext2D, W: number, H: number, v: View, ui: UI, hover: [number, number] | null, playT: number | null, aim: Aim | null = null) {
   const { g, P } = ui, s = v.s;
   c.fillStyle = `rgb(${PARCH})`; c.fillRect(0, 0, W, H);
   const x0 = Math.max(0, Math.floor(v.ox / s)), x1 = Math.min(g.w - 1, Math.floor((v.ox + W) / s));
@@ -270,6 +279,20 @@ function draw(c: CanvasRenderingContext2D, W: number, H: number, v: View, ui: UI
     c.lineWidth = 3; c.strokeStyle = 'rgba(252,253,253,0.9)'; c.strokeText(l.t, l.x, l.y - 2); c.fillStyle = INK; c.fillText(l.t, l.x, l.y - 2);
   }
   if (playT !== null && ui.playing) { drawPlay(c, v, ui, ui.playing.evs, playT); return; }
+  // the force under command: how far it can go this month, and the route being dragged out
+  const af = aim ? g.forces[aim.fid] : undefined;
+  if (aim && af) {
+    if (aim.reach) for (const [k] of aim.reach) {
+      const x = k % g.w, y = Math.floor(k / g.w); if (x < x0 || x > x1 || y < y0 || y > y1 || (x === af.x && y === af.y)) continue;
+      c.beginPath(); c.fillStyle = 'rgba(240,180,41,0.9)'; c.arc(x * s - v.ox + s / 2, y * s - v.oy + s / 2, Math.max(2, s * 0.085), 0, 7); c.fill(); c.strokeStyle = INK; c.lineWidth = 1; c.stroke();
+    }
+    const fx = af.x * s - v.ox + s / 2, fy = af.y * s - v.oy + s / 2;
+    c.beginPath(); c.strokeStyle = '#fffaf0'; c.lineWidth = 5; c.arc(fx, fy, s * 0.5, 0, 7); c.stroke(); c.beginPath(); c.strokeStyle = AMBER; c.lineWidth = 3; c.arc(fx, fy, s * 0.5, 0, 7); c.stroke();
+    if (aim.ghost && aim.ghost.path) {
+      c.beginPath(); c.moveTo(fx, fy); for (const [x, y] of walk(af, aim.ghost.path)) c.lineTo(x * s - v.ox + s / 2, y * s - v.oy + s / 2);
+      c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = '#fffaf0'; c.lineWidth = Math.max(5, s * 0.18); c.stroke(); c.strokeStyle = RUBY; c.lineWidth = Math.max(2.5, s * 0.09); c.stroke(); c.lineCap = 'butt';
+    }
+  }
   // route being written
   const d = ui.draft, df = d && d.code === 'V1' ? sponsorForce(g, d.who) : undefined;
   const routes: { f: Force; path: string; mode: string; live: boolean }[] = [];
@@ -324,15 +347,16 @@ export function mapImage(ui: UI, px = 1800): { url: string; w: number; h: number
   return { url: cv.toDataURL('image/png'), w: cv.width, h: cv.height };
 }
 
-function FlatMap(p: { onCell: (x: number, y: number, shift: boolean) => void }) {
+function FlatMap(p: MapProps) {
   const ui = useUI();
   const { g, P } = ui;
+  const aim = useAim(ui), ghost = useRef<Aim['ghost']>(null);
   const wrap = useRef<HTMLDivElement>(null), canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<View>({ s: 34, ox: 0, oy: 0 });
   const size = useRef({ w: 800, h: 600 });
   const [, bump] = useState(0);
   const [hover, setHover] = useState<[number, number] | null>(null);
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
+  const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; march?: number } | null>(null);
   const touch = useRef<{ d: number; s: number } | null>(null);
   const playT = useRef<number | null>(null);
   const [caption, setCaption] = useState('');
@@ -349,7 +373,7 @@ function FlatMap(p: { onCell: (x: number, y: number, shift: boolean) => void }) 
     const dpr = window.devicePixelRatio || 1, { w, h } = size.current;
     if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
     const c = cv.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    draw(c, w, h, view.current, ui, hover, playT.current);
+    draw(c, w, h, view.current, ui, hover, playT.current, aim ? { ...aim, ghost: ghost.current } : null);
   };
 
   useEffect(() => {
@@ -395,38 +419,49 @@ function FlatMap(p: { onCell: (x: number, y: number, shift: boolean) => void }) 
     const x = Math.floor((e.clientX - r.left + v.ox) / v.s), y = Math.floor((e.clientY - r.top + v.oy) / v.s);
     return x >= 0 && y >= 0 && x < g.w && y < g.h ? [x, y] : null;
   };
+  // a press on the banner of the force under command starts a march, not a pan
+  const grab = (e: { clientX: number; clientY: number }) => { const f = aim && !ui.locked && !ui.pick && !ui.playing ? g.forces[aim.fid] : undefined, c = f && cellAt(e); return f && c && c[0] === f.x && c[1] === f.y ? f.id : undefined; };
+  const aimAt = (fid: number, e: { clientX: number; clientY: number }) => {
+    const f = g.forces[fid], c = cellAt(e); if (!f || !c) return;
+    if (ghost.current && ghost.current.x === c[0] && ghost.current.y === c[1]) return;
+    ghost.current = { x: c[0], y: c[1], path: findPath(g, f.x, f.y, c[0], c[1], P.explored)?.path || '' }; setHover(c); bump(n => n + 1);
+  };
+  const drop = (d: { march?: number; moved: boolean }) => { const gh = ghost.current; ghost.current = null; bump(n => n + 1); if (d.march != null && d.moved && gh && gh.path) { p.onDrag(d.march, gh.x, gh.y); return true; } return false; };
   const zoom = (f: number, mx = size.current.w / 2, my = size.current.h / 2) => {
     const v = view.current, ns = Math.max(g.world ? 7 : 12, Math.min(72, v.s * f)), wx = (mx + v.ox) / v.s, wy = (my + v.oy) / v.s;
     v.s = ns; v.ox = wx * ns - mx; v.oy = wy * ns - my; clampView(); bump(n => n + 1);
   };
   const spread = (e: TouchEvent) => Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
   return (
-    <div class={`map ${ui.pick ? 'picking' : ''} ${ui.playing ? 'playing' : ''}`} ref={wrap}>
+    <div class={`map ${ui.pick ? 'picking' : ''} ${ui.playing ? 'playing' : ''} ${aim && !ui.locked ? 'aiming' : ''}`} ref={wrap}>
       <canvas ref={canvas}
-        onMouseDown={e => { drag.current = { x: e.clientX, y: e.clientY, ox: view.current.ox, oy: view.current.oy, moved: false }; }}
+        onMouseDown={e => { drag.current = { x: e.clientX, y: e.clientY, ox: view.current.ox, oy: view.current.oy, moved: false, march: grab(e) }; }}
         onMouseMove={e => {
           const d = drag.current;
           if (d && (e.buttons & 1)) {
             if (Math.abs(e.clientX - d.x) + Math.abs(e.clientY - d.y) > 4) d.moved = true;
+            if (d.moved && d.march != null) { aimAt(d.march, e); return; }
             if (d.moved) { view.current.ox = d.ox - (e.clientX - d.x); view.current.oy = d.oy - (e.clientY - d.y); clampView(); bump(n => n + 1); }
           } else { const c = cellAt(e); if (c?.[0] !== hover?.[0] || c?.[1] !== hover?.[1]) setHover(c); }
         }}
-        onMouseUp={e => { const d = drag.current; drag.current = null; if (d && !d.moved) { const c = cellAt(e); if (c) p.onCell(c[0], c[1], e.shiftKey); } }}
-        onMouseLeave={() => { drag.current = null; setHover(null); }}
+        onMouseUp={e => { const d = drag.current; drag.current = null; if (d && drop(d)) return; if (d && !d.moved) { const c = cellAt(e); if (c) p.onCell(c[0], c[1], e.shiftKey); } }}
+        onMouseLeave={() => { drag.current = null; ghost.current = null; setHover(null); }}
         onWheel={e => { e.preventDefault(); const r = canvas.current!.getBoundingClientRect(); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX - r.left, e.clientY - r.top); }}
         onTouchStart={e => {
           if (e.touches.length === 2) { touch.current = { d: spread(e), s: view.current.s }; drag.current = null; }
-          else { const t = e.touches[0]; drag.current = { x: t.clientX, y: t.clientY, ox: view.current.ox, oy: view.current.oy, moved: false }; }
+          else { const t = e.touches[0]; drag.current = { x: t.clientX, y: t.clientY, ox: view.current.ox, oy: view.current.oy, moved: false, march: grab(t) }; }
         }}
         onTouchMove={e => {
           e.preventDefault();
           if (e.touches.length === 2 && touch.current) { const r = canvas.current!.getBoundingClientRect(); zoom((touch.current.s * spread(e) / touch.current.d) / view.current.s, (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top); return; }
           const d = drag.current, t = e.touches[0]; if (!d) return;
           if (Math.abs(t.clientX - d.x) + Math.abs(t.clientY - d.y) > 6) d.moved = true;
+          if (d.moved && d.march != null) { aimAt(d.march, t); return; }
           if (d.moved) { view.current.ox = d.ox - (t.clientX - d.x); view.current.oy = d.oy - (t.clientY - d.y); clampView(); bump(n => n + 1); }
         }}
         onTouchEnd={e => {
           const d = drag.current; if (e.touches.length === 0) { drag.current = null; touch.current = null; }
+          if (d && drop(d)) { e.preventDefault(); return; }
           if (d && !d.moved && e.changedTouches[0]) { e.preventDefault(); const c = cellAt(e.changedTouches[0]); if (c) p.onCell(c[0], c[1], false); }
         }}
       />
@@ -502,7 +537,7 @@ function starPath(c: CanvasRenderingContext2D, x: number, y: number, r: number) 
 }
 
 /** Names, arms, banners, marches, and the month's events, drawn flat over the lit land where each stands. */
-function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding[], W: number, H: number, s: number, playT: number | null, night: boolean) {
+function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding[], W: number, H: number, s: number, playT: number | null, night: boolean, aim: Aim | null = null) {
   const { g, P } = ui, small = W < 520, ph = small ? 19 : 23, fs = small ? 11.5 : 13.5;
   const K = night ? { float: 'rgba(10,13,20,0.94)', line: '#46527a', text: '#eceee4', shade: 'rgba(0,0,0,0.5)', halo: 'rgba(10,13,20,0.85)' } : { float: 'rgba(252,253,253,0.96)', line: '#121827', text: '#151a28', shade: 'rgba(10,13,20,0.28)', halo: 'rgba(252,253,253,0.88)' };
   const at = (x: number, y: number, lift = 0) => R.project(x + 0.5, R.heightAt(x + 0.5, y + 0.5) + lift, y + 0.5);
@@ -558,6 +593,23 @@ function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding
 
   const playing = playT !== null && ui.playing ? ui.playing.evs : null;
   if (!playing) {
+    // the force under command: how far it can go this month, a ring about it, and the route being dragged out
+    const af = aim ? g.forces[aim.fid] : undefined;
+    if (aim && af) {
+      const flat = Math.max(0.35, Math.sin(R.pitch()));
+      if (aim.reach) for (const [k] of aim.reach) {
+        const x = k % g.w, y = Math.floor(k / g.w); if (x === af.x && y === af.y) continue;
+        const q = at(x, y, 0.03); if (!inView(q)) continue;
+        const r = clampN(2.2, 6, R.unit(q[2]) * 0.085);
+        c.beginPath(); c.ellipse(q[0], q[1], r, r * flat, 0, 0, 7); c.fillStyle = 'rgba(247,215,116,0.95)'; c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#121827'; c.stroke();
+      }
+      const q = at(af.x, af.y, 0.03);
+      if (inView(q)) { const r = R.unit(q[2]) * 0.52; c.beginPath(); c.ellipse(q[0], q[1], r, r * flat, 0, 0, 7); c.lineWidth = 5; c.strokeStyle = K.halo; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = AMBER; c.stroke(); }
+      if (aim.ghost && aim.ghost.path) {
+        trail([[af.x, af.y], ...walk(af, aim.ghost.path)]);
+        c.lineCap = 'round'; c.strokeStyle = K.halo; c.lineWidth = Math.max(5, s * 0.18); c.stroke(); c.strokeStyle = RUBY; c.lineWidth = Math.max(2.5, s * 0.09); c.stroke(); c.lineCap = 'butt';
+      }
+    }
     // marches already ordered, and the one being written
     const d = ui.draft, df = d && d.code === 'V1' ? sponsorForce(g, d.who) : undefined;
     const routes: { f: Force; path: string; mode: string; live: boolean }[] = [];
@@ -641,9 +693,10 @@ function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding
   });
 }
 
-function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; lost: () => void }) {
+function ReliefMap(p: MapProps & { lost: () => void }) {
   const ui = useUI();
   const { g, P } = ui;
+  const aim = useAim(ui), ghost = useRef<Aim['ghost']>(null);
   const wrap = useRef<HTMLDivElement>(null), glc = useRef<HTMLCanvasElement>(null), over = useRef<HTMLCanvasElement>(null);
   const relief = useRef<Relief | null>(null), cam = useRef<Camera>({ x: g.w / 2, z: g.h / 2, s: 34, yaw: 0 });
   const dirty = useRef(true), playT = useRef<number | null>(null);
@@ -651,9 +704,9 @@ function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; 
   const [caption, setCaption] = useState('');
   const [turned, setTurned] = useState(false);
   const world = useMemo(() => worldOf(g, P), [g.name, g.seed, g.w, g.h, g.turn, P.id, ui.ver]);
-  const live = useRef({ ui, hover, world }); live.current = { ui, hover, world }; dirty.current = true;
+  const live = useRef({ ui, hover, world, aim }); live.current = { ui, hover, world, aim }; dirty.current = true;
   const touches = useRef(new Map<number, { x: number; y: number }>());
-  const drag = useRef<{ x: number; y: number; moved: boolean; turn: boolean } | null>(null), pinch = useRef<{ d: number; s: number } | null>(null);
+  const drag = useRef<{ x: number; y: number; moved: boolean; turn: boolean; march?: number } | null>(null), pinch = useRef<{ d: number; s: number } | null>(null);
 
   const clampView = () => {
     const c = cam.current, b = live.current.world.box;
@@ -691,11 +744,11 @@ function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; 
       night += clampN(-0.07, 0.07, goal - night);
       const dpr = Math.min(2, window.devicePixelRatio || 1);
       for (const cv of [el, ov]) if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
-      const { ui: u, hover: hv, world: wd } = live.current, d = u.draft, spot = d ? (Object.values(d.p).find(x => Array.isArray(x) && x.length === 2) as [number, number] | undefined) : undefined;
+      const { ui: u, hover: hv, world: wd, aim: am } = live.current, d = u.draft, spot = d ? (Object.values(d.p).find(x => Array.isArray(x) && x.length === 2) as [number, number] | undefined) : undefined;
       dirty.current = false; last = now;
       R.render(cam.current, { time: (now - t0) / 1000, night, hover: u.playing ? null : hv, sel: u.playing ? null : u.sel, spot: u.playing ? null : spot || null });
       const c = ov.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-      drawOver(c, R, u, wd.sites, w, h, cam.current.s, playT.current, night > 0.5);
+      drawOver(c, R, u, wd.sites, w, h, cam.current.s, playT.current, night > 0.5, am ? { ...am, ghost: ghost.current } : null);
     };
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); mo.disconnect(); ro.disconnect(); el.removeEventListener('webglcontextlost', gone); R.dispose(); relief.current = null; };
@@ -743,14 +796,17 @@ function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; 
   const spread = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 
   return (
-    <div class={`map land ${ui.pick ? 'picking' : ''} ${ui.playing ? 'playing' : ''}`} ref={wrap}>
+    <div class={`map land ${ui.pick ? 'picking' : ''} ${ui.playing ? 'playing' : ''} ${aim && !ui.locked ? 'aiming' : ''}`} ref={wrap}>
       <canvas ref={glc} class="relief-land"
         onContextMenu={e => e.preventDefault()}
         onPointerDown={e => {
           const [x, y] = spotOf(e); touches.current.set(e.pointerId, { x, y });
           try { glc.current!.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
           if (touches.current.size === 2) { pinch.current = { d: spread().d, s: cam.current.s }; drag.current = null; }
-          else drag.current = { x, y, moved: false, turn: e.button === 2 || e.altKey };
+          else {
+            const turn = e.button === 2 || e.altKey, f = aim && !turn && !ui.locked && !ui.pick && !ui.playing ? g.forces[aim.fid] : undefined, c = f ? cellAt(e) : null;
+            drag.current = { x, y, moved: false, turn, march: f && c && c[0] === f.x && c[1] === f.y ? f.id : undefined };
+          }
         }}
         onPointerMove={e => {
           const [x, y] = spotOf(e), R = relief.current; if (!R) return;
@@ -760,6 +816,11 @@ function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; 
           if (d && touches.current.has(e.pointerId)) {
             if (Math.abs(x - d.x) + Math.abs(y - d.y) > 5) d.moved = true;
             if (!d.moved) return;
+            if (d.march != null) { // a route is being dragged out of the force under command
+              const f = g.forces[d.march], t = cellAt(e);
+              if (f && t && !(ghost.current && ghost.current.x === t[0] && ghost.current.y === t[1])) { ghost.current = { x: t[0], y: t[1], path: findPath(g, f.x, f.y, t[0], t[1], P.explored)?.path || '' }; setHover(t); dirty.current = true; }
+              return;
+            }
             const c = cam.current;
             if (d.turn) { c.yaw -= (x - d.x) * 0.008; if (!turned) setTurned(true); }
             else { R.aim(c); const a = R.ground(d.x, d.y), b = R.ground(x, y); c.x += a[0] - b[0]; c.z += a[1] - b[1]; }
@@ -770,9 +831,11 @@ function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; 
           const d = drag.current, held = touches.current.delete(e.pointerId);
           if (touches.current.size < 2) pinch.current = null;
           drag.current = null;
+          const gh = ghost.current; ghost.current = null; dirty.current = true;
+          if (held && d && d.march != null && d.moved) { if (gh && gh.path) p.onDrag(d.march, gh.x, gh.y); return; }
           if (held && d && !d.moved && !d.turn) { const c = cellAt(e); if (c) p.onCell(c[0], c[1], e.shiftKey); }
         }}
-        onPointerCancel={e => { touches.current.delete(e.pointerId); pinch.current = null; drag.current = null; }}
+        onPointerCancel={e => { touches.current.delete(e.pointerId); pinch.current = null; drag.current = null; ghost.current = null; }}
         onPointerLeave={() => { if (!touches.current.size) setHover(null); }}
         onWheel={e => { e.preventDefault(); const [x, y] = spotOf(e); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, x, y); }}
       />
@@ -788,10 +851,10 @@ function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; 
 }
 
 /** The map of the known world: lit relief where the machine can draw it, the painted sheet where it cannot. */
-export function MapView(p: { onCell: (x: number, y: number, shift: boolean) => void }) {
+export function MapView(p: MapProps) {
   // a machine that draws the relief too slowly can be told to keep the sheet: localStorage 'lewilyn-map' = 'flat'
   const [flat, setFlat] = useState(() => { try { if (localStorage.getItem('lewilyn-map') === 'flat') return true; } catch { /* no storage here */ } return !reliefAble(); });
-  return flat ? <FlatMap onCell={p.onCell} /> : <ReliefMap onCell={p.onCell} lost={() => setFlat(true)} />;
+  return flat ? <FlatMap onCell={p.onCell} onDrag={p.onDrag} /> : <ReliefMap onCell={p.onCell} onDrag={p.onDrag} lost={() => setFlat(true)} />;
 }
 
 function ProvinceCard() {
@@ -820,11 +883,14 @@ function OwnRow(p: { f: Force }) {
   return (
     <div class="prov-row">
       <div>
-        <b>{f.name}</b> <span class="muted">F{f.id} · {forceKind(f)}{f.loc ? ` · ${fmt(f.loc.pop)} people · walls ${f.loc.walls}` : ''}</span>
+        <b>{f.name}</b> <span class="muted">{forceKind(f)}{f.loc ? ` · ${fmt(f.loc.pop)} people · walls ${f.loc.walls}` : ''}</span>
         <div class="muted">{soldiers(f) ? `${fmt(soldiers(f))} soldiers, strength ${fmt(forceStr(g, f))}` : 'No soldiers'}{f.type === 'field' ? ` · ${maxMP(g, f)} movement points` : ''}</div>
-        {cs.length > 0 && <div class="chips">{cs.map(c => <a key={c.id} href="#" class="chip" onClick={e => { e.preventDefault(); ui.compose(c.id); }} title={`Write an order for ${c.name}`}>{c.name}</a>)}</div>}
+        {cs.length > 0 && <div class="chips">{cs.map(c => <a key={c.id} href="#" class="chip" onClick={e => { e.preventDefault(); ui.compose(c.id); }} title={`Open ${c.name}`}>{c.name}</a>)}</div>}
       </div>
-      <Btn small onClick={() => ui.compose(f.id)}>Orders</Btn>
+      <div class="prov-btns">
+        {f.type === 'field' && ui.focus !== f.id && !ui.locked && <Btn small kind="seal" onClick={() => ui.setFocus(f.id)}>Command</Btn>}
+        <Btn small kind={f.type === 'location' ? 'seal' : undefined} onClick={() => ui.compose(f.id)}>{f.type === 'location' ? 'Enter' : 'Inspect'}</Btn>
+      </div>
     </div>
   );
 }

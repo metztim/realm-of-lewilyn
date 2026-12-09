@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { ARCHETYPES, FACTIONS, createGame, createWorld, type Game } from '../engine';
 import type { GameInfo, ServerInfo, Status } from '../net/protocol';
-import { glassOf } from './art';
+import { Shield } from './art';
 import { Btn, Pill } from './ctx';
 import { ModeSwitch } from './theme';
 import { LOAD, Meter } from './Guide';
@@ -27,30 +27,32 @@ const said = (e: any, d: string) => (e instanceof Error && e.message) || d;
 
 interface Conn { server: string; info: ServerInfo; games: GameInfo[] }
 
-function FactionChoice(p: { value: number; onPick: (f: number) => void; full?: number[] }) {
+function FactionChoice(p: { value: number; onPick: (f: number) => void; full?: number[]; house?: string; cols?: string }) {
   return (
-    <div class="choices">{[1, 2, 3, 4].map(f => (
-      <button type="button" key={f} disabled={p.full?.includes(f)} class={`choice ${p.value === f ? 'on' : ''}`} onClick={() => p.onPick(f)}>
-        <b><span class="dot" style={{ background: glassOf(f) }} /> {FACTIONS[f].name}</b><span>{p.full?.includes(f) ? 'Three houses here already have a player.' : FACTIONS[f].blurb}</span>
+    <div class={`wiz-cards grow ${p.cols || ''}`}>{[1, 2, 3, 4].map(f => (
+      <button type="button" key={f} disabled={p.full?.includes(f)} class={`wiz-card ${p.value === f ? 'on' : ''}`} onClick={() => p.onPick(f)}>
+        <span class="wiz-art"><Shield name={p.house?.trim() || 'Lewilyn'} faction={f} size={64} /></span>
+        <b>{FACTIONS[f].name}</b><span>{p.full?.includes(f) ? 'Three houses here already have a player.' : FACTIONS[f].blurb}</span>
       </button>))}
     </div>
   );
 }
-function ArchChoice(p: { value: string; onPick: (a: string) => void; world?: boolean }) {
+function ArchChoice(p: { value: string; onPick: (a: string) => void; world?: boolean; cols?: string }) {
   return (
     <div class="grow">
-      <div class={`choices ${p.world ? '' : 'three'}`}>{Object.entries(ARCHETYPES).filter(([k]) => p.world || k !== 'hero').sort((a, b) => LOAD[a[0]].run - LOAD[b[0]].run).map(([k, a]) => (
-        <button type="button" key={k} class={`choice arch ${p.value === k ? 'on' : ''}`} onClick={() => p.onPick(k)}>
+      <div class={`wiz-cards ${p.cols || (p.world ? '' : 'three')}`}>{Object.entries(ARCHETYPES).filter(([k]) => p.world || k !== 'hero').sort((a, b) => LOAD[a[0]].run - LOAD[b[0]].run).map(([k, a]) => (
+        <button type="button" key={k} class={`wiz-card ${p.value === k ? 'on' : ''}`} onClick={() => p.onPick(k)}>
           <b>{a.name}</b>
           {LOAD[k].first && <em class="rec">Recommended for a first game</em>}
           <span>{a.blurb}</span>
           <span class="meters"><Meter label="To run" n={LOAD[k].run} /><Meter label="Time a turn" n={LOAD[k].time} note={LOAD[k].sitting} /></span>
         </button>))}
       </div>
-      <p class="muted small archnote">The bars compare the houses with each other: how much there is to run, and how long a turn takes to write. A Captain has a little of everything and not too much of anything, which makes it the easiest house to learn the game with.</p>
+      <p class="muted small archnote">The bars compare the houses with each other: how much there is to run, and how long a turn takes. A Captain has a little of everything and not too much of anything, which makes it the easiest house to learn the game with.</p>
     </div>
   );
 }
+const STEPS = ['The table', 'Your house', 'Its kind', 'The pace'];
 
 /** A seat on the shelf, with what the server says about it right now. */
 function SeatRow(p: { seat: SeatRef; onOpen: () => void; onChange: () => void }) {
@@ -123,8 +125,8 @@ function JoinForm(p: { conn: Conn; game: GameInfo; onSeat: (s: SeatRef) => void;
       {lobby ? (
         <>
           <label class="row"><span class="lbl">Your house</span><input type="text" value={house} maxLength={24} onInput={e => setHouse((e.target as HTMLInputElement).value)} /></label>
-          <div class="row start"><span class="lbl">Faction</span><FactionChoice value={faction} onPick={setFaction} full={full} /></div>
-          <div class="row start"><span class="lbl">Kind of house</span><ArchChoice value={arch} onPick={setArch} world={!!g.world} /></div>
+          <div class="row start"><span class="lbl">Faction</span><FactionChoice value={faction} onPick={setFaction} full={full} house={house} cols="two" /></div>
+          <div class="row start"><span class="lbl">Kind of house</span><ArchChoice value={arch} onPick={setArch} world={!!g.world} cols="two" /></div>
         </>
       ) : (
         <label class="row"><span class="lbl">House to take</span>
@@ -156,6 +158,8 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
   const [turns, setTurns] = useState(36);
   const [budget, setBudget] = useState(30);
   const [seed, setSeed] = useState(Math.floor(Math.random() * 90000) + 10000);
+  const [step, setStep] = useState(0);
+  const [paced, setPaced] = useState(false);
   // shared
   const [server, setServer] = useState(lastServer.get());
   const [conn, setConn] = useState<Conn | null>(null);
@@ -172,6 +176,9 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
   const [keyErr, setKeyErr] = useState('');
 
   const refresh = () => { listChronicles().then(setList); setHeld(seats.list()); };
+  // A first game alone is best played without a clock: the month turns when the player ends it.
+  const first = !!list && list.length === 0 && held.length === 0;
+  useEffect(() => { if (first && !paced) setPace(0); }, [first]);
   const connect = async (addr = server) => {
     const s = cleanServer(addr); if (!s) return;
     setAsking(true); setConnErr('');
@@ -183,8 +190,16 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
   const [home, setHome] = useState(false);
   useEffect(() => { refresh(); homeServer().then(h => { if (h) { setHome(true); setServer(h); setMode('shared'); connect(h); const m = /join=([A-Za-z0-9]{6})/.exec(location.hash); if (m) setJoining(m[1].toUpperCase()); } }); }, []);
 
-  const start = async () => {
+  const start = async (quick = false) => {
     const taken = new Set((list || []).map(s => s.file));
+    if (quick) {
+      let nm = safeName(`The chronicle of ${house}`), n = 2;
+      while (taken.has(nm)) nm = `${safeName(`The chronicle of ${house}`)} ${n++}`;
+      const g = createGame({ seed, name: nm, house: safeName(house).slice(0, 24) || 'Aldermere', faction, arch: 'captain', cadenceH: 0, maxTurns: 36 });
+      g.budgetMin = 0;
+      await desk.write(nm, JSON.stringify(g));
+      p.onOpen(g); return;
+    }
     let nm = safeName(name || `The chronicle of ${house}`), n = 2;
     while (taken.has(nm)) nm = `${safeName(name || `The chronicle of ${house}`)} ${n++}`;
     const hs = safeName(house).slice(0, 24) || 'Aldermere';
@@ -218,6 +233,8 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
 
   const now = Date.now();
   const shared = mode === 'shared';
+  const ok = [!shared || (!!conn && !!player.trim()), !!house.trim(), true, true];
+  const reach = (n: number) => ok.slice(0, n).every(Boolean);
   const serverRow = (
     <div class="row"><span class="lbl">Game server</span>
       <input type="text" value={server} placeholder="The address the host gave you, such as http://192.168.1.20:5184" onInput={e => setServer((e.target as HTMLInputElement).value)} onKeyDown={e => { if (e.key === 'Enter') connect(); }} />
@@ -262,66 +279,129 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
 
         <section class="sec-begin">
           <h2>Begin a chronicle</h2>
-          <div class="form">
-            <div class="row start"><span class="lbl">Table</span>
-              <div class="choices">
-                <button type="button" class={`choice ${!shared ? 'on' : ''}`} onClick={() => setMode('alone')}><b>Alone</b><span>You and eleven houses run by their stewards, kept on this computer. The courier waits for you.</span></button>
-                <button type="button" class={`choice ${shared ? 'on' : ''}`} onClick={() => setMode('shared')}><b>With others</b><span>Up to twelve people, each at their own desk, on a game server. The courier keeps its hour and waits for no one.</span></button>
-              </div>
+          {!home && (
+            <div class="quick">
+              <div><b>New to Lewilyn?</b><span>Start a practice chronicle: House {house}, a Captain’s house, played alone and without a clock. The council advises you from the first month, and nothing you leave out can go badly wrong.</span></div>
+              <Btn kind="seal" onClick={() => start(true)}>Play now</Btn>
+            </div>)}
+          <div class="wiz">
+            <div class="wiz-steps">{STEPS.flatMap((l, i) => [
+              i > 0 ? <span class="wiz-line" key={'l' + i} /> : null,
+              <button type="button" key={l} class={`wiz-step ${step === i ? 'on' : ''} ${i < step ? 'done' : ''}`} disabled={!reach(i)} onClick={() => setStep(i)}><span class="n"><b>{i + 1}</b></span><span>{l}</span></button>,
+            ])}
             </div>
-            <div class="row start"><span class="lbl">Chronicle</span>
-              <div class="choices">
-                <button type="button" class={`choice ${!world ? 'on' : ''}`} onClick={() => { setWorld(false); if (arch === 'hero') setArch('captain'); }}><b>Twelve houses</b><span>A closed chronicle with a last turn and a winner: seven Seats, four factions, and the Ashen Host.</span></button>
-                <button type="button" class={`choice ${world ? 'on' : ''}`} onClick={() => setWorld(true)}><b>A living world</b><span>No last turn. Each year is reckoned, contests come and go, and {shared ? 'anyone can join at any time: the world grows by a region for each new house.' : 'the map is far larger than one house can know.'}</span></button>
-              </div>
-            </div>
-            {shared && serverRow}
-            {shared && serverNote}
-            {shared && <label class="row"><span class="lbl">Your name</span><input type="text" value={player} maxLength={30} placeholder="As the other players will see it" onInput={e => setPlayer((e.target as HTMLInputElement).value)} /></label>}
-            <label class="row"><span class="lbl">Your house</span><input type="text" value={house} maxLength={24} onInput={e => setHouse((e.target as HTMLInputElement).value)} /></label>
-            <label class="row"><span class="lbl">{world ? 'World name' : 'Chronicle name'}</span><input type="text" value={name} placeholder={world ? `The world of ${house}` : `The chronicle of ${house}`} maxLength={50} onInput={e => setName((e.target as HTMLInputElement).value)} /></label>
-            <div class="row start"><span class="lbl">Faction</span><FactionChoice value={faction} onPick={setFaction} /></div>
-            <div class="row start"><span class="lbl">Kind of house</span><ArchChoice value={arch} onPick={setArch} world={world} /></div>
-            <div class="row start"><span class="lbl">Pace</span>
-              {shared && world
-                ? <div class="choices three">{WORLD_PACES.map((w, i) => (
-                  <button type="button" key={w.name} class={`choice ${wpace === i ? 'on' : ''}`} onClick={() => setWpace(i)}><b>{w.name}</b><span>{w.note}</span></button>))}
+
+            {step === 0 && (
+              <>
+                <h3>Who sits at the table?</h3>
+                <p class="wiz-lede">Lewilyn is played a month at a time. You give your house its orders, the courier carries them off, and the report comes back.</p>
+                <div class="wiz-cards two">
+                  <button type="button" class={`wiz-card ${!shared ? 'on' : ''}`} onClick={() => setMode('alone')}><b>Alone</b>{first && <em class="rec">Recommended for a first game</em>}<span>You and eleven houses run by their stewards, kept on this computer. The courier waits for you.</span></button>
+                  <button type="button" class={`wiz-card ${shared ? 'on' : ''}`} onClick={() => setMode('shared')}><b>With others</b><span>Up to twelve people, each at their own desk, on a game server. The courier keeps its hour and waits for no one.</span></button>
                 </div>
-                : <div class="choices">{PACES.map(([h, l, d, ds]) => (
-                  <button type="button" key={h} class={`choice ${pace === h ? 'on' : ''}`} onClick={() => setPace(h)}><b>{l}</b><span>{shared ? ds : d}</span></button>))}
-                </div>}
-            </div>
-            {shared && (world || pace > 0) && (
-              <label class="row"><span class="lbl">Courier’s hour</span>
-                <select value={hour} onChange={e => setHour(+(e.target as HTMLSelectElement).value)}>
-                  {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourName(h)} by this computer’s clock</option>)}
-                </select>
-                <span class="muted small">Each player sees it in their own time.</span>
-              </label>)}
-            {shared && !world && pace > 0 && (
-              <label class="check"><input type="checkbox" checked={early} onChange={e => setEarly((e.target as HTMLInputElement).checked)} /><span>Let the courier leave early when every desk has sealed. <span class="muted">Faster, but the pace is then set by the quickest table, and the slow turns are the point.</span></span></label>)}
-            {!world && <div class="row start"><span class="lbl">Length</span>
-              <div class="choices three">{[[24, 'Two years of the Realm'], [36, 'Three years'], [60, 'Five years']].map(([t, l]) => (
-                <button type="button" key={t} class={`choice ${turns === t ? 'on' : ''}`} onClick={() => setTurns(t as number)}><b>{t} turns</b><span>{l}. At this pace: {span(t as number, pace)}.</span></button>))}
-              </div>
-            </div>}
-            {!shared && (
-              <label class="row"><span class="lbl">Candle</span>
-                <select value={budget} onChange={e => setBudget(+(e.target as HTMLSelectElement).value)}>
-                  <option value="0">No limit on desk time</option>
-                  {[15, 20, 30, 45, 60, 90].map(m => <option key={m} value={m}>{m} minutes a turn</option>)}
-                </select>
-                <span class="muted small">A gentle limit. The top bar shows when you have sat long enough.</span>
-              </label>)}
-            {!shared && <label class="row"><span class="lbl">World seed</span><input type="number" value={seed} onInput={e => setSeed(+(e.target as HTMLInputElement).value || 1)} /><span class="muted small">The same seed draws the same map.</span></label>}
-            {shared && <label class="row"><span class="lbl">A word to join</span><input type="text" value={word} maxLength={60} placeholder="Optional. Only people who know it can sit down." onInput={e => setWord((e.target as HTMLInputElement).value)} /></label>}
-            {shared && conn?.info.needsKey && <label class="row"><span class="lbl">Server key</span><input type="text" value={adminKey} placeholder="This server needs its key to open a chronicle" onInput={e => setAdminKey((e.target as HTMLInputElement).value)} /></label>}
-            <div class="actions">
-              {shared
-                ? <Btn kind="seal" disabled={!conn || !player.trim() || !house.trim()} onClick={startShared}>{world ? 'Found the world' : 'Open the lobby'}</Btn>
-                : <Btn kind="seal" onClick={start}>{world ? 'Found the world' : 'Open the chronicle'}</Btn>}
-              {shared && !conn && <span class="muted">Connect to a game server first.</span>}
-              {shared && conn && !player.trim() && <span class="muted">Give your name.</span>}
+                <h4>What kind of chronicle?</h4>
+                <div class="wiz-cards two">
+                  <button type="button" class={`wiz-card ${!world ? 'on' : ''}`} onClick={() => { setWorld(false); if (arch === 'hero') setArch('captain'); }}><b>Twelve houses</b><span>A closed chronicle with a last turn and a winner: seven Seats, four factions, and the Ashen Host.</span></button>
+                  <button type="button" class={`wiz-card ${world ? 'on' : ''}`} onClick={() => setWorld(true)}><b>A living world</b><span>No last turn. Each year is reckoned, contests come and go, and {shared ? 'anyone can join at any time: the world grows by a region for each new house.' : 'the map is far larger than one house can know.'}</span></button>
+                </div>
+                {shared && (
+                  <div class="form">
+                    <h4>The game server</h4>
+                    {serverRow}
+                    {serverNote}
+                    <label class="row"><span class="lbl">Your name</span><input type="text" value={player} maxLength={30} placeholder="As the other players will see it" onInput={e => setPlayer((e.target as HTMLInputElement).value)} /></label>
+                  </div>)}
+              </>
+            )}
+
+            {step === 1 && (
+              <>
+                <h3>Name your house</h3>
+                <p class="wiz-lede">Its arms are drawn from its name, in the glass of its faction.</p>
+                <div class="wiz-name">
+                  <Shield name={house.trim() || 'Lewilyn'} faction={faction} size={132} />
+                  <div>
+                    <input type="text" value={house} maxLength={24} aria-label="The name of your house" onInput={e => setHouse((e.target as HTMLInputElement).value)} />
+                    <div class="wiz-ideas">{HOUSE_IDEAS.map(n => <button type="button" key={n} class={`opt ${house === n ? 'on' : ''}`} onClick={() => setHouse(n)}><b>{n}</b></button>)}</div>
+                  </div>
+                </div>
+                <h4>Which banner does it follow?</h4>
+                <FactionChoice value={faction} onPick={setFaction} house={house} />
+                <p class="wiz-banner">Houses of one faction are allies from the first month. The factions are not: wars between them are voted, and peace is too.</p>
+              </>
+            )}
+
+            {step === 2 && (
+              <>
+                <h3>What kind of house is it?</h3>
+                <p class="wiz-lede">The kind decides what you begin with, and how much there is to look after each month.</p>
+                <ArchChoice value={arch} onPick={setArch} world={world} />
+              </>
+            )}
+
+            {step === 3 && (
+              <>
+                <h3>How fast does the courier ride?</h3>
+                <p class="wiz-lede">{shared ? 'The courier keeps the same hour for every desk. Between rides, everyone writes in their own time.' : 'With a clock, a month is a day or a week of your own time, and the game becomes a habit. Without one, the month turns as soon as you end it.'}</p>
+                {shared && world
+                  ? <div class="wiz-cards three">{WORLD_PACES.map((w, i) => (
+                    <button type="button" key={w.name} class={`wiz-card ${wpace === i ? 'on' : ''}`} onClick={() => setWpace(i)}><b>{w.name}</b><span>{w.note}</span></button>))}
+                  </div>
+                  : <div class="wiz-cards">{PACES.map(([h, l, d, ds]) => (
+                    <button type="button" key={h} class={`wiz-card ${pace === h ? 'on' : ''}`} onClick={() => { setPaced(true); setPace(h); }}><b>{l}</b>{!shared && h === 0 && first && <em class="rec">Recommended for a first game</em>}<span>{shared ? ds : d}</span></button>))}
+                  </div>}
+                <h4>Your chronicle</h4>
+                <div class="wiz-sum">
+                  <Shield name={house.trim() || 'Lewilyn'} faction={faction} size={72} />
+                  <div>
+                    <b>House {house.trim() || 'Lewilyn'}</b>
+                    <p>{ARCHETYPES[!world && arch === 'hero' ? 'captain' : arch]?.name} of the {FACTIONS[faction].name.replace(/^The /, '')}. {world ? 'A living world with no last turn' : `Twelve houses, ${turns} turns`}, {shared ? 'with others' : 'alone'}, {shared && world ? WORLD_PACES[wpace].name.toLowerCase() : (PACES.find(x => x[0] === pace)?.[1] || '').toLowerCase()}.</p>
+                  </div>
+                </div>
+                <details class="fold">
+                  <summary>More options</summary>
+                  <div class="form">
+                    <label class="row"><span class="lbl">{world ? 'World name' : 'Chronicle name'}</span><input type="text" value={name} placeholder={world ? `The world of ${house}` : `The chronicle of ${house}`} maxLength={50} onInput={e => setName((e.target as HTMLInputElement).value)} /></label>
+                    {shared && (world || pace > 0) && (
+                      <label class="row"><span class="lbl">Courier’s hour</span>
+                        <select value={hour} onChange={e => setHour(+(e.target as HTMLSelectElement).value)}>
+                          {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{hourName(h)} by this computer’s clock</option>)}
+                        </select>
+                        <span class="muted small">Each player sees it in their own time.</span>
+                      </label>)}
+                    {shared && !world && pace > 0 && (
+                      <label class="check"><input type="checkbox" checked={early} onChange={e => setEarly((e.target as HTMLInputElement).checked)} /><span>Let the courier leave early when every desk has sealed. <span class="muted">Faster, but the pace is then set by the quickest table, and the slow turns are the point.</span></span></label>)}
+                    {!world && <div class="row start"><span class="lbl">Length</span>
+                      <div class="choices three">{[[24, 'Two years of the Realm'], [36, 'Three years'], [60, 'Five years']].map(([t, l]) => (
+                        <button type="button" key={t} class={`choice ${turns === t ? 'on' : ''}`} onClick={() => setTurns(t as number)}><b>{t} turns</b><span>{l}. At this pace: {span(t as number, pace)}.</span></button>))}
+                      </div>
+                    </div>}
+                    {!shared && (
+                      <label class="row"><span class="lbl">Candle</span>
+                        <select value={budget} onChange={e => setBudget(+(e.target as HTMLSelectElement).value)}>
+                          <option value="0">No limit on desk time</option>
+                          {[15, 20, 30, 45, 60, 90].map(m => <option key={m} value={m}>{m} minutes a turn</option>)}
+                        </select>
+                        <span class="muted small">A gentle limit. The top bar shows when you have sat long enough.</span>
+                      </label>)}
+                    {!shared && <label class="row"><span class="lbl">World seed</span><input type="number" value={seed} onInput={e => setSeed(+(e.target as HTMLInputElement).value || 1)} /><span class="muted small">The same seed draws the same map.</span></label>}
+                    {shared && <label class="row"><span class="lbl">A word to join</span><input type="text" value={word} maxLength={60} placeholder="Optional. Only people who know it can sit down." onInput={e => setWord((e.target as HTMLInputElement).value)} /></label>}
+                    {shared && conn?.info.needsKey && <label class="row"><span class="lbl">Server key</span><input type="text" value={adminKey} placeholder="This server needs its key to open a chronicle" onInput={e => setAdminKey((e.target as HTMLInputElement).value)} /></label>}
+                  </div>
+                </details>
+              </>
+            )}
+
+            <div class="wiz-foot">
+              {step > 0 && <Btn onClick={() => setStep(step - 1)}>Back</Btn>}
+              {step < 3
+                ? <Btn kind="seal" disabled={!ok[step]} onClick={() => setStep(step + 1)}>Next: {STEPS[step + 1].toLowerCase()}</Btn>
+                : shared
+                  ? <Btn kind="seal" disabled={!conn || !player.trim() || !house.trim()} onClick={startShared}>{world ? 'Found the world' : 'Open the lobby'}</Btn>
+                  : <Btn kind="seal" disabled={!house.trim()} onClick={() => start()}>{world ? 'Found the world' : 'Begin the chronicle'}</Btn>}
+              {step === 0 && shared && !conn && <span class="muted">Connect to a game server first.</span>}
+              {step === 0 && shared && conn && !player.trim() && <span class="muted">Give your name.</span>}
+              {step === 1 && !house.trim() && <span class="muted">Give the house a name.</span>}
               {err && <span class="warn">{err}</span>}
             </div>
           </div>

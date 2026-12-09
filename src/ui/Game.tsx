@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { FACTIONS, openContests, courierReady, dateStr, fmt, runCourier, verdictFor, type Ev, type Game, type Order } from '../engine';
-import { Btn, SLOT_NAMES, UICtx, orderSlot, type Net, type Pick, type Tab, type UI } from './ctx';
+import { FACTIONS, SPECS, openContests, courierReady, dateStr, describe, fmt, locAt, ownForces, runCourier, verdictFor, type Ev, type Game, type Order } from '../engine';
+import { Btn, SLOT_NAMES, UICtx, orderSlot, type Net, type Pick, type Scene, type Tab, type UI } from './ctx';
 import { flush, fmtDur, fmtWhen, saveSoon, turnLine } from './store';
 import { HeraldsTab } from './World';
 import { Packet } from './Packet';
@@ -8,11 +8,20 @@ import { Shield } from './art';
 import { MapView } from './Map';
 import { OrdersTab, pickOnMap, settle } from './Orders';
 import { ReportTab } from './Report';
-import { RealmTab, ReachTab } from './Realm';
+import { ReachTab } from './Realm';
 import { AlmanacTab } from './Almanac';
 import { LettersTab } from './Letters';
 import { ModeSwitch } from './theme';
 import { HowTo, howToSeen } from './Guide';
+import { InHand } from './Act';
+import { actsOf, councilAuto, counsel, endOf, firstSeen, follow, marchOf, place, plannedActs, plotMarch, quiet, rival, tell } from './counsel';
+import { Rail } from './Rail';
+import { CommandBar } from './Command';
+import { CouncilTab } from './Council';
+import { CityScene } from './City';
+import { ArmyScene, CharScene, HouseScene } from './Army';
+import { BattleScene, fightsIn } from './Battle';
+import './game.css';
 
 // ------------------------------------------------------------------ the desk
 
@@ -22,29 +31,70 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   const [now, setNow] = useState(Date.now());
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [center, setCenter] = useState<{ x: number; y: number; n: number } | null>(null);
-  const [tab, setTab] = useState<Tab>('report');
+  const [tab, setTab] = useState<Tab>('council');
   const [draft, setDraft] = useState<Order | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
-  const [pick, setPick] = useState<Pick | null>(null);
+  const [pick, setPickRaw] = useState<Pick | null>(null);
+  const [scene, setScene] = useState<Scene>({ k: 'map' });
+  const [focusRaw, setFocus] = useState<number | null>(null);
+  const [toast, setToast] = useState<{ text: string; undo?: () => void; n: number } | null>(null);
   const [confirm, setConfirm] = useState(false);
+  const [auto, setAuto] = useState(() => councilAuto.get());
   const [arrived, setArrived] = useState(false);
   const [guide, setGuide] = useState(() => !howToSeen.get());
   const closeGuide = () => { howToSeen.set(); setGuide(false); };
   const [playing, setPlaying] = useState<{ evs: Ev[]; n: number } | null>(null);
   const locked = g.sealed || !!g.over || (!!net && !P.alive);
+  const ff = focusRaw != null ? g.forces[focusRaw] : undefined, focus = ff && ff.pos === P.id && ff.type === 'field' ? ff.id : null;
 
-  const ui: UI = useMemo(() => ({
-    g, P, ver, sel, center, tab, draft, editing, pick, locked, net, playing,
-    play: evs => { if (evs.length) { setSel(null); setPlaying({ evs, n: Date.now() }); } }, stopPlay: () => setPlaying(null),
-    act: fn => { fn(g); if (net) net.changed(); else saveSoon(g); setVer(v => v + 1); },
-    select: (x, y, c) => { setSel([x, y]); if (c) setCenter({ x, y, n: Date.now() }); },
-    setTab, setDraft, setEditing, setPick,
-    compose: (who, code) => { setTab('orders'); if (locked) return; setEditing(null); setPick(null); setDraft(settle(g, { uid: 0, code: code || '', who, p: {} })); },
-  }), [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing]);
+  const ui: UI = useMemo(() => {
+    const act: UI['act'] = fn => { fn(g); if (net) net.changed(); else saveSoon(g); setVer(v => v + 1); };
+    const say: UI['say'] = (text, undo) => setToast({ text, undo, n: Date.now() });
+    const setPick = (k: Pick | null) => { if (k) setScene({ k: 'map' }); setPickRaw(k); };
+    return {
+      g, P, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, act, say, setPick,
+      play: evs => { if (evs.length) { setSel(null); setScene({ k: 'map' }); setPlaying({ evs, n: Date.now() }); } }, stopPlay: () => setPlaying(null),
+      select: (x, y, c) => { setSel([x, y]); if (c) { setScene({ k: 'map' }); setCenter({ x, y, n: Date.now() }); } },
+      setTab, setDraft, setEditing, setFocus,
+      open: s => { if (s.k !== 'map') setPickRaw(null); setScene(s); },
+      compose: (who, code) => {
+        if (code) { if (locked) return; setEditing(null); setPickRaw(null); setDraft(settle(g, { uid: 0, code, who, p: {} })); return; }
+        const c = g.chars[who], f = g.forces[who];
+        setScene(c ? { k: 'char', id: who } : f ? (f.type === 'location' ? { k: 'city', id: who } : { k: 'army', id: who }) : { k: 'house' });
+      },
+      give: (code, who, params = {}, line) => {
+        const spec = SPECS[code], c = g.chars[who]; if (locked || !spec) return;
+        const o: Order = { uid: 0, code, who, p: { ...params } }, old = rival(P, o), before = old ? { ...old, p: { ...old.p } } : null;
+        if (spec.acts && c && !old && plannedActs(P, c) + spec.acts > actsOf(c)) { say(`${c.name} has no actions left this month.`); return; }
+        let uid = 0;
+        act(g => { uid = place(g.pos[g.player], o); });
+        if (line === '') return;
+        const d = tell(g, { ...o, uid }), whoName = c ? c.name : g.forces[who]?.name || P.name;
+        say(line || `${whoName}: ${spec.name.toLowerCase()}${d ? ` (${d})` : ''}`, () => act(g => { const list = g.pos[g.player].orders, i = list.findIndex(x => x.uid === uid); if (i < 0) return; if (before) list[i] = before; else list.splice(i, 1); }));
+      },
+      strike: uid => {
+        const i = P.orders.findIndex(x => x.uid === uid); if (i < 0 || locked) return;
+        const o = P.orders[i];
+        act(g => { g.pos[g.player].orders.splice(i, 1); });
+        say(`Taken back: ${SPECS[o.code]?.name.toLowerCase() || 'the order'}.`, () => act(g => { const list = g.pos[g.player].orders; if (!list.some(x => x.uid === o.uid)) list.splice(Math.min(i, list.length), 0, o); }));
+      },
+    };
+  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus]);
+
+  useEffect(() => { if (scene.k === 'city') firstSeen.mark('city'); if (scene.k === 'army' || focus != null) firstSeen.mark('army'); }, [scene.k, focus]);
+  useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(t => (t && t.n === toast.n ? null : t)), 6000); return () => clearTimeout(id); }, [toast?.n]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || confirm || arrived) return;
+      if (draft) { setDraft(null); setEditing(null); setPickRaw(null); } else if (scene.k !== 'map') setScene({ k: 'map' }); else if (focus != null) setFocus(null); else setSel(null);
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [draft, scene, focus, confirm, arrived]);
 
   const ride = () => {
     runCourier(g); saveSoon(g); flush();
-    setDraft(null); setEditing(null); setPick(null); setTab('report'); setArrived(true); setVer(v => v + 1);
+    setDraft(null); setEditing(null); setPickRaw(null); setScene({ k: 'map' }); setFocus(null); setToast(null); setTab('report'); setArrived(true); setVer(v => v + 1);
   };
   const tick = useRef(0);
   useEffect(() => {
@@ -64,24 +114,53 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   // In a shared chronicle the month turns on the server. When a new one arrives, say so.
   const seenTurn = useRef(g.turn);
   useEffect(() => {
-    if (net && g.turn !== seenTurn.current) { setDraft(null); setEditing(null); setPick(null); setConfirm(false); setTab('report'); setArrived(true); }
+    if (net && g.turn !== seenTurn.current) { setDraft(null); setEditing(null); setPickRaw(null); setConfirm(false); setScene({ k: 'map' }); setFocus(null); setTab('report'); setArrived(true); }
     seenTurn.current = g.turn;
   }, [g.turn]);
 
-  const seal = () => { setConfirm(false); setPick(null); setDraft(null); setEditing(null); ui.act(g => { g.sealed = true; }); if (net) net.changed(0); else if (courierReady(g)) ride(); };
+  // what the council would add at sealing: peaceful orders for whatever was left open
+  const fill = useMemo(() => (confirm && auto && !locked ? quiet(counsel(g, P)) : []), [confirm, auto, ver, locked]);
+  const seal = () => {
+    setConfirm(false); setPickRaw(null); setDraft(null); setEditing(null); setToast(null);
+    ui.act(g => { const P = g.pos[g.player]; if (auto) for (const a of quiet(counsel(g, P))) follow(P, a); g.sealed = true; });
+    if (net) net.changed(0); else if (courierReady(g)) ride();
+  };
   const spent = g.spent[g.turn] || 0, budget = (g.budgetMin || 0) * 60, timed = g.cadenceH > 0, waiting = !net && timed && now >= g.nextAt;
   const left = g.nextAt - now;
   const desks = net ? net.info.seats.filter(s => s.alive) : [], sealedN = desks.filter(s => s.sealed).length;
   const heraldN = openContests(g, P.id).length;
-  const lastRep = P.reports[P.reports.length - 1];
-  const tabs: [Tab, string][] = [['report', 'Report'], ['orders', `Orders${P.orders.length ? ` (${P.orders.length})` : ''}`], ['realm', P.home ? 'Holdings' : 'Band'], ['reach', g.world ? 'World' : 'Realm'], ['heralds', `Heralds${heraldN ? ` (${heraldN})` : ''}`], ...(net ? [['letters', `Letters${net.unread ? ` (${net.unread})` : ''}`] as [Tab, string]] : []), ['almanac', 'Almanac']];
+  const lastRep = P.reports[P.reports.length - 1], lastFights = useMemo(() => fightsIn(lastRep), [lastRep]);
+  const tabs: [Tab, string][] = [['council', 'Council'], ['report', 'Report'], ['orders', `Plan${P.orders.length ? ` (${P.orders.length})` : ''}`], ['reach', g.world ? 'World' : 'Realm'], ['heralds', `Heralds${heraldN ? ` (${heraldN})` : ''}`], ...(net ? [['letters', `Letters${net.unread ? ` (${net.unread})` : ''}`] as [Tab, string]] : []), ['almanac', 'Almanac']];
+
+  // a click on the map: the focused force marches there; otherwise the province is looked at, and a force in it takes the focus
+  const march = (fid: number, x: number, y: number, more: boolean) => {
+    const f = g.forces[fid]; if (!f || locked) return;
+    const old = marchOf(P, fid), before = old ? { ...old, p: { ...old.p } } : null;
+    let ok = false;
+    ui.act(g => { ok = plotMarch(g, g.pos[g.player], f, x, y, more); });
+    if (!ok) { ui.say(P.explored[y * g.w + x] ? 'No road leads there.' : 'Nobody of your house has mapped that province.'); return; }
+    const o = marchOf(P, fid)!, e = endOf(f, String(o.p.path)), L = locAt(g, e[0], e[1]);
+    setSel([e[0], e[1]]);
+    ui.say(`${f.name} marches ${L ? `to ${L.name}` : `to ${e[0]},${e[1]}`}.`, () => ui.act(g => { const list = g.pos[g.player].orders, i = list.findIndex(z => z.uid === o.uid); if (i < 0) return; if (before) list[i] = before; else list.splice(i, 1); }));
+  };
+  const onCell = (x: number, y: number, shift: boolean) => {
+    if (pick && draft) { pickOnMap(ui, x, y, shift); return; }
+    const fo = focus != null ? g.forces[focus] : undefined, mine = ownForces(g, P.id).filter(f => f.x === x && f.y === y), field = mine.find(f => f.type === 'field');
+    if (fo && !locked) {
+      if (fo.x === x && fo.y === y && !shift) { setSel([x, y]); return; }
+      march(fo.id, x, y, shift); return;
+    }
+    if (field) { setFocus(field.id); setSel([x, y]); return; }
+    if (sel && sel[0] === x && sel[1] === y && mine[0]?.type === 'location') { setScene({ k: 'city', id: mine[0].id }); return; }
+    setSel([x, y]);
+  };
 
   return (
     <UICtx.Provider value={ui}>
       <div class="app">
         <header class="top noprint">
           <div class="brand"><span class="t">The Realm of Lewilyn</span></div>
-          <div class="top-item"><Shield name={P.name} faction={P.faction} size={24} /><b class="t">{P.name}</b><span class="t muted wide">{FACTIONS[P.faction].name}</span></div>
+          <button type="button" class="top-item house" onClick={() => setScene({ k: 'house' })} title="The house itself: votes, gifts, captives, contests"><Shield name={P.name} faction={P.faction} size={24} /><b class="t">{P.name}</b><span class="t muted wide">{FACTIONS[P.faction].name}</span></button>
           <div class="top-item"><b class="t">{dateStr(g)}</b><span class="t muted mid">{turnLine(g.turn, g.maxTurns)}</span></div>
           <div class="top-item"><b class="t">{fmt(P.crowns)} crowns</b><span class="t muted wide">{P.income >= 0 ? '+' : ''}{fmt(P.income)} last month · renown {P.renown}</span></div>
           <div class={`top-item candle ${budget && spent > budget ? 'over' : ''}`} title="Time at the desk this turn">
@@ -97,42 +176,66 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
                 : timed ? <><span class={`due ${g.sealed || !P.alive ? 'done' : left < 3 * 3600000 ? 'late' : left < 24 * 3600000 ? 'soon' : ''}`} title="The courier rides then for every house at once. Whatever lies on your desk is carried out."><span class="t due-l">{g.sealed ? 'Sealed. Courier rides' : 'Orders due'}</span><b class="t">{fmtWhen(g.nextAt)}</b><span class="t due-n">{fmtDur(left)} left</span></span><span class="t muted mid">{sealedN} of {desks.length} sealed</span></>
                 : <><b class="t">The courier rides when all have sealed</b><span class="t muted mid">{sealedN} of {desks.length} sealed</span></>)
               : g.sealed ? <><b class="t">Orders sealed</b><span class="t muted">the courier rides {fmtWhen(g.nextAt)}, in {fmtDur(g.nextAt - now)}</span></>
-              : !timed ? <span class="t muted">Untimed: the courier rides when you seal</span>
+              : !timed ? <span class="t muted mid">The month turns when you end it</span>
               : waiting ? <b class="t">The courier is waiting for your orders</b>
               : <><b class="t">The courier rides {fmtWhen(g.nextAt)}</b><span class="t muted mid">in {fmtDur(g.nextAt - now)}</span></>}
           </div>
           {!g.over && (!net || P.alive) && (g.sealed
             ? <Btn onClick={() => ui.act(g => { g.sealed = false; })}>Break the seal</Btn>
-            : <Btn kind="seal" onClick={() => setConfirm(true)}>{!net && (!timed || waiting) ? 'Seal and send' : 'Seal the orders'}</Btn>)}
+            : <Btn kind="seal" onClick={() => setConfirm(true)}>{!net && (!timed || waiting) ? 'End the month' : 'Seal the orders'}</Btn>)}
           <ModeSwitch />
           <Btn kind="quiet" title="How a turn works, when it is due, and what happens if you miss one" onClick={() => setGuide(true)}>Guide</Btn>
           <Btn kind="quiet" onClick={() => { if (net) net.changed(0); p.onClose(); }}>Chronicles</Btn>
         </header>
-        <main class="main">
-          <MapView onCell={(x, y, shift) => { if (pick && draft) pickOnMap(ui, x, y, shift); else setSel([x, y]); }} />
-          <aside class="panel">
-            <nav class="tabs noprint">{tabs.map(([k, l]) => <button key={k} type="button" class={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{l}</span></button>)}</nav>
-            {tab === 'report' && <ReportTab />}
-            {tab === 'orders' && <OrdersTab />}
-            {tab === 'realm' && <RealmTab />}
-            {tab === 'reach' && <ReachTab />}
-            {tab === 'heralds' && <HeraldsTab />}
-            {tab === 'letters' && net && <LettersTab />}
-            {tab === 'almanac' && <AlmanacTab />}
-          </aside>
+        <main class={`main ${scene.k !== 'map' ? 'in-scene' : ''}`}>
+          <Rail />
+          <div class="board">
+            <div class="desk-map">
+              <div class="stage">
+                <MapView onCell={onCell} onDrag={(fid, x, y) => march(fid, x, y, false)} />
+                <CommandBar />
+              </div>
+              <aside class="panel">
+                <nav class="tabs noprint">{tabs.map(([k, l]) => <button key={k} type="button" class={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{l}</span></button>)}</nav>
+                {tab === 'council' && <CouncilTab auto={auto} setAuto={v => { councilAuto.set(v); setAuto(v); }} onSeal={() => setConfirm(true)} />}
+                {tab === 'report' && <ReportTab />}
+                {tab === 'orders' && <OrdersTab />}
+                {tab === 'reach' && <ReachTab />}
+                {tab === 'heralds' && <HeraldsTab />}
+                {tab === 'letters' && net && <LettersTab />}
+                {tab === 'almanac' && <AlmanacTab />}
+              </aside>
+            </div>
+            {scene.k === 'city' && <CityScene id={scene.id} part={scene.part} />}
+            {scene.k === 'army' && <ArmyScene id={scene.id} />}
+            {scene.k === 'char' && <CharScene id={scene.id} />}
+            {scene.k === 'house' && <HouseScene />}
+            {scene.k === 'battle' && <BattleScene rep={scene.rep} i={scene.i} />}
+            {draft && draft.code && !playing && <InHand float />}
+            {toast && !confirm && (
+              <div class="toast noprint" role="status" key={toast.n}>
+                <span>{toast.text}</span>
+                {toast.undo && <Btn small onClick={() => { toast.undo!(); setToast(null); }}>Undo</Btn>}
+                <button type="button" class="x" aria-label="Dismiss" onClick={() => setToast(null)}>×</button>
+              </div>
+            )}
+          </div>
         </main>
         <Packet />
         {confirm && (
           <div class="veil noprint" onClick={() => setConfirm(false)}>
             <div class="dialog" onClick={e => e.stopPropagation()}>
-              <h2>Seal the orders for {dateStr(g)}?</h2>
+              <h2>{!net && (!timed || waiting) ? `End ${dateStr(g)}?` : `Seal the orders for ${dateStr(g)}?`}</h2>
               {P.orders.length === 0
-                ? <p>You have written no orders. Your holdings will keep working as they are and your forces will hold their ground.</p>
+                ? <p>You have given no orders. Your holdings will keep working as they are and your forces will hold their ground.</p>
                 : <ul>{SLOT_NAMES.map((n, i) => { const c = P.orders.filter(o => orderSlot(o) === i).length; return c ? <li key={n}>{n}: {c}</li> : null; })}</ul>}
+              <label class="check"><input type="checkbox" checked={auto} onChange={e => { const v = (e.target as HTMLInputElement).checked; councilAuto.set(v); setAuto(v); }} /><span>Let the council fill in what I left open. <span class="muted">Peaceful orders only: it never starts a fight or marches off to one.</span></span></label>
+              {auto && fill.length > 0 && <ul class="fill">{fill.slice(0, 7).map(a => <li key={a.key}>{a.title}</li>)}{fill.length > 7 && <li>and {fill.length - 7} more</li>}</ul>}
+              {auto && fill.length === 0 && <p class="muted">The council has nothing to add.</p>}
               {net
                 ? <p class="muted">{timed ? `The courier rides ${fmtWhen(g.nextAt)}, whether you have sealed or not. Sealing tells the other houses you are done.${net.info.early ? ' If every desk has sealed, the courier leaves at once.' : ''} Until it rides you can break the seal and change anything.` : 'The courier rides as soon as every desk has sealed. Until then you can break the seal and change anything.'}</p>
                 : <p class="muted">{!timed || waiting ? 'The courier leaves at once. The month turns and the report comes straight back.' : `The courier rides ${fmtWhen(g.nextAt)}. Until then you can break the seal and change anything.`}</p>}
-              <div class="actions"><Btn kind="seal" onClick={seal}>Press the seal</Btn><Btn kind="quiet" onClick={() => setConfirm(false)}>Keep writing</Btn></div>
+              <div class="actions"><Btn kind="seal" onClick={seal}>Press the seal</Btn><Btn kind="quiet" onClick={() => setConfirm(false)}>Not yet</Btn></div>
             </div>
           </div>
         )}
@@ -142,8 +245,13 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
             <div class="dialog" onClick={e => e.stopPropagation()}>
               <h2>{g.over ? 'The chronicle has closed' : 'The courier has returned'}</h2>
               <p>{g.over ? verdictFor(g, P) : `The report for ${P.reports[P.reports.length - 1]?.date} is on your desk. It is now ${dateStr(g)}.`}</p>
-              {!g.over && timed && <p class="muted">{net ? `The next courier rides ${fmtWhen(g.nextAt)}. It keeps its hour: whatever lies on your desk then is carried out.` : `The next courier rides ${fmtWhen(g.nextAt)}. Read, write your orders when it suits you, and seal them before then, or after: the courier waits.`}</p>}
-              <div class="actions">{!g.over && !!lastRep?.events?.length && <Btn kind="seal" onClick={() => { setArrived(false); ui.play(lastRep.events!); }}>Watch the month</Btn>}<Btn kind="primary" onClick={() => setArrived(false)}>Read the report</Btn></div>
+              {!g.over && lastFights.length > 0 && <p>{lastFights.length === 1 ? 'A battle was fought' : `${lastFights.length} battles were fought`}: {lastFights.map(x => x.fight.title.replace(/^The /, 'the ')).join(', ')}.</p>}
+              {!g.over && timed && <p class="muted">{net ? `The next courier rides ${fmtWhen(g.nextAt)}. It keeps its hour: whatever lies on your desk then is carried out.` : `The next courier rides ${fmtWhen(g.nextAt)}. Read, give your orders when it suits you, and seal them before then, or after: the courier waits.`}</p>}
+              <div class="actions wrap">
+                {!g.over && !!lastRep?.events?.length && <Btn kind="seal" onClick={() => { setArrived(false); ui.play(lastRep.events!); }}>Watch the month</Btn>}
+                {!g.over && lastFights.length > 0 && <Btn onClick={() => { setArrived(false); setScene({ k: 'battle', rep: P.reports.length - 1, i: 0 }); }}>Watch the battle</Btn>}
+                <Btn kind="primary" onClick={() => setArrived(false)}>Read the report</Btn>
+              </div>
             </div>
           </div>
         )}

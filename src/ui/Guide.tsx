@@ -113,16 +113,16 @@ export function HowTo(p: { shared: boolean; timed: boolean; nextAt: number; earl
       <div class="dialog wide" onClick={e => e.stopPropagation()}>
         <h2>How a turn works</h2>
         <ol class="steps">
-          <li><b>Read</b><span>The report tells you what the last month brought your house.</span></li>
-          <li><b>Write</b><span>Give your people their orders for the coming month.</span></li>
-          <li><b>Seal</b><span>The courier carries every house’s orders off at the same moment.</span></li>
+          <li><b>Look</b><span>Walk through your holdings, inspect your forces, and read what the last month brought.</span></li>
+          <li><b>Order</b><span>Click what should change: a trade, a banner on the map, a character. The council advises.</span></li>
+          <li><b>End the month</b><span>The courier carries every house’s orders off at the same moment.</span></li>
         </ol>
         {p.timed ? (
           <>
             <div class="duebox"><span class="duebox-l">{p.shared ? 'Your orders are due' : 'The next courier'}</span><b>{fmtWhen(p.nextAt)}</b>{left > 0 && <span class="duebox-n">{fmtDur(left)} from now</span>}</div>
             {p.shared
               ? <p>Think of chess by post. Nobody waits at the board for you: until the deadline you can take all the time you like, come back as often as you like, and change anything, even after sealing. At the deadline the month turns for everyone at once. The top bar always shows when that is.</p>
-              : <p>Think of chess by post: there is no clock running while you sit here. Write when it suits you. Alone, the courier waits for your seal if you are late.</p>}
+              : <p>Think of chess by post: there is no clock running while you sit here. Give your orders when it suits you. Alone, the courier waits for your seal if you are late.</p>}
           </>
         ) : <p>{p.shared ? 'This chronicle has no clock. The month turns as soon as every desk has sealed.' : 'This chronicle has no clock. The month turns as soon as you seal.'}</p>}
         {p.shared && p.timed && (

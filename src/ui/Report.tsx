@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { verdictFor, type Entry, type Report } from '../engine';
 import { Btn, Linked, useUI } from './ctx';
 import { printPacket } from './Packet';
+import { fightsIn } from './Battle';
 
-function EntryView(p: { e: Entry }) {
+function EntryView(p: { e: Entry; watch?: () => void }) {
   const e = p.e;
-  if (e.k === 'h') return <h4><Linked t={e.t} /></h4>;
+  if (e.k === 'h') return <h4 class={p.watch ? 'with-btn' : ''}><span><Linked t={e.t} /></span>{p.watch && <Btn small kind="seal" onClick={p.watch}>Watch the battle</Btn>}</h4>;
   if (e.k === 'p') return <p class={e.tone || ''}><Linked t={e.t} /></p>;
   return (
     <div class="tblwrap">
@@ -25,6 +26,7 @@ export function ReportTab() {
   const r: Report | undefined = ui.P.reports[Math.min(at, ui.P.reports.length - 1)];
   useEffect(() => { body.current?.scrollTo(0, 0); }, [at]);
   if (!r) return <div class="tabbody"><p class="muted">No report has arrived yet.</p></div>;
+  const repAt = Math.min(at, ui.P.reports.length - 1), fights = fightsIn(r);
   const words = r.sections.reduce((s, x) => s + x.entries.reduce((n, e) => n + (e.k === 'tbl' ? e.rows.length * 6 : e.t.split(' ').length), 0), 0);
   return (
     <div class="tabbody report" ref={body}>
@@ -47,10 +49,10 @@ export function ReportTab() {
         </header>
         <nav class="toc noprint">{r.sections.map(s => <a key={s.id} href="#" onClick={e => { e.preventDefault(); document.getElementById('sec-' + s.id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{s.title}</a>)}</nav>
         {g.over && at === ui.P.reports.length - 1 && <p class="verdict">{verdictFor(g, ui.P)}</p>}
-        {r.sections.map(s => (
+        {r.sections.map((s, si) => (
           <section key={s.id} id={'sec-' + s.id}>
             <h3>{s.title}</h3>
-            {s.entries.map((e, i) => <EntryView key={i} e={e} />)}
+            {s.entries.map((e, i) => { const k = fights.findIndex(f => f.sec === si && f.at === i); return <EntryView key={i} e={e} watch={k >= 0 ? () => ui.open({ k: 'battle', rep: repAt, i: k }) : undefined} />; })}
           </section>
         ))}
       </article>

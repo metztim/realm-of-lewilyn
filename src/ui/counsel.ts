@@ -1,0 +1,218 @@
+import {
+  DIRS, GOODS, GUILDS, SPECS, STATNAME, TROOPS, aiOrders, charsIn, describe, findPath, forcesAt, hostile, locAt, maxMP, moveCost, ownChars, ownForces, soldiers, stockWeight, capacity,
+  type Character, type Force, type Game, type Order, type Position,
+} from '../engine';
+
+// The council: what the house's own people would do this month, offered as advice. The same hand that
+// writes a steward-run house's orders writes these, so the advice is always something the rules allow.
+
+/** Orders that stand once per sponsor: giving a second one replaces the first. */
+const ONCE = new Set(['P1', 'P2', 'P3', 'B1', 'B2', 'B8', 'B9', 'B11', 'B17', 'V1', 'E1', 'E4']);
+/** Orders that start a fight or risk one. The council proposes them; it never gives them on its own. */
+const BOLD = new Set(['M1', 'M2', 'M3', 'M4', 'M9', 'C11', 'C12', 'C13', 'C14', 'C15', 'C23']);
+
+export const actsOf = (c: Character) => (c.state === 'ok' ? (c.main ? 3 : 2) : 0);
+export const plannedActs = (P: Position, c: Character, but?: number | null) => P.orders.filter(o => o.who === c.id && o.uid !== but && SPECS[o.code]?.acts).reduce((s, o) => s + (SPECS[o.code].acts || 0), 0);
+export const ordersOf = (P: Position, who: number) => P.orders.filter(o => o.who === who);
+export const milOf = (P: Position, who: number) => P.orders.find(o => o.who === who && SPECS[o.code]?.phase === 'mil');
+export const marchOf = (P: Position, who: number) => P.orders.find(o => o.who === who && o.code === 'V1');
+const nextUid = (P: Position) => P.orders.reduce((m, x) => Math.max(m, x.uid), 0) + 1;
+
+/** Which order already on the desk a new one would take the place of. */
+export function rival(P: Position, o: Order): Order | undefined {
+  const s = SPECS[o.code]; if (!s) return undefined;
+  if (s.phase === 'mil') return milOf(P, o.who);
+  if (ONCE.has(o.code)) return P.orders.find(x => x.who === o.who && x.code === o.code);
+  if (o.code === 'B12') return P.orders.find(x => x.code === 'B12' && String(x.p.faction) === String(o.p.faction));
+  return undefined;
+}
+/** Puts an order on the desk, in the place of the one it supersedes if there is one. Returns its uid. */
+export function place(P: Position, o: Order): number {
+  const old = rival(P, o);
+  if (old) { const i = P.orders.indexOf(old); P.orders[i] = { ...o, uid: old.uid }; return old.uid; }
+  const uid = nextUid(P); P.orders.push({ ...o, uid }); return uid;
+}
+
+/** Where a route ends, walking it from a force. */
+export function endOf(f: { x: number; y: number }, path: string): [number, number] {
+  let x = f.x, y = f.y;
+  for (const ch of path) { const k = +ch - 1; if (!(k >= 0 && k < 8)) break; x += DIRS[k][0]; y += DIRS[k][1]; }
+  return [x, y];
+}
+
+/** Every province a force can reach this month, with what it costs to get there. */
+export function reachOf(g: Game, f: Force, explored: number[], mult = 1): Map<number, number> {
+  const out = new Map<number, number>(), budget = maxMP(g, f) * mult * (stockWeight(f) > capacity(g, f) ? 0.5 : 1);
+  const open: [number, number][] = [[f.y * g.w + f.x, 0]]; out.set(f.y * g.w + f.x, 0);
+  while (open.length) {
+    open.sort((a, b) => a[1] - b[1]);
+    const [u, d] = open.shift()!; if (d > (out.get(u) ?? Infinity)) continue;
+    const ux = u % g.w, uy = (u / g.w) | 0;
+    for (const [dx, dy] of DIRS) {
+      const vx = ux + dx, vy = uy + dy; if (vx < 0 || vy < 0 || vx >= g.w || vy >= g.h) continue;
+      const v = vy * g.w + vx; if (!explored[v]) continue;
+      const c = d + moveCost(g, ux, uy, vx, vy);
+      if (c <= budget + 0.01 && c < (out.get(v) ?? Infinity)) { out.set(v, c); open.push([v, c]); }
+    }
+  }
+  return out;
+}
+
+// ---------- advice ----------
+export interface Advice {
+  key: string;
+  /** The holding, force, or character the advice is for; the force for a march and what follows it. */
+  unit: number; unitName: string; unitKind: 'holding' | 'force' | 'char' | 'house';
+  title: string; why: string; orders: Order[];
+  /** A venture the player should choose with open eyes. */
+  bold: boolean;
+}
+
+const good = (k: string) => (GOODS[k]?.name || k).toLowerCase();
+function titleOf(g: Game, o: Order): [string, string] {
+  const c = g.chars[o.who], f = g.forces[o.who] || (c && g.forces[c.force]), at = f && locAt(g, f.x, f.y), t = g.forces[+o.p.target], p = o.p;
+  switch (o.code) {
+    case 'P1': return [`Set the people of ${f?.name} to work`, 'Enough farmers to feed every mouth, and the rest spread over the trades this land allows.'];
+    case 'E1': return [`Raise the walls of ${f?.name}`, 'The stone is in the store. Each level of wall adds three tenths to the garrison’s defence.'];
+    case 'E2': return [`Found a ${GUILDS[p.kind]?.name.toLowerCase()} in ${f?.name}`, GUILDS[p.kind]?.desc || ''];
+    case 'K2': return [`Sell ${p.n} ${good(p.good)} at the market of ${f?.name}`, 'The store holds more than the holding can use.'];
+    case 'B2': return [`Make ${c?.name} steward of ${at?.name}`, 'A steward raises what the holding makes and keeps unrest down.'];
+    case 'C2': return [`${c?.name} musters ${TROOPS[p.kind]?.name.toLowerCase()} at ${at?.name}`, 'Your house keeps fewer soldiers than its people can bear.'];
+    case 'B4': return [`Send soldiers from ${f?.name} to ${g.forces[+p.to]?.name}`, 'The garrison can spare them and the field force needs them.'];
+    case 'B5': return [`Send ${good(p.good)} from ${f?.name} to ${g.forces[+p.to]?.name}`, 'The force is short of food for the road.'];
+    case 'C18': return [`${c?.name} rests and heals`, `Wounds stand at ${Math.round(c?.wounds || 0)} in a hundred.`];
+    case 'C5': return [`${c?.name} prays at the shrine`, 'Favour is what prayers are paid in.'];
+    case 'C4': return [`${c?.name} pays for public works in ${at?.name}`, 'Prosperity multiplies everything the holding makes.'];
+    case 'C1': return [`${c?.name} studies ${STATNAME[p.what]}`, 'Nothing presses, and study makes every later month easier.'];
+    case 'C3': return [`${c?.name} drills the soldiers`, 'Drilled soldiers stand where raw ones run.'];
+    case 'C17': return [`${c?.name} claims a deed`, 'The deed is earned, and only so many can be entered in the rolls.'];
+    case 'C22': return [`${c?.name} asks after a bounty`, 'The elders pay for a lair cleared.'];
+    case 'M7': return [`${f?.name} makes a training camp`, 'There is no enemy in reach worth the march.'];
+    case 'M8': return [`${f?.name} forages`, 'The baggage holds less than a month of food.'];
+    case 'M12': return [`${f?.name} takes service here`, 'A month’s pay, and the band eats at the settlement’s table.'];
+    case 'M1': return [`${f?.name} storms ${t?.name}`, 'The council judges the garrison weaker than your force.'];
+    case 'M2': return [`${f?.name} sacks ${t?.name}`, 'The council judges the garrison weaker than your force.'];
+    case 'M3': return [`${f?.name} attacks ${t?.name}`, 'An enemy force in reach, and weaker than yours.'];
+    case 'M4': return [`${f?.name} goes in after ${t?.name}`, 'A lair your people can clear, with a hoard in it.'];
+    case 'M9': return [`${f?.name} besieges ${t?.name}`, 'Too strong to storm, but a siege will wear it down.'];
+    case 'V1': { const e = f ? endOf(f, String(p.path || '')) : [0, 0], L = locAt(g, e[0], e[1]) || forcesAt(g, e[0], e[1]).find(x => x.type === 'lair'); return [`${f?.name} marches ${L ? `to ${L.name}` : `${String(p.path || '').length} provinces`}`, L && L.pos === f?.pos ? 'Home, to rest and refit.' : 'The first leg of the road.']; }
+  }
+  const s = SPECS[o.code], d = describe(g, o);
+  return [`${s?.name}${d ? `: ${d}` : ''}`, ''];
+}
+
+/** What the council would have the house do this month, less what is already on the desk. */
+export function counsel(g: Game, P: Position): Advice[] {
+  let raw: Order[] = [];
+  try { raw = aiOrders(g, P); } catch { return []; }
+  const out: Advice[] = [], left = new Map<number, number>();
+  for (const c of ownChars(g, P.id)) left.set(c.id, actsOf(c) - plannedActs(P, c));
+  const unitOf = (o: Order): [number, string, Advice['unitKind']] => {
+    const c = g.chars[o.who], f = g.forces[o.who];
+    if (c) return [c.id, c.name, 'char'];
+    if (f) return [f.id, f.name, f.type === 'location' ? 'holding' : 'force'];
+    return [0, P.name, 'house'];
+  };
+  for (let i = 0; i < raw.length; i++) {
+    const o = raw[i], s = SPECS[o.code]; if (!s || o.code === 'P2') continue;
+    if (s.acts) { const n = left.get(o.who) ?? 0; if (n < s.acts) continue; }
+    if (P.orders.some(x => x.who === o.who && x.code === o.code)) continue;
+    if (s.phase === 'mil' && milOf(P, o.who)) continue;
+    const [unit, unitName, unitKind] = unitOf(o), [title, why] = titleOf(g, o);
+    const adv: Advice = { key: `${o.code}:${o.who}:${i}`, unit, unitName, unitKind, title, why, orders: [{ ...o, uid: 0 }], bold: BOLD.has(o.code) };
+    if (s.acts) left.set(o.who, (left.get(o.who) ?? 0) - s.acts);
+    // a march and the blow at the end of it are one piece of advice
+    if (o.code === 'V1') {
+      const nx = raw[i + 1];
+      if (nx && nx.who === o.who && SPECS[nx.code]?.phase === 'mil' && !milOf(P, o.who)) { adv.orders.push({ ...nx, uid: 0 }); adv.bold = BOLD.has(nx.code); adv.title = titleOf(g, nx)[0].replace(/^(\S.*?) (storms|sacks|attacks|goes in after|besieges) /, `$1 marches and $2 `); adv.why = titleOf(g, nx)[1]; i++; }
+      else { const f = g.forces[o.who], e = f ? endOf(f, String(o.p.path || '')) : null, L = e && locAt(g, e[0], e[1]); if (!(L && L.pos === P.id)) adv.bold = true; }
+    }
+    out.push(adv);
+  }
+  return out;
+}
+/** Takes a piece of advice: its orders go on the desk. */
+export function follow(P: Position, a: Advice) { for (const o of a.orders) place(P, { ...o, p: { ...o.p } }); }
+/** The advice the council may act on by itself: nothing that starts a fight. */
+export const quiet = (list: Advice[]) => list.filter(a => !a.bold);
+
+// ---------- who still waits for orders, and what needs the player's eye ----------
+export interface Idle { id: number; name: string; kind: 'char' | 'force'; note: string }
+export function idle(g: Game, P: Position): Idle[] {
+  const out: Idle[] = [];
+  for (const f of ownForces(g, P.id)) if (f.type === 'field' && !marchOf(P, f.id) && !milOf(P, f.id)) out.push({ id: f.id, name: f.name, kind: 'force', note: soldiers(f) ? `${soldiers(f)} soldiers, no orders` : 'no orders' });
+  for (const c of ownChars(g, P.id)) { const n = actsOf(c) - plannedActs(P, c); if (c.state === 'ok' && n > 0) out.push({ id: c.id, name: c.name, kind: 'char', note: `${n} ${n === 1 ? 'action' : 'actions'} free` }); }
+  return out;
+}
+export interface Alarm { unit: number; text: string; tone: 'bad' | 'info' }
+export function alarms(g: Game, P: Position): Alarm[] {
+  const out: Alarm[] = [];
+  for (const f of ownForces(g, P.id)) {
+    const L = f.loc;
+    if (L) {
+      const mouths = L.pop + soldiers(f);
+      if (L.siege) out.push({ unit: f.id, text: `${f.name} is under siege.`, tone: 'bad' });
+      if ((f.stock.food || 0) < mouths * 0.8) out.push({ unit: f.id, text: `${f.name} has less than a month of food in store.`, tone: 'bad' });
+      if (L.unrest >= 40) out.push({ unit: f.id, text: `Unrest in ${f.name} stands at ${Math.round(L.unrest)}. Past sixty a holding may rise against you.`, tone: 'bad' });
+      if (!g.chars[L.steward] || g.chars[L.steward].force !== f.id) out.push({ unit: f.id, text: `${f.name} has no steward.`, tone: 'info' });
+    } else if (f.type === 'field') {
+      const n = soldiers(f);
+      if (n && (f.stock.food || 0) < n) out.push({ unit: f.id, text: `${f.name} carries less than a month of food.`, tone: 'bad' });
+      if (stockWeight(f) > capacity(g, f)) out.push({ unit: f.id, text: `${f.name} is overburdened and will march at half pace.`, tone: 'bad' });
+    }
+  }
+  for (const c of ownChars(g, P.id)) {
+    if (c.state === 'captive') out.push({ unit: c.id, text: `${c.name} is held captive.`, tone: 'bad' });
+    else if (c.wounds >= 50) out.push({ unit: c.id, text: `${c.name} is badly wounded.`, tone: 'bad' });
+  }
+  if (P.crowns < 100 && P.income < 0) out.push({ unit: 0, text: 'The treasury is nearly empty and the month ran at a loss.', tone: 'bad' });
+  return out;
+}
+
+/** What stands in a province that a force of the house could act against, and how. */
+export interface Target { code: string; label: string; target: number; bold: boolean }
+export function targetsAt(g: Game, P: Position, f: Force, x: number, y: number): Target[] {
+  const out: Target[] = [], party = soldiers(f) === 0;
+  for (const t of forcesAt(g, x, y)) {
+    if (t.id === f.id || t.pos === P.id) continue;
+    const foe = hostile(g, P.id, t.pos), free = t.pos === 0;
+    if (t.type === 'location' && (foe || free || t.pos > 1)) {
+      if (!(g.pos[t.pos].faction === P.faction && t.pos > 0)) {
+        if (P.arch !== 'hero') out.push({ code: 'M1', label: `Storm ${t.name}`, target: t.id, bold: true });
+        out.push({ code: 'M2', label: `Sack ${t.name}`, target: t.id, bold: true });
+        if (!party) out.push({ code: 'M9', label: `Besiege ${t.name}`, target: t.id, bold: true });
+      }
+    } else if (t.type === 'lair') out.push({ code: 'M4', label: `Go in after ${t.name}`, target: t.id, bold: true });
+    else if (t.type === 'field' && g.pos[t.pos].faction !== P.faction) out.push({ code: 'M3', label: `Attack ${t.name}`, target: t.id, bold: true });
+  }
+  return out;
+}
+/** Plots a march for a force to a province and puts it on the desk. Returns false when no road leads there. */
+export function plotMarch(g: Game, P: Position, f: Force, x: number, y: number, extend = false): boolean {
+  const old = extend ? marchOf(P, f.id) : undefined, base = old ? String(old.p.path || '') : '', from = old ? endOf(f, base) : [f.x, f.y];
+  if (from[0] === x && from[1] === y) return false;
+  const r = findPath(g, from[0], from[1], x, y, P.explored); if (!r) return false;
+  place(P, { uid: 0, code: 'V1', who: f.id, p: { path: (base + r.path).slice(0, 60), mode: old?.p.mode || 'march' } });
+  return true;
+}
+export const heroesIn = (g: Game, P: Position, f: Force) => charsIn(g, f.id).filter(c => c.pos === P.id);
+
+/** Whether the council fills in what was left open when the orders are sealed. Kept for this browser. */
+const AUTO = 'lewilyn-council';
+export const councilAuto = {
+  get: () => { try { return localStorage.getItem(AUTO) !== '0'; } catch { return true; } },
+  set: (v: boolean) => { try { localStorage.setItem(AUTO, v ? '1' : '0'); } catch { /* no storage here */ } },
+};
+/** What the player has already looked at, so the first month's list can tick it off. Kept for this browser. */
+const SEEN = 'lewilyn-first';
+export const firstSeen = {
+  get: (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SEEN) || '{}') || {}; } catch { return {}; } },
+  mark: (k: string) => { try { const s = firstSeen.get(); if (!s[k]) { s[k] = 1; localStorage.setItem(SEEN, JSON.stringify(s)); } } catch { /* no storage here */ } },
+};
+
+/** An order's particulars in words. A deed of arms set for after a march names its target, which is not yet where the force stands. */
+export function tell(g: Game, o: Order): string {
+  const t = 'target' in o.p ? g.forces[+o.p.target] : undefined;
+  if (t && o.code[0] === 'M') return `${t.name}${o.p.when === 'post' ? ', after the march' : ''}`;
+  return describe(g, o);
+}

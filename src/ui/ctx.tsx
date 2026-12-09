@@ -4,7 +4,15 @@ import { DIRS, SPECS, type Ev, type Force, type Game, type Order, type Position 
 import type { GameInfo, Letter } from '../net/protocol';
 import type { SeatRef } from './remote';
 
-export type Tab = 'report' | 'orders' | 'realm' | 'reach' | 'heralds' | 'letters' | 'almanac';
+export type Tab = 'council' | 'report' | 'orders' | 'reach' | 'heralds' | 'letters' | 'almanac';
+/** What fills the stage: the map, or a closer look at one thing on it. */
+export type Scene =
+  | { k: 'map' }
+  | { k: 'city'; id: number; part?: string }
+  | { k: 'army'; id: number }
+  | { k: 'char'; id: number }
+  | { k: 'house' }
+  | { k: 'battle'; rep: number; i: number };
 
 /** The line to the game server, when the chronicle is shared. */
 export interface Net {
@@ -36,6 +44,13 @@ export interface UI {
   pick: Pick | null; setPick: (p: Pick | null) => void;
   compose: (who: number, code?: string) => void;
   locked: boolean;
+  scene: Scene; open: (s: Scene) => void;
+  /** The field force of the house that the map takes its commands for. */
+  focus: number | null; setFocus: (id: number | null) => void;
+  /** Gives an order at once: it takes the place of the order it supersedes, and a line says what was done. */
+  give: (code: string, who: number, p?: Record<string, any>, say?: string) => void;
+  strike: (uid: number) => void;
+  say: (text: string, undo?: () => void) => void;
   net?: Net;
   /** Plays a month's events back on the map. */
   play: (evs: Ev[]) => void;

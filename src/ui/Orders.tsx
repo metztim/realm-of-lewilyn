@@ -1,8 +1,10 @@
+import { useState } from 'preact/hooks';
 import {
-  JOBLIST, JOBS, PHASE_NAME, SPECS, SPEC_LIST, charsIn, coord, describe, findPath, fmt, forceKind, maxMP, oddsWord, ownChars, ownForces, sponsorName, trimPath,
+  JOBLIST, JOBS, PHASE_NAME, SPECS, SPEC_LIST, charsIn, coord, describe, findPath, fmt, forceKind, maxMP, ownChars, ownForces, sponsorName, trimPath,
   type Character, type Force, type Game, type Order, type Param, type Spec,
 } from '../engine';
-import { Btn, Pill, SLOT_NAMES, orderSlot, sponsorForce, useUI, walk, type UI } from './ctx';
+import { Btn, SLOT_NAMES, orderSlot, sponsorForce, useUI, walk, type UI } from './ctx';
+import { tell } from './counsel';
 
 const sponsorKind = (g: Game, who: number): 'char' | 'field' | 'loc' | 'pos' => g.chars[who] ? 'char' : g.forces[who] ? (g.forces[who].type === 'field' ? 'field' : 'loc') : 'pos';
 const fits = (s: Spec, k: string) => s.sponsor === k || (s.sponsor === 'force' && (k === 'field' || k === 'loc'));
@@ -34,76 +36,47 @@ export function OrdersTab() {
   const ui = useUI(), { P, g } = ui;
   return (
     <div class="tabbody">
-      {ui.locked
-        ? <div class="note">{g.over ? 'The chronicle is closed. No more orders can be written.' : ui.net && !P.alive ? 'Your house has fallen. You can still read the reports and write letters.' : 'Your orders are sealed and wait for the courier. Break the seal in the top bar to change them.'}</div>
-        : <Composer />}
+      {ui.locked && <div class="note">{g.over ? 'The chronicle is closed. No more orders can be given.' : ui.net && !P.alive ? 'Your house has fallen. You can still read the reports and write letters.' : 'Your orders are sealed and wait for the courier. Break the seal in the top bar to change them.'}</div>}
       <Sheet />
-      {!ui.locked && P.orders.length === 0 && <p class="muted">Nothing is written yet. Pick who gives an order above, or use an Orders button on the map or in the Holdings tab. Holdings keep their production settings from month to month, and forces keep their encounter orders, so you only write what should change.</p>}
+      {P.orders.length === 0 && <p class="muted">Nothing is ordered yet. Enter a holding, inspect a force, or open a character from the roster on the left and give orders there. Holdings keep their settings from month to month, and forces keep their standing orders, so you only order what should change.</p>}
+      {!ui.locked && <Finder />}
     </div>
   );
 }
 
-function Composer() {
-  const ui = useUI(), { g, P, draft } = ui;
-  const who = draft ? draft.who : -1, kind = who >= 0 ? sponsorKind(g, who) : null;
+/** Any order in the game, found by who gives it and what it is called. Its particulars are then picked like any other order's. */
+function Finder() {
+  const ui = useUI(), { g, P } = ui;
+  const [who, setWho] = useState(-1);
+  const kind = who >= 0 ? sponsorKind(g, who) : null;
   const chars = ownChars(g, P.id).filter(c => c.state === 'ok'), forces = ownForces(g, P.id);
-  const specs = kind ? SPEC_LIST.filter(s => fits(s, kind)) : [];
-  const spec = draft ? SPECS[draft.code] : undefined;
-  const set = (key: string, v: any) => ui.setDraft(settle(g, { ...draft!, p: { ...draft!.p, [key]: v } }));
-  const c = g.chars[who], f = sponsorForce(g, who);
-  const warn: string[] = [];
-  if (spec && c && spec.acts && planned(ui, c) + spec.acts > actsOf(c)) warn.push(`${c.name} already has ${planned(ui, c)} of ${actsOf(c)} actions planned this month. Orders past the limit fail.`);
-  if (spec && spec.phase === 'mil' && P.orders.some(o => o.who === who && o.uid !== ui.editing && SPECS[o.code]?.phase === 'mil')) warn.push('This force already has a military order this month. A force carries out one; the second fails.');
-  if (spec && spec.code === 'V1' && P.orders.some(o => o.who === who && o.uid !== ui.editing && o.code === 'V1')) warn.push('This force already has a march order. The second starts where the first ends.');
-  const odds = spec?.odds && draft ? spec.odds(g, draft) : null;
-  const missing = spec && draft ? spec.params.find(q => (!q.show || q.show(draft)) && q.type !== 'num' && q.type !== 'text' && (draft.p[q.key] === undefined || draft.p[q.key] === '')) : undefined;
-  const add = () => {
-    if (!draft || !spec) return;
-    ui.act(g => {
-      const list = g.pos[g.player].orders, at = list.findIndex(o => o.uid === ui.editing);
-      const o = { ...draft, uid: at >= 0 ? draft.uid : list.reduce((m, x) => Math.max(m, x.uid), 0) + 1 };
-      if (at >= 0) list[at] = o; else list.push(o);
-    });
-    ui.setEditing(null); ui.setPick(null);
-    ui.setDraft({ uid: 0, code: '', who, p: {} });
-  };
+  const specs = kind ? SPEC_LIST.filter(s => fits(s, kind) && (!s.only || s.only === P.arch)) : [];
   return (
-    <div class="card composer">
-      <h3>{ui.editing ? 'Change an order' : 'Write an order'}</h3>
+    <details class="fold finder">
+      <summary>Give any order by name</summary>
+      <p class="muted small">Every order in the game is here, for the rare one that has no button of its own.</p>
       <label class="row"><span class="lbl">Who</span>
-        <select value={String(who)} onChange={e => { ui.setEditing(null); ui.setPick(null); ui.setDraft({ uid: 0, code: '', who: +(e.target as HTMLSelectElement).value, p: {} }); }}>
+        <select value={String(who)} onChange={e => setWho(+(e.target as HTMLSelectElement).value)}>
           <option value="-1" disabled>Choose who gives the order</option>
           <option value="0">{P.name} (the house itself)</option>
           <optgroup label="Characters">{chars.map(c => { const fo = g.forces[c.force]; return <option key={c.id} value={c.id}>{c.name}, {c.role.toLowerCase()} in {fo?.name} ({planned(ui, c)}/{actsOf(c)} actions)</option>; })}</optgroup>
-          <optgroup label="Forces in the field">{forces.filter(f => f.type === 'field').map(f => <option key={f.id} value={f.id}>{f.name} (F{f.id}, {forceKind(f).toLowerCase()} at {coord(f.x, f.y)})</option>)}</optgroup>
-          <optgroup label="Holdings">{forces.filter(f => f.type === 'location').map(f => <option key={f.id} value={f.id}>{f.name} (F{f.id}, {forceKind(f).toLowerCase()} at {coord(f.x, f.y)})</option>)}</optgroup>
+          <optgroup label="Forces in the field">{forces.filter(f => f.type === 'field').map(f => <option key={f.id} value={f.id}>{f.name} ({forceKind(f).toLowerCase()} at {coord(f.x, f.y)})</option>)}</optgroup>
+          <optgroup label="Holdings">{forces.filter(f => f.type === 'location').map(f => <option key={f.id} value={f.id}>{f.name} ({forceKind(f).toLowerCase()} at {coord(f.x, f.y)})</option>)}</optgroup>
         </select>
       </label>
       {kind && (
         <label class="row"><span class="lbl">Order</span>
-          <select value={draft!.code} onChange={e => { ui.setPick(null); ui.setDraft(settle(g, { uid: draft!.uid, code: (e.target as HTMLSelectElement).value, who, p: {} })); }}>
+          <select value={ui.draft && ui.draft.who === who ? ui.draft.code : ''} onChange={e => ui.compose(who, (e.target as HTMLSelectElement).value)}>
             <option value="" disabled>Choose an order</option>
-            {(['basic', 'act', 'mil', 'move', 'prod'] as const).map(ph => { const l = specs.filter(s => s.phase === ph); return l.length ? <optgroup key={ph} label={PHASE_NAME[ph]}>{l.map(s => <option key={s.code} value={s.code}>{s.code} · {s.name}</option>)}</optgroup> : null; })}
+            {(['basic', 'act', 'mil', 'move', 'prod'] as const).map(ph => { const l = specs.filter(s => s.phase === ph); return l.length ? <optgroup key={ph} label={PHASE_NAME[ph]}>{l.map(s => <option key={s.code} value={s.code}>{s.name}</option>)}</optgroup> : null; })}
           </select>
         </label>
       )}
-      {spec && draft && (
-        <>
-          <p class="help">{spec.help}</p>
-          {spec.params.filter(q => !q.show || q.show(draft)).map(q => <Field key={q.key} q={q} o={draft} f={f} set={set} />)}
-          {odds !== null && odds !== undefined && <p class="odds">The clerks judge the chance: <b>{oddsWord(odds)}</b>.</p>}
-          {warn.map(w => <p class="warn" key={w}>{w}</p>)}
-          <div class="actions">
-            <Btn kind="primary" onClick={add} disabled={!!missing} title={missing ? `Still needed: ${missing.label}` : ''}>{ui.editing ? 'Save the change' : 'Add to the orders'}</Btn>
-            <Btn kind="quiet" onClick={() => { ui.setEditing(null); ui.setPick(null); ui.setDraft(null); }}>Cancel</Btn>
-          </div>
-        </>
-      )}
-    </div>
+    </details>
   );
 }
 
-function Field(p: { q: Param; o: Order; f?: Force; set: (k: string, v: any) => void }) {
+export function Field(p: { q: Param; o: Order; f?: Force; set: (k: string, v: any) => void }) {
   const ui = useUI(), { g, P } = ui, { q, o, f } = p, v = o.p[q.key];
   if (q.type === 'choice') {
     const opts = q.opts!(g, o);
@@ -169,21 +142,20 @@ function Sheet() {
   });
   return (
     <div class="sheet">
-      <h3>The orders of {P.name} <span class="muted">· {P.orders.length} written</span></h3>
+      <h3>The month’s plan <span class="muted">· {P.orders.length} {P.orders.length === 1 ? 'order' : 'orders'}</span></h3>
       <p class="muted small">Orders are carried out in this sequence, and within a group from top to bottom.</p>
       {groups.map(gr => (
         <div key={gr.name}>
           <h4>{gr.name}</h4>
           {gr.list.map((o, i) => (
             <div key={o.uid} class={`order ${ui.editing === o.uid ? 'editing' : ''}`}>
-              <Pill>{o.code}</Pill>
-              <div class="order-text"><b>{SPECS[o.code]?.name}</b> <span class="muted">· {sponsorName(g, o)}</span><div class="muted">{describe(g, o) || 'no particulars'}</div></div>
+              <div class="order-text"><b>{SPECS[o.code]?.name}</b> <span class="muted">· {sponsorName(g, o)}</span>{tell(g, o) && <div class="muted">{tell(g, o)}</div>}</div>
               {!ui.locked && (
                 <div class="order-tools">
                   <Btn small kind="quiet" disabled={i === 0} onClick={() => move(o, -1)} title="Earlier">↑</Btn>
                   <Btn small kind="quiet" disabled={i === gr.list.length - 1} onClick={() => move(o, 1)} title="Later">↓</Btn>
                   <Btn small kind="quiet" onClick={() => { ui.setEditing(o.uid); ui.setDraft(settle(g, { ...o, p: { ...o.p } })); }}>Change</Btn>
-                  <Btn small kind="quiet" onClick={() => { ui.act(g => { const P = g.pos[g.player]; P.orders = P.orders.filter(x => x.uid !== o.uid); }); if (ui.editing === o.uid) { ui.setEditing(null); ui.setDraft(null); } }}>Strike</Btn>
+                  <Btn small kind="quiet" onClick={() => { if (ui.editing === o.uid) { ui.setEditing(null); ui.setDraft(null); } ui.strike(o.uid); }}>Take back</Btn>
                 </div>
               )}
             </div>

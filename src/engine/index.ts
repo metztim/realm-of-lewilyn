@@ -13,7 +13,7 @@ export { newWorld, settle, adopt, regionOf, regionAt, RW, RH, type WorldOpts } f
 export { openContests, contestScore, contestWhat, contestUnit, inReach, monthName, knows, allLore, loreName, isYearEnd, CATS, regionsSeen } from './contests';
 export { viewFor, leanOf } from './view';
 export { eligible } from './deeds';
-export { trimPath } from './ai';
+export { trimPath, aiOrders } from './ai';
 
 export function createGame(o: NewGameOpts, now = Date.now()): Game {
   const g = newGame(o);

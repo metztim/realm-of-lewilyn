@@ -139,7 +139,7 @@ A living world is one persistent map that never closes. It differs from a closed
 
 The map is the main stage: the land in lit relief, by day or by night, the arms of each house on its forces and holdings, region names across the land, and mist where nobody of your house has been. It zooms and pans with the mouse or with two fingers, and a right drag turns it. The turn packet prints a flat painted sheet of the same land, and a machine without WebGL 2 shows that sheet as its map.
 
-When the courier returns, **Watch the month** plays the month back on the map: the marches your house made or witnessed, then each battle, capture, and cleared lair in turn, with a line of text for each. The written report is still the full account, and any past report can be played again from the Report tab.
+When the courier returns, **Watch the month** plays the month back on the map: the marches your house made or witnessed, then each battle, capture, and cleared lair in turn, with a line of text for each. **Watch the battle** shows one battle as two lines of figures, round by round, with the losses the report recorded. The written report is still the full account, and any past report can be played again from the Report tab.
 
 **Turn packet** (Report tab) prints the turn on paper: the map as your house knows it with numbered columns and rows, your forces and characters, what you have sighted, and an order sheet in the sequence the orders are carried out, with the orders you have already written filled in. It is for planning away from the screen. Orders are still written and sealed at the desk; reading a filled-in sheet back from a photo is not built.
 
@@ -147,11 +147,19 @@ When the courier returns, **Watch the month** plays the month back on the map: t
 
 You head one house of twelve, sworn to one of four factions in the Realm of Lewilyn. The High Warden is dead, seven walled Seats stand free, and a fifth power, the Ashen Host, raids out of the eastern waste. A faction that holds four Seats for three months together wins. Otherwise the highest score wins when the chronicle closes, and your own house is ranked among all houses by renown.
 
+A new chronicle is set up in four steps (the table, your house, its kind, and the pace), each a choice between cards. "Play now" on the start screen skips them and opens a practice chronicle: a Captain's house, played alone and without a clock.
+
 A turn is one month in the Realm and one sitting for you:
 
 1. Read the turn report. It covers your treasury, holdings, forces, characters, battles round by round, sightings, the faction council, deeds, and the tidings of the Realm.
-2. Write orders at the orders desk. There are 66 orders: assignments and transfers, building, character actions (study, muster, drill, parley, spy, sabotage, cast, claim a deed), trade, military orders (conquer, sack, besiege, patrol, assail a lair), marches plotted on the map, and production settings.
-3. Seal the orders. In a timed chronicle the courier leaves at four in the morning. When you play alone and you are not ready, the courier waits. Nothing in the Realm moves until your orders are sealed, so an absence costs you nothing. In a shared chronicle the courier keeps its hour.
+2. Give your orders on the picture. The roster on the left lists your holdings, your forces, and your people, and each opens as a view of its own:
+   - A holding is a drawn town that grows with its people. Click the fields, the mine, the keep, the walls, the barracks, the square, or a guild to set the people's labour, rations and taxes, building, mustering, and trade.
+   - A force is its battle line. Place leaders in its slots and set how it marches, what it does when it meets an enemy, and when it gives ground.
+   - A march is made on the map. Pick a force, then click a province or drag from its banner; the dots show the month's reach, and on arrival the bar under the map offers what the force can do there (storm, sack, besiege, assail a lair).
+   - A character is a portrait with the deeds open to them this month.
+   There are 66 orders in all: assignments and transfers, building, character actions (study, muster, drill, parley, spy, sabotage, cast, claim a deed), trade, military orders, marches, and production settings. Any of them can still be given by name from the Plan tab, which also holds the month's plan in the sequence it is carried out.
+3. Hear the council. The Council tab lists what needs your eye and what your own people would do this month, each piece with a reason. Take one, take all, or take none. When the month ends the council can fill in what you left open. It gives peaceful orders only: it never starts a fight, and the only march it orders is the march home. A first chronicle opens with a five-step list for the first month.
+4. End the month and seal the orders. In a timed chronicle the courier leaves at four in the morning. When you play alone and you are not ready, the courier waits. Nothing in the Realm moves until your orders are sealed, so an absence costs you nothing. In a shared chronicle the courier keeps its hour.
 
 An order that cannot be carried out is not refused at the desk. It fails in the field and the report says why, as in the postal games.
 
@@ -179,7 +187,7 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 | Path | Contents |
 |---|---|
 | `src/engine/` | The whole game as pure TypeScript with a seeded random generator. A save is the game object as JSON. |
-| `src/engine/orders.ts` | Every order as data: its fields, help text, odds, and effect. The orders desk builds its forms from this list, and every order's fields are cleaned here before the order runs. |
+| `src/engine/orders.ts` | Every order as data: its fields, help text, odds, and effect. The interface builds each order's particulars from this list, and every order's fields are cleaned here before the order runs. |
 | `src/engine/turn.ts` | Turn processing, production, upkeep, the council, sighting, victory, and one report per house with a player. |
 | `src/engine/world.ts` | The living world: regions, how a new one is made and joined to the map, and the hero band. |
 | `src/engine/contests.ts` | Contests, the yearly reckoning, the annals, and what a house knows of the almanac. |
@@ -187,7 +195,8 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 | `src/engine/ai.ts` | The computer-run houses and the stewards of absent players. |
 | `src/net/protocol.ts` | The shapes the server and the game exchange, and the courier's timetable. |
 | `server/` | The game server: plain Node HTTP with no dependencies, JSON files on disk, and seats held by a key that is stored hashed. |
-| `src/ui/` | The interface in Preact: start screen, lobby, relief map with playback, report, orders desk, holdings, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
+| `src/ui/` | The interface in Preact: start screen, lobby, relief map with playback and marching, the views of a holding, a force, a character, the house, and a battle, the council, the report, the month's plan, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
+| `src/ui/counsel.ts` | The council's advice, built on the same code that writes a steward-run house's orders, and the helpers that place and describe orders given from the picture. |
 | `electron/` | The desktop shell. The page runs sandboxed and reaches save files through a four-call bridge. |
 | `site/` | The game's page, a single HTML file that lists the servers in `servers.json` and the worlds on each. |
 | `deploy/` | What a host needs to keep the server running on a Mac. |
@@ -205,7 +214,7 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 - A war for a vacant Seat is not a contest kind yet. The kinds are hunt, crusade, fair, tourney, and wager.
 - In a living world kept on your own computer, the save file holds the whole world, so the fog is a courtesy there. On a server each desk receives only what its house knows.
 - The Mac app is built for Apple silicon and is unsigned.
-- The interface is laid out for a desktop window. A phone gets a stacked layout that suits reading the report, watching the playback, letters, contests, sealing, and small changes to orders. Writing a full turn is easier on a desktop or tablet.
+- The interface is laid out for a desktop window. A phone gets a stacked layout that suits reading the report, watching the playback, letters, contests, sealing, and small changes to orders. Playing a full turn is easier on a desktop or tablet.
 
 ## License
 
