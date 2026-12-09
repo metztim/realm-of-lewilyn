@@ -1,4 +1,6 @@
-import type { Desk, Full, GameInfo, JoinLobby, JoinRunning, Joined, Letter, NewGame, ServerInfo, Status } from '../net/protocol';
+import type { Desk, Full, GameInfo, JoinLobby, JoinRunning, JoinWorld, Joined, Letter, NewGame, ServerInfo, Status } from '../net/protocol';
+import { adopt } from '../engine';
+import { BLANK } from '../engine/view';
 
 // A desk's line to a game server, and the list of seats this desk holds in shared chronicles.
 
@@ -30,9 +32,10 @@ export const api = {
   info: (server: string) => ask<ServerInfo>(server, 'GET', '/api'),
   games: (server: string) => ask<GameInfo[]>(server, 'GET', '/api/games'),
   create: (server: string, b: NewGame) => ask<Joined>(server, 'POST', '/api/games', undefined, b),
-  join: (server: string, id: string, b: JoinLobby | JoinRunning) => ask<Joined>(server, 'POST', `/api/games/${id}/join`, undefined, b),
+  join: (server: string, id: string, b: JoinLobby | JoinRunning | JoinWorld) => ask<Joined>(server, 'POST', `/api/games/${id}/join`, undefined, b),
   status: (s: SeatRef) => ask<Status>(s.server, 'GET', `/api/games/${s.id}/status`, s.token),
-  full: (s: SeatRef) => ask<Full>(s.server, 'GET', `/api/games/${s.id}/full`, s.token),
+  /** Unseen land travels as a zero; here it becomes blank land again, and the world's own relics join the rules. */
+  full: async (s: SeatRef) => { const f = await ask<Full>(s.server, 'GET', `/api/games/${s.id}/full`, s.token); if (f.view) { f.view.map = f.view.map.map(p => p || BLANK); adopt(f.view); } return f; },
   mail: (s: SeatRef) => ask<Letter[]>(s.server, 'GET', `/api/games/${s.id}/mail`, s.token),
   desk: (s: SeatRef, d: Partial<Desk>) => ask<Status>(s.server, 'PUT', `/api/games/${s.id}/desk`, s.token, d),
   write: (s: SeatRef, l: { scope: Letter['scope']; to: number[]; text: string }) => ask<Status>(s.server, 'POST', `/api/games/${s.id}/mail`, s.token, l),

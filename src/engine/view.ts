@@ -11,7 +11,7 @@ import { ITEMS } from './data';
 // Kept back: the world seed and the dice, land no one of the house or its faction has seen, the treasuries, orders,
 // votes, and reports of other houses, and everything inside a foreign force beyond what the scouts reported.
 
-const BLANK: Province = { t: 'plains', fert: 0, iron: 0, timber: 0, stone: 0, gems: 0, road: 0, river: 0 };
+export const BLANK: Province = { t: 'plains', fert: 0, iron: 0, timber: 0, stone: 0, gems: 0, road: 0, river: 0 };
 
 /** A foreign force as the scouts last saw it: where, whose, and roughly how many. */
 function sighted(g: Game, f: Force, P: Position): Force {

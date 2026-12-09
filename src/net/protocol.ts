@@ -24,6 +24,11 @@ export interface GameInfo {
   /** The courier leaves as soon as every desk has sealed. */
   early: boolean;
   paused: boolean;
+  /** A living world: no last turn, no lobby, and a newcomer may found a house of their own. */
+  world: boolean;
+  /** The weekdays the courier rides on (0 is Sunday), in the host's own time. Empty when the pace is a plain number of days. */
+  days: number[];
+  regions: number; houses: number;
   /** A word is needed to join. */
   locked: boolean;
   seats: SeatInfo[];
@@ -53,9 +58,12 @@ export interface NewGame {
   hour: number; tzOffset: number;
   word?: string; seed?: number; adminKey?: string;
   player: string; house: string; faction: number; arch: string;
+  world?: boolean; days?: number[];
 }
 export interface JoinLobby { player: string; house: string; faction: number; arch: string; word?: string }
 export interface JoinRunning { player: string; pos: number; word?: string }
+/** Founding a new house in a living world that is already running. */
+export interface JoinWorld { player: string; house: string; faction: number; arch: string; word?: string }
 
 export interface Joined { id: string; token: string }
 export interface ServerInfo { name: string; version: number; needsKey: boolean; games: number }
@@ -63,14 +71,16 @@ export interface ServerInfo { name: string; version: number; needsKey: boolean; 
 export interface Status { info: GameInfo; stamp: number; letters: number; you: number; seat: number }
 export interface Full extends Status { view: Game | null; desk: Desk; mail: Letter[] }
 
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
+export const WORLD_DESKS = 24;
 
-/** The next time the courier leaves: the host's hour, then every N days for the slower paces. 0 for an untimed chronicle. */
-export function courierAfter(now: number, cadenceH: number, hour: number, tzOffset: number): number {
+/** The next time the courier leaves: the host's hour, then every N days for the slower paces, or on the next of the named weekdays. 0 for an untimed chronicle. */
+export function courierAfter(now: number, cadenceH: number, hour: number, tzOffset: number, days?: number[]): number {
   if (cadenceH <= 0) return 0;
   const shift = -tzOffset * 60000;
   const d = new Date(now + shift); d.setUTCHours(hour, 0, 0, 0);
   let t = d.getTime() - shift;
   if (t <= now) t += 86400000;
+  if (days && days.length) { for (let i = 0; i < 7 && !days.includes(new Date(t + shift).getUTCDay()); i++) t += 86400000; return t; }
   return t + (Math.max(1, Math.round(cadenceH / 24)) - 1) * 86400000;
 }

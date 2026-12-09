@@ -3,8 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { ARCHETYPES, SPECS, dateStr, giveUp, initialReport, newGame, processTurn, takeOver, viewFor, type Game, type Order } from '../src/engine/index';
-import { PROTOCOL, courierAfter, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status } from '../src/net/protocol';
+import { ARCHETYPES, SPECS, adopt, createWorld, dateStr, giveUp, initialReport, newGame, processTurn, settle, takeOver, viewFor, welcome, type Game, type Order } from '../src/engine/index';
+import { BLANK } from '../src/engine/view';
+import { PROTOCOL, courierAfter, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status, type JoinWorld, WORLD_DESKS } from '../src/net/protocol';
 
 // The game server for shared chronicles. It keeps the full state of each chronicle, hands every desk only what its
 // house may know, collects the orders, and sends the courier at the appointed hour whether or not every desk has sealed.
@@ -23,6 +24,7 @@ interface Meta {
   cadenceH: number; maxTurns: number; early: boolean; paused: boolean;
   hour: number; tzOffset: number; word: string; seed: number;
   nextAt: number; stamp: number;
+  world?: boolean; days?: number[];
   seats: Seat[]; letters: Letter[]; nextLetter: number;
   fault?: string;
 }
@@ -69,7 +71,9 @@ export function createServer(opts: ServerOpts) {
     try {
       const meta = JSON.parse(fs.readFileSync(path.join(opts.dir, f), 'utf8')) as Meta;
       const gf = file(meta.id, 'game');
-      rooms.set(meta.id, { meta, game: fs.existsSync(gf) ? JSON.parse(fs.readFileSync(gf, 'utf8')) : null });
+      const game = fs.existsSync(gf) ? JSON.parse(fs.readFileSync(gf, 'utf8')) as Game : null;
+      if (game) adopt(game);
+      rooms.set(meta.id, { meta, game });
     } catch (e) { log('could not read', f, String(e)); }
   }
 
@@ -79,12 +83,13 @@ export function createServer(opts: ServerOpts) {
     return {
       id: m.id, name: m.name, status: m.status, turn: g ? g.turn : 0, maxTurns: m.maxTurns, date: g ? dateStr(g) : '',
       cadenceH: m.cadenceH, nextAt: m.nextAt, hour: m.hour, tzOffset: m.tzOffset, early: m.early, paused: m.paused, locked: !!m.word,
+      world: !!m.world, days: m.days || [], regions: g?.world?.regions.length || 0, houses: g ? g.pos.filter(p => p.id > 1 && p.alive && p.faction !== 5).length : 0,
       seats: m.seats.map(s => ({
         pos: s.pos, player: s.player, house: g && s.pos ? g.pos[s.pos].name : `House ${s.house}`, faction: s.faction, arch: s.arch,
         host: s.host, sealed: s.sealed, missed: s.missed, alive: g && s.pos ? g.pos[s.pos].alive : true,
       })),
       open: g && m.status === 'running'
-        ? g.pos.filter(p => p.kind === 'ai' && p.alive && p.faction >= 1 && p.faction <= 4).map(p => ({ pos: p.id, name: p.name, faction: p.faction, arch: p.arch, renown: p.renown }))
+        ? g.pos.filter(p => p.kind === 'ai' && p.alive && p.faction >= 1 && p.faction <= 4).sort((a, b) => b.renown - a.renown).slice(0, 40).map(p => ({ pos: p.id, name: p.name, faction: p.faction, arch: p.arch, renown: p.renown }))
         : [],
     };
   };
@@ -101,6 +106,7 @@ export function createServer(opts: ServerOpts) {
       view = viewFor(r.game, s.pos);
       view.pos = view.pos.slice(); view.pos[s.pos] = { ...view.pos[s.pos], orders: s.orders };
       view.nextAt = r.meta.nextAt; view.cadenceH = r.meta.cadenceH; view.sealed = s.sealed; view.spent = s.spent; view.budgetMin = s.budgetMin;
+      view.map = view.map.map(p => (p === BLANK ? 0 : p)) as any;      // unseen land travels as a zero; the desk fills it in again
     }
     return { ...status(r, s), view, desk: deskOf(r, s), mail: mailFor(r, s) };
   };
@@ -127,7 +133,7 @@ export function createServer(opts: ServerOpts) {
     }
     for (const P of g.pos) P.regent = false;
     for (const s of m.seats) { s.orders = []; s.sealed = false; }
-    m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset);
+    m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset, m.days);
     if (g.over) m.status = 'over';
     m.stamp++;
     saveGame(r); saveMeta(r);
@@ -158,7 +164,9 @@ export function createServer(opts: ServerOpts) {
     const house = houseName(body.house) || refuse(400, 'Name your house.');
     const faction = Math.floor(+body.faction), arch = String(body.arch);
     if (!(faction >= 1 && faction <= 4)) refuse(400, 'Choose one of the four factions.');
-    if (!Object.prototype.hasOwnProperty.call(ARCHETYPES, arch)) refuse(400, 'Choose a kind of house.');
+    if (!Object.prototype.hasOwnProperty.call(ARCHETYPES, arch) || (arch === 'hero' && !r.meta.world)) refuse(400, 'Choose a kind of house.');
+    if (r.game && r.game.pos.some(p => p.name.toLowerCase() === `house ${house}`.toLowerCase())) refuse(409, `There is already a House ${house} in this world.`);
+    if (r.meta.world) { seat.house = house; seat.faction = faction; seat.arch = arch; return; }
     if (r.meta.seats.some(s => s.house.toLowerCase() === house.toLowerCase())) refuse(409, `There is already a House ${house} in this chronicle.`);
     if (r.meta.seats.filter(s => s.faction === faction).length >= 3) refuse(409, 'That faction already has three houses with a player.');
     seat.house = house; seat.faction = faction; seat.arch = arch;
@@ -168,7 +176,7 @@ export function createServer(opts: ServerOpts) {
     const g = newGame({ seed: m.seed, name: m.name, house: '', faction: 1, arch: 'warden', cadenceH: m.cadenceH, maxTurns: m.maxTurns, humans: m.seats.map(s => ({ house: s.house, faction: s.faction, arch: s.arch, player: s.player })) });
     initialReport(g);
     for (const s of m.seats) s.pos = g.pos.find(p => p.kind === 'player' && p.name === `House ${s.house}`)!.id;
-    r.game = g; m.status = 'running'; m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset); m.stamp++;
+    r.game = g; m.status = 'running'; m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset, m.days); m.stamp++;
     saveGame(r); saveMeta(r);
     log('opened', m.id, m.name, `${m.seats.length} desks`);
   }
@@ -185,20 +193,29 @@ export function createServer(opts: ServerOpts) {
       const b = q.body as NewGame;
       if (opts.adminKey && b.adminKey !== opts.adminKey) refuse(403, 'This server needs its key to open a new chronicle.');
       if (rooms.size >= MAX_GAMES) refuse(503, 'This server holds as many chronicles as it can.');
-      const cadenceH = [0, 24, 72, 168].includes(+b.cadenceH) ? +b.cadenceH : 24;
-      const maxTurns = [24, 36, 60].includes(+b.maxTurns) ? +b.maxTurns : 36;
+      const world = !!b.world;
+      const days = Array.isArray(b.days) ? [...new Set(b.days.map(d => Math.floor(+d)).filter(d => d >= 0 && d <= 6))].sort() : [];
+      const cadenceH = days.length ? 84 : [0, 24, 72, 168].includes(+b.cadenceH) ? +b.cadenceH : 24;
+      const maxTurns = world ? 0 : [24, 36, 60].includes(+b.maxTurns) ? +b.maxTurns : 36;
       const meta: Meta = {
         id: newId(), name: clean(b.name, 50) || 'A chronicle of the Reach', created: now(), status: 'lobby',
         cadenceH, maxTurns, early: !!b.early, paused: false,
         hour: Math.min(23, Math.max(0, Math.floor(+b.hour) || 0)), tzOffset: Math.min(840, Math.max(-840, Math.floor(+b.tzOffset) || 0)),
         word: b.word ? sha(clean(b.word, 60)) : '', seed: (Math.floor(+b.seed!) || crypto.randomInt(1, 2 ** 31 - 1)) | 0,
-        nextAt: 0, stamp: 1, seats: [], letters: [], nextLetter: 1,
+        nextAt: 0, stamp: 1, seats: [], letters: [], nextLetter: 1, world, days,
       };
       const r: Room = { meta, game: null };
       const { seat, token } = seatFor(r, b, true);
       lobbySeat(r, seat, b);
-      meta.seats.push(seat); rooms.set(meta.id, r); saveMeta(r);
-      log('created', meta.id, meta.name);
+      meta.seats.push(seat); rooms.set(meta.id, r);
+      if (world) {
+        // A living world has no lobby: it is running from the day it is founded, and others settle when they come.
+        const g = createWorld({ seed: meta.seed, name: meta.name, cadenceH, founder: { house: seat.house, faction: seat.faction, arch: seat.arch, player: seat.player } }, now());
+        seat.pos = g.player; r.game = g; meta.status = 'running'; meta.nextAt = courierAfter(now(), cadenceH, meta.hour, meta.tzOffset, days);
+        saveGame(r);
+      }
+      saveMeta(r);
+      log('created', meta.id, meta.name, world ? 'a living world' : '');
       return { id: meta.id, token } satisfies Joined;
     }
 
@@ -213,6 +230,14 @@ export function createServer(opts: ServerOpts) {
       if (m.status === 'lobby') {
         if (m.seats.length >= 12) refuse(409, 'Every house is taken.');
         lobbySeat(r, seat, q.body as JoinLobby);
+      } else if (m.world && !(+q.body.pos > 0)) {
+        if (m.seats.length >= WORLD_DESKS) refuse(409, `This world holds ${WORLD_DESKS} desks and all are taken. A house the stewards keep can still be taken over.`);
+        lobbySeat(r, seat, q.body as JoinWorld);
+        const g = r.game!, id = settle(g, { house: seat.house, faction: seat.faction, arch: seat.arch, player: seat.player });
+        if (!id) refuse(500, 'The mapmakers could not find room for a new house.');
+        welcome(g, id); seat.pos = id;
+        saveGame(r);
+        log('settled', m.id, `House ${seat.house}`, seat.player, `region ${g.world!.regions.length}`);
       } else {
         const b = q.body as JoinRunning, g = r.game!, P = g.pos[Math.floor(+b.pos)];
         if (!P || P.kind !== 'ai' || !P.alive || P.faction < 1 || P.faction > 4) refuse(409, 'That house is not free to take.');
@@ -280,7 +305,7 @@ export function createServer(opts: ServerOpts) {
       else if (m.status !== 'running' || !g) refuse(409, 'The chronicle is not running.');
       else if (act === 'ride') ride(r, 'host');
       else if (act === 'pause') { m.paused = true; m.stamp++; saveMeta(r); }
-      else if (act === 'resume') { m.paused = false; delete m.fault; if (m.cadenceH > 0 && m.nextAt <= now()) m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset); m.stamp++; saveMeta(r); }
+      else if (act === 'resume') { m.paused = false; delete m.fault; if (m.cadenceH > 0 && m.nextAt <= now()) m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset, m.days); m.stamp++; saveMeta(r); }
       else if (act === 'delay') { if (m.cadenceH > 0) { m.nextAt += 86400000; m.stamp++; saveMeta(r); } }
       else if (act === 'remove') {
         const x = m.seats.find(x => x.pos === Math.floor(+q.body.pos) && !x.host) ?? refuse(404, 'No such desk.');

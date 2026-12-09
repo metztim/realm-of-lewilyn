@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createServer } from '../server/server';
-import { SPEC_LIST, findPath, ownForces, ownLocs, type Game, type Order } from '../src/engine/index';
+import { SPEC_LIST, DIRS, adopt, findPath, ownForces, ownLocs, ownChars, allLore, type Game, type Order } from '../src/engine/index';
+import { BLANK } from '../src/engine/view';
+import { courierAfter } from '../src/net/protocol';
 import type { Full, GameInfo, Joined, Letter, Status } from '../src/net/protocol';
 
 // Plays shared chronicles against a real server over HTTP, with a clock the test controls.
@@ -21,7 +23,7 @@ async function call<T = any>(method: string, url: string, token?: string, body?:
   try { data = JSON.parse(text); } catch { data = { text }; }
   return { code: r.status, data: data as T };
 }
-const full = async (id: string, token: string) => (await call<Full>('GET', `/api/games/${id}/full`, token)).data;
+const full = async (id: string, token: string) => { const f = (await call<Full>('GET', `/api/games/${id}/full`, token)).data; if (f.view) { f.view.map = f.view.map.map(p => p || BLANK); adopt(f.view); } return f; };
 
 /** A believable month of orders for a house, written from its own view. */
 function someOrders(g: Game): Order[] {
@@ -49,6 +51,8 @@ function checkView(v: Game, truth: Game, who: string) {
   const s = JSON.stringify(v);
   ok(!/"rng":[1-9]|"seed":[1-9]/.test(s), `${who}: no seed in the wire text`);
 }
+
+const mkClosed = () => ({ name: 'Closed', cadenceH: 0, maxTurns: 24, early: false, hour: 4, tzOffset: 0, player: 'Zed', house: 'Zedmoor', faction: 1, arch: 'warden' });
 
 async function main() {
   const port = await srv.listen(0, '127.0.0.1');
@@ -173,6 +177,89 @@ async function main() {
   }
   ok(turns >= 3 && leaks === 0, `an untimed chronicle ran ${turns} months to its end without a leak`);
   ok(SPEC_LIST.length > 50, 'the order list is whole');
+
+  // ---------------------------------------------------------------- a living world
+  {
+    // the pace: Monday and Thursday at four in the morning, Bangkok time
+    const mon = Date.UTC(2027, 0, 4, 12, 0, 0);     // a Monday noon, UTC
+    const n1 = courierAfter(mon, 84, 4, -420, [1, 4]);
+    ok(new Date(n1 + 7 * 3600000).getUTCDay() === 4 && new Date(n1 + 7 * 3600000).getUTCHours() === 4, 'from Monday evening in Bangkok, the courier next rides on Thursday at four');
+    const n2 = courierAfter(n1, 84, 4, -420, [1, 4]);
+    ok(new Date(n2 + 7 * 3600000).getUTCDay() === 1 && n2 - n1 === 4 * 86400000, 'and then on the Monday after');
+    ok(courierAfter(mon, 24, 4, -420) - mon < 86400000, 'a daily pace is unchanged');
+
+    const w = { name: 'The wide world', world: true, days: [1, 4], cadenceH: 24, maxTurns: 36, early: false, hour: 4, tzOffset: -420, seed: 99, player: 'Ada', house: 'Aldermere', faction: 1, arch: 'hero' };
+    const c = await call<Joined>('POST', '/api/games', undefined, w);
+    ok(c.code === 200, 'a living world can be founded');
+    const id = c.data.id, ada = c.data.token;
+    let a = await full(id, ada);
+    ok(a.info.status === 'running' && a.info.world && a.info.maxTurns === 0 && a.info.regions === 4, 'it is running at once, with four regions and no last turn');
+    ok(a.info.days.join() === '1,4' && a.info.nextAt > clock, 'it keeps its weekdays');
+    ok(a.view && a.view.world && a.view.pos[a.you].arch === 'hero' && ownLocs(a.view, a.you).length === 0 && ownChars(a.view, a.you).length === 4, 'the founder leads a band without a hall');
+    ok(a.view!.pos[a.you].reports.length === 1, 'the founder has a first report');
+    checkView(a.view!, srv.rooms.get(id)!.game!, 'world founder');
+    const T0 = srv.rooms.get(id)!.game!;
+    ok(a.view!.map.filter(p => p !== BLANK).length < 200, `the founder sees only a corner (${a.view!.map.filter(p => p !== BLANK).length} of ${T0.map.length} provinces)`);
+    const known = Object.keys(a.view!.pos[a.you].known || {}).length, all = allLore(T0).length;
+    ok(known > 5 && known < all, `the founder's almanac holds ${known} of ${all} entries`);
+    ok(Object.keys(a.view!.world!.items).length < Object.keys(T0.world!.items).length, 'relics the house has not heard of are kept back');
+    ok(a.view!.pos.filter(q => q.name === 'a house unknown').length > 0, 'houses the founder has not met are nameless');
+    ok(!JSON.stringify(a.view).includes('"anchor":['.concat(String(T0.world!.anchor[0]))), 'the world anchor is kept back');
+
+    // a newcomer founds a house: the world grows
+    const bad = await call('POST', `/api/games/${id}/join`, undefined, { player: 'Bo', house: 'Aldermere', faction: 2, arch: 'warden' });
+    ok(bad.code === 409, 'a house name already in the world is refused');
+    const j = await call<Joined>('POST', `/api/games/${id}/join`, undefined, { player: 'Bo', house: 'Brightwater', faction: 2, arch: 'warden' });
+    ok(j.code === 200, 'a newcomer can found a house in a running world');
+    const bo = j.data.token; let b = await full(id, bo);
+    const T1 = srv.rooms.get(id)!.game!;
+    ok(b.info.regions === 5 && T1.world!.regions.length === 5 && T1.map.length === T1.w * T1.h, 'the world grew by a region');
+    ok(b.view!.pos[b.you].name === 'House Brightwater' && ownLocs(b.view!, b.you).length === 1, 'the newcomer has a home');
+    ok(b.view!.pos[b.you].reports.length === 1 && b.view!.pos[b.you].reports[0].briefing, 'the newcomer has a first report');
+    checkView(b.view!, T1, 'world newcomer');
+    a = await full(id, ada);
+    ok(a.view!.map.length === T1.map.length && a.view!.pos[a.you].explored.length === T1.map.length, 'the founder’s maps grew with it');
+    // a third takes over a steward-run house
+    const open = b.info.open; ok(open.length > 3, 'steward-run houses can be taken over');
+    const k = await call<Joined>('POST', `/api/games/${id}/join`, undefined, { player: 'Cy', pos: open[0].pos });
+    ok(k.code === 200, 'a third player takes over a house');
+    // orders: the founder takes a bounty and pledges when a contest opens; the courier rides on its day
+    const hero = ownChars(a.view!, a.you)[0], band = ownForces(a.view!, a.you)[0];
+    let put = await call<Status>('PUT', `/api/games/${id}/desk`, ada, { turn: a.info.turn, orders: [{ uid: 1, code: 'C22', who: hero.id, p: {} }, { uid: 2, code: 'M12', who: band.id, p: {} }], sealed: true });
+    ok(put.code === 200, 'orders for a band are accepted');
+    const host = ownForces(b.view!, b.you).find(f => f.type === 'field')!;
+    const step = [1, 2, 3, 4, 5, 6, 7, 8].find(k => { const x = host.x + DIRS[k - 1][0], y = host.y + DIRS[k - 1][1]; return x >= 0 && y >= 0 && x < b.view!.w && y < b.view!.h && b.view!.map[y * b.view!.w + x].t !== 'water' && b.view!.pos[b.you].explored[y * b.view!.w + x]; })!;
+    put = await call<Status>('PUT', `/api/games/${id}/desk`, bo, { turn: b.info.turn, orders: [...someOrders(b.view!).filter(o => o.code !== 'V1'), { uid: 90, code: 'V1', who: host.id, p: { path: String(step), mode: 'march' } }], sealed: true });
+    ok(put.data.info.turn === 1, 'sealing does not hurry a courier that keeps its days');
+    clock = a.info.nextAt + 1000; srv.tick();
+    a = await full(id, ada);
+    ok(a.info.turn === 2, 'the courier rode on its day');
+    const rep = a.view!.pos[a.you].reports[a.view!.pos[a.you].reports.length - 1];
+    const text = JSON.stringify(rep);
+    ok(/took a bounty|know of nothing/.test(text), 'the bounty order was carried out');
+    ok(/took service/.test(text), 'the band took service for pay');
+    ok(a.view!.pos[a.you].crowns > 500, 'and was paid');
+    b = await full(id, bo);
+    ok((b.view!.pos[b.you].reports[1].events || []).some(e => e.k === 'march'), 'the report carries the month’s marches for playback');
+    // many months: the world goes on past any last turn, a year is reckoned, contests are held
+    let leaks = 0;
+    for (let i = 0; i < 26; i++) {
+      const st = await call<Status>('GET', `/api/games/${id}/status`, ada);
+      clock = st.data.info.nextAt + 1000; srv.tick();
+      if (i % 6 === 0) { const v = await full(id, bo); const before = failed; checkView(v.view!, srv.rooms.get(id)!.game!, `world turn ${v.info.turn}`); if (failed > before) leaks++; }
+    }
+    a = await full(id, ada);
+    ok(a.info.turn === 28 && a.info.status === 'running', 'the world ran 27 months and is still running');
+    ok(a.view!.pos[a.you].reports.some(r => r.sections.some(s => s.id === 'reckoning')), 'the year was reckoned');
+    ok(a.view!.pos[a.you].reports.some(r => r.sections.some(s => s.id === 'contests')) || (a.view!.contests || []).length > 0, 'contests reached the desk');
+    ok(leaks === 0, 'no view leaked along the way');
+    // the server stops and starts again
+    await srv.close(); srv = createServer({ dir, quiet: true, now: () => clock }); base = `http://127.0.0.1:${await srv.listen(0, '127.0.0.1')}`;
+    const again = await full(id, ada);
+    ok(again.info.turn === 28 && again.info.world && again.view!.world!.regions.length === 5, 'the world is as it was after a restart');
+    const hero2 = await call('POST', '/api/games', undefined, { ...mkClosed(), arch: 'hero' });
+    ok(hero2.code === 400, 'a band without a hall is refused in a closed chronicle');
+  }
 
   await srv.close();
   fs.rmSync(dir, { recursive: true, force: true });
