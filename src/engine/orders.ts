@@ -4,8 +4,9 @@ import { TROOPS, GOODS, ITEMS, SPELLS, GUILDS, STATNAME, JOBLIST, JOBS, MONSTERS
 import {
   rnd, ri, pick, clamp, dist, inb, prov, moveCost, forcesAt, siteAt, locAt, charsIn, captivesIn, commander, soldiers, stat, forceStr, friendly, hostile, warKey, fac,
   add, stockWeight, capacity, maxMP, newForce, say, sayE, tide, oddsWord, fmt, reveal, seenOf, renown, feat, flee, removeForce, fname, cname, pname, coord, DIRS, DIRNAME,
-  ownForces, ownLocs, ownChars, allForces, allChars, isWinter, forceKind,
+  ownForces, ownLocs, ownChars, allForces, allChars, isWinter, forceKind, tally, ev, tideNear, deedLimit,
 } from './util';
+import { duel, pledge, openContests, callContest, knows } from './contests';
 import { battle, type BattleResult } from './combat';
 import { claim } from './deeds';
 import { troop } from './worldgen';
@@ -13,7 +14,7 @@ import { troop } from './worldgen';
 export interface Opt { v: any; l: string }
 export interface Param { key: string; label: string; type: 'choice' | 'num' | 'text' | 'path' | 'alloc' | 'spot'; opts?: (g: Game, o: Order) => Opt[]; def?: any; min?: number; max?: number; show?: (o: Order) => boolean; hint?: string; /** A choice whose values are not whole numbers. */ frac?: boolean }
 export interface Ctx { P: Position; c?: Character; f: Force }
-export interface Spec { code: string; name: string; phase: 'basic' | 'act' | 'mil' | 'move' | 'prod'; sponsor: 'char' | 'force' | 'field' | 'loc' | 'pos'; acts?: number; params: Param[]; help: string; odds?: (g: Game, o: Order) => number | null; run: (g: Game, o: Order, X: Ctx) => string | void }
+export interface Spec { /** Only a house of this kind may give the order. */ only?: 'hero'; code: string; name: string; phase: 'basic' | 'act' | 'mil' | 'move' | 'prod'; sponsor: 'char' | 'force' | 'field' | 'loc' | 'pos'; acts?: number; params: Param[]; help: string; odds?: (g: Game, o: Order) => number | null; run: (g: Game, o: Order, X: Ctx) => string | void }
 
 // ---------- option helpers (used by the order desk and by validation) ----------
 const SF = (g: Game, o: Order): Force | undefined => g.forces[o.who] || g.forces[g.chars[o.who]?.force];
@@ -58,6 +59,18 @@ function reportBattle(g: Game, r: BattleResult, a: Force, d: Force) {
   for (const c of r.dead) { c.feats.died = g.turn; say(g, c.pos, 'chars', `${cname(c)} was slain in battle.`, 'bad', `C${c.id}`); if (c.main) tide(g, `${c.name}, head of ${pname(g, c.pos)}, has fallen in battle.`); }
   const W = r.atkWon ? r.aChars : r.dChars, loserPos = r.atkWon ? d.pos : a.pos;
   for (const c of W) { feat(c, 'wins'); if (fac(g, loserPos) === 5) feat(c, 'ashwins'); }
+  tally(g, a.pos, 'slain', r.dLoss); tally(g, d.pos, 'slain', r.aLoss);
+  if (fac(g, d.pos) === 5) tally(g, a.pos, 'ashslain', r.dLoss); if (fac(g, a.pos) === 5) tally(g, d.pos, 'ashslain', r.aLoss);
+  const what = `${a.name} of ${pname(g, a.pos)} ${r.atkWon ? 'beat' : 'was beaten by'} ${d.name}${d.pos > 1 ? ' of ' + pname(g, d.pos) : ''}`;
+  for (const id of witnesses(g, a.x, a.y, 3, [a.pos, d.pos])) ev(g, id, { k: 'battle', x: a.x, y: a.y, t: what, won: id === a.pos ? r.atkWon : id === d.pos ? !r.atkWon : r.atkWon });
+}
+/** The houses with a living hand at the desk that could see something happen at a place: the parties, and any with a banner near. */
+function witnesses(g: Game, x: number, y: number, r: number, parties: number[] = []): number[] {
+  const out = new Set<number>();
+  if (!g.cur) return [];
+  for (const p of parties) if (g.cur[p]) out.add(p);
+  for (const f of allForces(g)) if (g.cur[f.pos] && dist(f.x, f.y, x, y) <= r) out.add(f.pos);
+  return [...out];
 }
 function retreatForce(g: Game, f: Force) {
   if (f.type !== 'field') return;
@@ -135,15 +148,17 @@ export function takeLocation(g: Game, L: Force, newPos: number, how: 'storm' | '
   }
   if (newPos > 1 && !g.forces[g.pos[newPos].home]) g.pos[newPos].home = L.id;
   const verb = how === 'storm' ? 'has fallen to' : how === 'sway' ? 'has sworn itself to' : 'has risen and declared for';
-  if (loc.seat || loc.kind === 'town' || loc.kind === 'castle' || old > 1) tide(g, `${loc.seat ? 'The Seat of ' : ''}${L.name} ${verb} ${pname(g, newPos)}.`);
+  if (loc.seat || loc.kind === 'town' || loc.kind === 'castle' || old > 1) tideNear(g, L.x, L.y, loc.seat ? 0 : 30, `${loc.seat ? 'The Seat of ' : ''}${L.name} ${verb} ${pname(g, newPos)}.`);
+  for (const id of witnesses(g, L.x, L.y, 3, [old, newPos])) ev(g, id, { k: 'mark', x: L.x, y: L.y, t: `${L.name} ${verb} ${pname(g, newPos)}`, tone: id === newPos ? 'good' : id === old ? 'bad' : 'info' });
 }
 
 function assault(g: Game, f: Force, L: Force, mode: 'conquer' | 'sack', garrison: number): string | void {
   const P = g.pos[f.pos];
   if (friendly(g, f.pos, L.pos)) return '!you cannot attack a friend';
+  if (mode === 'conquer' && P.arch === 'hero') return '!a band keeps no walls. It can sack a holding, but not hold one';
   if (soldiers(f) === 0 && soldiers(L) > 30) return '!a party without soldiers cannot storm a garrisoned holding';
   if (L.pos > 1 && !hostile(g, f.pos, L.pos)) declareWar(g, P.faction, fac(g, L.pos), `${P.name} attacked ${L.name} without a declaration.`);
-  for (const o of forcesAt(g, f.x, f.y)) if (o.type === 'field' && o.mil === 'patrol' && soldiers(o) > 0 && friendly(g, o.pos, L.pos) && g.forces[o.id] && g.forces[f.id]) {
+  for (const o of forcesAt(g, f.x, f.y)) if (o.type === 'field' && o.mil === 'patrol' && o.pos !== f.pos && (o.guard === L.id || (soldiers(o) > 0 && friendly(g, o.pos, L.pos))) && g.forces[o.id] && g.forces[f.id]) {
     if (engageField(g, o, f)) { say(g, f.pos, 'forces', `${fname(f)} was intercepted before ${L.name} by ${o.name} and driven off.`, 'bad', `F${f.id}`); return; }
   }
   if (!g.forces[f.id]) return;
@@ -213,6 +228,17 @@ export function march(g: Game, f: Force, path: string, mode: string): string | v
     f.x = nx; f.y = ny; f.mp -= c; f.moved = true; steps++;
     reveal(g, f.pos, nx, ny, r, 1);
     if (encounter(g, f) === 'stop') { why = 'it met an enemy'; break; }
+  }
+  if (steps && g.cur) {
+    const pts: number[][] = [[sx, sy]]; { let x = sx, y = sy; for (const ch of path.slice(0, steps)) { x += DIRS[+ch - 1][0]; y += DIRS[+ch - 1][1]; pts.push([x, y]); } }
+    ev(g, f.pos, { k: 'march', name: f.name, own: true, pts });
+    if (f.mode !== 'veil' && !(f.mode === 'stealth' && rnd(g) < 0.5)) {
+      const eyes = allForces(g).filter(o => o.pos !== f.pos && g.cur![o.pos]);
+      for (const id of new Set(eyes.map(o => o.pos))) {
+        const mine = eyes.filter(o => o.pos === id), seen = pts.filter(p => mine.some(o => dist(o.x, o.y, p[0], p[1]) <= 2));
+        if (seen.length > 1) ev(g, id, { k: 'march', name: `${f.name} of ${pname(g, f.pos)}`, own: false, pts: seen });
+      }
+    }
   }
   if (!g.forces[f.id]) return;
   const L = siteAt(g, f.x, f.y);
@@ -415,7 +441,7 @@ const S: Spec[] = [
     run(g, o, { c, f, P }) { const t = g.chars[+o.p.char]; if (!t || t.pos !== FREE || t.state !== 'ok' || g.forces[t.force]?.x !== f.x || g.forces[t.force]?.y !== f.y) return '!no such wanderer here'; if (ownChars(g, P.id).length >= 14) return '!your household can keep no more than fourteen characters'; if (P.crowns < t.fee) return `!the fee is ${t.fee} crowns`; const ch = clamp(35 + stat(c!, 'inf') * 6 - t.fee / 12, 5, 95); if (rnd(g) * 100 >= ch) { say(g, P.id, 'chars', `${cname(c!)} could not win ${t.name} the ${t.role.toLowerCase()} to your service.`, 'info', `C${c!.id}`); return; } P.crowns -= t.fee; t.pos = P.id; t.force = f.id; t.slot = 0; t.acts = 0; say(g, P.id, 'chars', `${cname(c!)} won ${cname(t)}, a ${t.role.toLowerCase()}, to your service for ${t.fee} crowns.`, 'good', `C${c!.id}`); } },
   { code: 'C9', name: 'Sway a free holding', phase: 'act', sponsor: 'char', acts: 1, help: 'Works on the elders of a free holding in this province. Each attempt adds Influence times three (plus Lore) to your standing there. When it passes the holding’s resistance, the place swears to you, garrison and all. Seats are very hard to sway.',
     params: [{ key: 'target', label: 'Holding', type: 'choice', opts: (g, o) => here(g, o, x => x.type === 'location' && x.pos === FREE).map(fo) }, WHEN],
-    run(g, o, { c, f, P }) { const L = g.forces[+o.p.target]; if (!L || !L.loc || L.pos !== FREE || L.x !== f.x || L.y !== f.y) return '!there is no free holding here'; const need = swayNeed(L); const v = (L.loc.sway[P.id] = (L.loc.sway[P.id] || 0) + stat(c!, 'inf') * 3 + stat(c!, 'lore')); study(g, c!, 'inf', 10); if (v >= need) { takeLocation(g, L, P.id, 'sway'); feat(c!, 'swayed'); renown(g, c!, P.id, 5); say(g, P.id, 'chars', `${cname(c!)} has brought ${L.name} under your banner without a blow struck.`, 'good', `C${c!.id}`); } else say(g, P.id, 'chars', `${cname(c!)} spoke with the elders of ${L.name}. Your standing there is ${Math.round(v)} of the ${need} needed.`, undefined, `C${c!.id}`); } },
+    run(g, o, { c, f, P }) { const L = g.forces[+o.p.target]; if (!L || !L.loc || L.pos !== FREE || L.x !== f.x || L.y !== f.y) return '!there is no free holding here'; if (P.arch === 'hero') return '!a band keeps no walls, and the elders will not swear to one'; const need = swayNeed(L); const v = (L.loc.sway[P.id] = (L.loc.sway[P.id] || 0) + stat(c!, 'inf') * 3 + stat(c!, 'lore')); study(g, c!, 'inf', 10); if (v >= need) { takeLocation(g, L, P.id, 'sway'); feat(c!, 'swayed'); renown(g, c!, P.id, 5); say(g, P.id, 'chars', `${cname(c!)} has brought ${L.name} under your banner without a blow struck.`, 'good', `C${c!.id}`); } else say(g, P.id, 'chars', `${cname(c!)} spoke with the elders of ${L.name}. Your standing there is ${Math.round(v)} of the ${need} needed.`, undefined, `C${c!.id}`); } },
   { code: 'C10', name: 'Parley', phase: 'act', sponsor: 'char', acts: 1, help: 'The character treats with another house whose holding or force is in this province. Their regard for you rises with the envoy’s Influence.',
     params: [{ key: 'pos', label: 'House', type: 'choice', opts: (g, o) => [...new Set(here(g, o, x => x.pos > 1 && x.pos !== OWNER(g, o) && fac(g, x.pos) !== 5).map(x => x.pos))].map(p => ({ v: p, l: g.pos[p].name })) }, WHEN],
     run(g, o, { c, f, P }) { const q = g.pos[+o.p.pos]; if (!q || q.id <= 1 || q.faction === 5 || !forcesAt(g, f.x, f.y).some(x => x.pos === q.id)) return '!that house has no one here to treat with'; const up = 4 + stat(c!, 'inf') * 1.5; q.regard[P.id] = Math.min(100, (q.regard[P.id] || 0) + up); study(g, c!, 'inf', 10); say(g, P.id, 'chars', `${cname(c!)} treated with ${q.name}. Their regard for you is now ${Math.round(q.regard[P.id])}.`, undefined, `C${c!.id}`); } },
@@ -440,7 +466,7 @@ const S: Spec[] = [
     odds: (g, o) => covertOdds(g, o, 35, 'x'),
     run(g, o, { c, f, P }) { const t = g.chars[+o.p.char], tf = t && g.forces[t.force]; if (!t || t.state !== 'captive' || !tf || tf.x !== f.x || tf.y !== f.y) return '!no such captive is held here'; if (!covertTry(g, c!, tf, clamp(35 + stat(c!, 'shadow') * 6 - guardOf(g, tf), 3, 95), `free ${t.name}`)) return; t.state = 'ok'; t.force = f.id; t.slot = 0; feat(c!, 'rescues'); renown(g, c!, P.id, 4); say(g, P.id, 'chars', `${cname(c!)} brought ${cname(t)} out of the cells of ${tf.name}.`, 'good', `C${c!.id}`); if (t.pos !== P.id) say(g, t.pos, 'chars', `${cname(t)} was rescued by ${c!.name} of ${P.name}.`, 'good', `C${t.id}`); } },
   { code: 'C17', name: 'Claim a deed', phase: 'act', sponsor: 'char', acts: 1, help: 'Asks the heralds to enter a deed in the rolls. A deed is granted in full or refused, and the action is spent either way. Each deed can be claimed by only so many, so do not wait once the terms are met.',
-    params: [{ key: 'deed', label: 'Deed', type: 'choice', opts: g => DEEDS.filter(d => (g.deeds[d.id] || []).length < d.limit).map(d => ({ v: d.id, l: `${d.name}: ${d.desc}` })) }, WHEN],
+    params: [{ key: 'deed', label: 'Deed', type: 'choice', opts: (g, o) => DEEDS.filter(d => (g.deeds[d.id] || []).length < deedLimit(g, d) && knows(g, g.pos[OWNER(g, o)], `d:${d.id}`)).map(d => ({ v: d.id, l: `${d.name}: ${d.desc}` })) }, WHEN],
     run(g, o, { c }) { return claim(g, c!, String(o.p.deed)); } },
   { code: 'C18', name: 'Rest and heal', phase: 'act', sponsor: 'char', acts: 1, help: 'The character rests: wounds fall by 25, or by 50 if the force carries a healing draught (one is used). A shrine in the province adds 10.',
     params: [WHEN],
@@ -460,10 +486,28 @@ const S: Spec[] = [
     run(g, o, { f, P }) { const L = marketHere(g, f); if (!L) return '!there is no market open to you here'; const k = String(o.p.good), M = L.loc!.market!; if (!GOODS[k] && !ITEMS[k]) return '!the market does not sell that'; let n = Math.min(Math.floor(+o.p.n || 0), Math.floor(M[k] || 0)); if (n <= 0) return 'the market has none to sell'; const unit = marketPrice(L, k) * 1.1 * (1 - Math.min(0.3, bestCommerce(g, f) * 0.03)); n = Math.min(n, Math.floor(P.crowns / unit)); if (n <= 0) return 'you have not the crowns'; const cost = Math.round(unit * n); P.crowns -= cost; if (L.pos > 1 && L.pos !== P.id) g.pos[L.pos].crowns += Math.round(cost * 0.1); M[k] -= n; add(f.stock, k, n); say(g, P.id, 'forces', `${fname(f)} bought ${fmt(n)} ${label(k).toLowerCase()} at ${L.name} for ${fmt(cost)} crowns.`, undefined, `F${f.id}`); } },
   { code: 'K2', name: 'Sell at market', phase: 'act', sponsor: 'force', help: 'Sells goods from the force’s stock at the marketplace in this province. Prices fall as the market fills.',
     params: [{ key: 'good', label: 'What', type: 'choice', opts: (g, o) => { const f = SF(g, o), L = f && marketHere(g, f); return f && L ? Object.keys(f.stock).filter(k => GOODS[k] || ITEMS[k]?.price).map(k => ({ v: k, l: `${label(k)} (${fmt(f.stock[k])} held), about ${(marketPrice(L, k) * 0.8).toFixed(1)} crowns each` })) : []; } }, { key: 'n', label: 'How many (0 = all)', type: 'num', def: 0, min: 0 }, WHEN],
-    run(g, o, { f, P }) { const L = marketHere(g, f); if (!L) return '!there is no market open to you here'; const k = String(o.p.good), M = L.loc!.market!; if (!GOODS[k] && !ITEMS[k]?.price) return '!the market will not take that'; const n = Math.min(Math.floor(+o.p.n || f.stock[k] || 0), Math.floor(f.stock[k] || 0)); if (n <= 0) return '!nothing of that kind to sell'; const unit = marketPrice(L, k) * 0.8 * (1 + Math.min(0.3, bestCommerce(g, f) * 0.03)); const gain = Math.round(unit * n * (n > 200 ? 0.8 : 1)); P.crowns += gain; M[k] = (M[k] || 0) + n; add(f.stock, k, -n); say(g, P.id, 'forces', `${fname(f)} sold ${fmt(n)} ${label(k).toLowerCase()} at ${L.name} for ${fmt(gain)} crowns.`, undefined, `F${f.id}`); } },
+    run(g, o, { f, P }) { const L = marketHere(g, f); if (!L) return '!there is no market open to you here'; const k = String(o.p.good), M = L.loc!.market!; if (!GOODS[k] && !ITEMS[k]?.price) return '!the market will not take that'; const n = Math.min(Math.floor(+o.p.n || f.stock[k] || 0), Math.floor(f.stock[k] || 0)); if (n <= 0) return '!nothing of that kind to sell'; const unit = marketPrice(L, k) * 0.8 * (1 + Math.min(0.3, bestCommerce(g, f) * 0.03)); const gain = Math.round(unit * n * (n > 200 ? 0.8 : 1)); P.crowns += gain; tally(g, P.id, 'trade', gain); M[k] = (M[k] || 0) + n; add(f.stock, k, -n); say(g, P.id, 'forces', `${fname(f)} sold ${fmt(n)} ${label(k).toLowerCase()} at ${L.name} for ${fmt(gain)} crowns.`, undefined, `F${f.id}`); } },
   { code: 'K3', name: 'Sell wares', phase: 'act', sponsor: 'force', help: 'Sells craftsmen’s wares at the marketplace in this province. Wares are worth 4 crowns at home and up to three times that far away (the premium grows with distance from where they were made). A market takes only so many wares a month.',
     params: [WHEN],
-    run(g, o, { f, P }) { const L = marketHere(g, f); if (!L) return '!there is no market open to you here'; let room = Math.floor(L.loc!.pop / 4) - L.loc!.waresSold, sold = 0, gain = 0; const com = 1 + Math.min(0.4, bestCommerce(g, f) * 0.04); for (const [og, n] of Object.entries(f.wares)) { const src = g.forces[+og]; const d = src ? dist(src.x, src.y, L.x, L.y) : 8; const m = Math.min(n, Math.max(0, room)); if (m <= 0) continue; gain += m * 4 * Math.min(3, 1 + d / 7) * com; room -= m; sold += m; f.wares[og] -= m; if (f.wares[og] <= 0) delete f.wares[og]; } if (!sold) return 'no wares were sold (none carried, or the market is glutted this month)'; L.loc!.waresSold += sold; P.crowns += Math.round(gain); for (const c of charsIn(g, f.id)) if (stat(c, 'commerce') > 0) study(g, c, 'commerce', 6); say(g, P.id, 'forces', `${fname(f)} sold ${fmt(sold)} wares at ${L.name} for ${fmt(gain)} crowns.`, 'good', `F${f.id}`); } },
+    run(g, o, { f, P }) { const L = marketHere(g, f); if (!L) return '!there is no market open to you here'; let room = Math.floor(L.loc!.pop / 4) - L.loc!.waresSold, sold = 0, gain = 0; const com = 1 + Math.min(0.4, bestCommerce(g, f) * 0.04); for (const [og, n] of Object.entries(f.wares)) { const src = g.forces[+og]; const d = src ? dist(src.x, src.y, L.x, L.y) : 8; const m = Math.min(n, Math.max(0, room)); if (m <= 0) continue; gain += m * 4 * Math.min(3, 1 + d / 7) * com; room -= m; sold += m; f.wares[og] -= m; if (f.wares[og] <= 0) delete f.wares[og]; } if (!sold) return 'no wares were sold (none carried, or the market is glutted this month)'; L.loc!.waresSold += sold; P.crowns += Math.round(gain); tally(g, P.id, 'trade', Math.round(gain)); for (const c of charsIn(g, f.id)) if (stat(c, 'commerce') > 0) study(g, c, 'commerce', 6); say(g, P.id, 'forces', `${fname(f)} sold ${fmt(sold)} wares at ${L.name} for ${fmt(gain)} crowns.`, 'good', `F${f.id}`); } },
+  // ----- contests, bounties, and single combat -----
+  { code: 'B19', name: 'Pledge to a contest', phase: 'basic', sponsor: 'pos', help: 'Enters your house in a contest the heralds or another house have proclaimed. The fee joins the purse. From the month you pledge, what your house does is counted; when the contest ends, the purse is shared among the first three. Nobody has to pledge to anything.',
+    params: [{ key: 'contest', label: 'Contest', type: 'choice', opts: (g, o) => openContests(g, OWNER(g, o)).map(c => ({ v: c.id, l: `${c.name}: fee ${c.fee}, purse ${fmt(c.purse)}` })) }],
+    run(g, o, { P }) { return pledge(g, P, (g.contests || []).find(c => c.id === +o.p.contest)); } },
+  { code: 'B20', name: 'Proclaim a contest', phase: 'basic', sponsor: 'pos', help: 'Your house puts up a purse and has the heralds proclaim a contest about one of your holdings or forces, open to every house with a banner within sixteen provinces. It runs six months (a tourney, three). You may pledge to your own contest like anyone else.',
+    params: [{ key: 'kind', label: 'Kind', type: 'choice', def: 'hunt', opts: () => [{ v: 'hunt', l: 'A hunt: lairs and ruins cleared' }, { v: 'tourney', l: 'A tourney: champions in the lists' }, { v: 'fair', l: 'A fair: crowns earned at market' }, { v: 'crusade', l: 'A crusade: Ashen soldiers slain' }, { v: 'wager', l: 'A wager: renown gained' }] },
+      { key: 'at', label: 'Held at', type: 'choice', opts: (g, o) => ownForces(g, OWNER(g, o)).map(fo) }, { key: 'purse', label: 'Purse (crowns)', type: 'num', def: 300, min: 200, max: 20000 }],
+    run(g, o, { P }) { const at = g.forces[+o.p.at]; if (!at || at.pos !== P.id) return '!name one of your own holdings or forces'; const kind = String(o.p.kind); if (!['hunt', 'tourney', 'fair', 'crusade', 'wager'].includes(kind)) return '!no such kind of contest'; const purse = +o.p.purse || 0; if (purse < 200) return '!the heralds will not cry a purse under 200 crowns'; if (P.crowns < purse) return `!you have not ${purse} crowns`; if ((g.contests || []).filter(c => !c.done && c.by === P.id).length >= 1) return '!your house already has a contest running'; P.crowns -= purse; const c = callContest(g, kind as any, at, { by: P.id, purse, fee: Math.round(purse / 10), r: g.world ? 16 : 0 }); say(g, P.id, 'contests', `The heralds have proclaimed ${c.name} in your name, with a purse of ${fmt(purse)} crowns.`, 'good'); } },
+  { code: 'C22', name: 'Take a bounty', phase: 'act', sponsor: 'char', acts: 1, help: 'In a free or friendly settlement, a character of a party without soldiers asks the elders what troubles the country. They name the nearest lair within twelve provinces, mark it on your map, and promise crowns for clearing it. A house holds one bounty at a time; taking a new one gives up the old.',
+    params: [WHEN],
+    run(g, o, { c, f, P }) { const L = locAt(g, f.x, f.y); if (!L || hostile(g, P.id, L.pos)) return '!bounties are posted where people gather; go to a settlement that is not your enemy’s'; if (soldiers(f) > 0) return '!the elders post bounties for bands, not for armies'; const t = allForces(g).filter(x => x.type === 'lair' && dist(x.x, x.y, L.x, L.y) <= 12 && x.id !== P.quest?.lair).sort((a, b) => dist(a.x, a.y, L.x, L.y) - dist(b.x, b.y, L.x, L.y))[0]; if (!t) return 'the elders know of nothing that troubles the country hereabouts'; const crowns = Math.round((120 + t.lair!.tier * 140 + Math.min(300, L.loc!.pop / 20)) * (1 + stat(c!, 'inf') * 0.02)); P.quest = { lair: t.id, from: L.id, crowns }; P.seen[t.id] = seenOf(g, t, true); const M = MONSTERS[t.lair!.monster]; say(g, P.id, 'chars', `${cname(c!)} took a bounty from the elders of ${L.name}: ${fmt(crowns)} crowns for clearing ${t.name} at ${coord(t.x, t.y)}, where ${TROOPS[M.troop].name.toLowerCase()} are said to den.`, 'good', `C${c!.id}`); } },
+  { code: 'C23', name: 'Challenge to single combat', phase: 'act', sponsor: 'char', acts: 1, help: 'Calls out a character of another house, or a masterless one, in this province. They fight until one yields; nobody dies of it, and it is no act of war. The victor gains renown, the more for beating a better fighter. A character behind walls may decline a stronger challenger.',
+    params: [{ key: 'char', label: 'Opponent', type: 'choice', opts: (g, o) => charsHere(g, o, c => c.pos !== OWNER(g, o) && c.state === 'ok') }, WHEN],
+    odds: (g, o) => { const c = g.chars[o.who], t = g.chars[+o.p.char]; return c && t ? clamp(Math.round(50 + (stat(c, 'cmb') - stat(t, 'cmb')) * 9 - (c.wounds - t.wounds) * 0.4), 5, 95) : null; },
+    run(g, o, { c, f, P }) { const t = g.chars[+o.p.char], tf = t && g.forces[t.force]; if (!t || !tf || t.state !== 'ok' || t.pos === P.id || tf.x !== f.x || tf.y !== f.y || tf.type === 'lair') return '!no such opponent is here'; if (c!.wounds >= 60) return '!too badly hurt to fight'; if (tf.type === 'location' && stat(t, 'cmb') < stat(c!, 'cmb') && rnd(g) < 0.5) { say(g, P.id, 'chars', `${cname(c!)} called out ${t.name} before the gate of ${tf.name}. ${t.name} did not come down.`, 'info', `C${c!.id}`); if (t.pos > 1) say(g, t.pos, 'chars', `${c!.name} of ${P.name} challenged ${cname(t)} at ${tf.name}, who kept to the walls.`, 'info', `C${t.id}`); return; } const better = stat(t, 'cmb') - stat(c!, 'cmb'); const r = duel(g, c!, t); const won = r.winner === c; feat(r.winner, 'duels'); tally(g, r.winner.pos, 'duels'); renown(g, r.winner, r.winner.pos, clamp(3 + (won ? better : -better), 1, 10)); study(g, c!, 'cmb', 12); study(g, t, 'cmb', 12); say(g, P.id, 'chars', `${cname(c!)} fought ${t.name}${t.pos > 1 ? ' of ' + pname(g, t.pos) : ''} in single combat at ${coord(f.x, f.y)} and ${won ? 'won' : 'lost'} in ${r.rounds} passes. Wounds now ${Math.round(c!.wounds)}%.`, won ? 'good' : 'bad', `C${c!.id}`); if (t.pos > 1) say(g, t.pos, 'chars', `${cname(t)} was challenged by ${c!.name} of ${P.name} and ${won ? 'lost' : 'won'}. Wounds now ${Math.round(t.wounds)}%.`, won ? 'bad' : 'good', `C${t.id}`); } },
+  { code: 'M12', name: 'Take service', only: 'hero', phase: 'mil', sponsor: 'field', help: 'A band without a hall hires out to a settlement in this province for the month. It is paid by the size of the place and the band’s skill at arms, it eats at the settlement’s table, and it stands in the gate if the place is attacked.',
+    params: [WHEN_POST],
+    run(g, o, { f, P }) { const L = locAt(g, f.x, f.y); if (!L || hostile(g, P.id, L.pos) || L.pos === P.id) return '!there is no settlement here that would hire you'; if (f.moved) return 'a band that has been on the road all month finds the gate shut and the hiring done'; const arms = charsIn(g, f.id).reduce((s, c) => s + stat(c, 'cmb'), 0); const pay = Math.round(clamp(20 + L.loc!.pop / 60 + arms * 5, 40, 420)); P.crowns += pay; f.mil = 'patrol'; f.guard = L.id; for (const c of charsIn(g, f.id)) c.wounds = Math.max(0, c.wounds - 10); if (L.pos > 1 && g.pos[L.pos].regard[P.id] !== undefined) g.pos[L.pos].regard[P.id] += 4; say(g, P.id, 'forces', `${fname(f)} took service with ${L.name} for the month and was paid ${fmt(pay)} crowns.`, 'good', `F${f.id}`); } },
   // ======================= MILITARY =======================
   { code: 'M0', name: 'Stand to', phase: 'mil', sponsor: 'force', help: 'The force rests in place. Morale recovers.', params: [WHEN_POST],
     run(g, o, { f }) { for (const t of f.slots) if (t) t.morale = Math.min(110, t.morale + 6); } },
@@ -485,10 +529,12 @@ const S: Spec[] = [
       const la = L.lair, coin = L.stock.crowns || 0; P.crowns += coin;
       let found = `${fmt(coin)} crowns`; if (la.relic && (la.depth <= 1)) { add(f.stock, la.relic, 1); found += ` and a ${ITEMS[la.relic].name.toLowerCase()} (${ITEMS[la.relic].desc})`; }
       for (const c of r.aChars) { feat(c, 'lairs'); c.renown += la.tier * 2; if (la.monster === 'drake') feat(c, 'drake'); if (la.ruin && la.depth <= 1) feat(c, 'ruins'); study(g, c, 'cmb', 15); }
-      P.renown += la.tier * 4;
+      P.renown += la.tier * 4; tally(g, P.id, 'hunt', la.tier); tally(g, P.id, 'lairs');
+      for (const id of witnesses(g, L.x, L.y, 3, [P.id])) ev(g, id, { k: 'mark', x: L.x, y: L.y, t: `${f.name} of ${P.name} cleared ${la.ruin && la.depth > 1 ? 'a level of ' : ''}${L.name}`, tone: id === P.id ? 'good' : 'info' });
+      if (P.quest && P.quest.lair === L.id && !(la.ruin && la.depth > 1)) { const from = g.forces[P.quest.from]; P.crowns += P.quest.crowns; renown(g, null, P.id, 6); for (const c of r.aChars) feat(c, 'bounties'); say(g, P.id, 'forces', `The bounty on ${L.name} is yours: ${fmt(P.quest.crowns)} crowns${from ? ', counted out by the elders of ' + from.name : ''}.`, 'good', `F${f.id}`); delete P.quest; }
       if (la.ruin && la.depth > 1) { la.depth--; la.tier = Math.min(3, la.tier + 1); const m = pick(g, Object.keys(MONSTERS).filter(k => MONSTERS[k].tier === la.tier && k !== 'drake')); const M = MONSTERS[m]; la.monster = m; L.slots = [troop('beast', M.troop, ri(g, M.n[0], M.n[1]), 2 + M.tier), null, null, null, null, null, null, null]; L.stock = { crowns: ri(g, M.hoard[0], M.hoard[1]) }; say(g, P.id, 'forces', `${fname(f)} cleared a level of ${L.name} and found ${found}. A stair leads deeper; something moves below.`, 'good', `F${f.id}`); return; }
       say(g, P.id, 'forces', `${fname(f)} cleared ${L.name} and found ${found}.`, 'good', `F${f.id}`);
-      if (la.tier >= 3) tide(g, `${L.name} has been cleared by ${P.name}.`);
+      if (la.tier >= 3) tideNear(g, L.x, L.y, 30, `${L.name} has been cleared by ${P.name}.`);
       for (const q of g.pos) delete q.seen[L.id];
       delete g.forces[L.id];
     } },
@@ -576,6 +622,7 @@ export function exec(g: Game, posId: number, order: Order) {
   const o: Order = { uid: order.uid, code: order.code, who: Math.floor(Number(order.who)) || 0, p: cleanParams(g, s, order.p) };
   const P = g.pos[posId];
   const fail = (why: string) => say(g, posId, 'orders', `${o.code} ${s.name}, ${sponsorName(g, o)}: ${why}.`, 'bad');
+  if (s.only && P.arch !== s.only) return fail('only a band without a hall can do that');
   let c: Character | undefined, f: Force | undefined;
   if (s.sponsor === 'char') {
     c = g.chars[o.who];

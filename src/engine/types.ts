@@ -8,6 +8,8 @@ export type Job = 'farm' | 'mine' | 'wood' | 'quarry' | 'craft' | 'smith' | 'arm
 
 export interface Province {
   t: Terrain; fert: number; iron: number; timber: number; stone: number; gems: number; road: number; river: number;
+  /** In a living world: land beyond the edge of the known regions. Nothing is there yet and nothing can be seen of it. */
+  v?: 1;
 }
 
 export interface Troop { race: Race; kind: string; n: number; lvl: number; morale: number; xp: number }
@@ -47,6 +49,8 @@ export interface Force {
   mp: number; retreat: number;
   enc: { resp: string; max: number };
   mil: string; mode: string; moved: boolean; milDone: boolean;
+  /** A band sworn to guard this holding for the month. */
+  guard?: number;
   loc?: Loc; lair?: Lair;
 }
 
@@ -96,6 +100,12 @@ export interface Position {
   player?: string;
   /** A human house whose steward writes this month's orders, because the desk was left empty. */
   regent?: boolean;
+  /** In a living world: what this house has learned of the world's beasts, relics, spells, and deeds. Key by kind and id, value the turn it was learned. */
+  known?: Record<string, number>;
+  /** A bounty the house has taken: the lair, the holding that posted it, and the crowns promised. */
+  quest?: { lair: number; from: number; crowns: number };
+  /** Yearly marks for the reckoning: the standing of some counters when the year began. */
+  year?: Record<string, number>;
 }
 
 export interface Faction { id: number; name: string; short: string; color: string; race: Race; blurb: string }
@@ -106,7 +116,41 @@ export type Entry =
   | { k: 'tbl'; head: string[]; rows: (string | number)[][] };
 
 export interface Section { id: string; title: string; entries: Entry[] }
-export interface Report { turn: number; date: string; sections: Section[]; /** Written for a player who took the house over in mid-chronicle. */ briefing?: boolean }
+/** Something that happened on the map this month, kept so the month can be played back. */
+export type Ev =
+  | { k: 'march'; name: string; own: boolean; pts: number[][] }
+  | { k: 'battle'; x: number; y: number; t: string; won: boolean }
+  | { k: 'mark'; x: number; y: number; t: string; tone?: 'good' | 'bad' | 'info' };
+export interface Report { turn: number; date: string; sections: Section[]; /** Written for a player who took the house over in mid-chronicle. */ briefing?: boolean; events?: Ev[] }
+
+/** One block of a living world, made when the world was founded or when a house settled there. */
+export interface Region { rx: number; ry: number; name: string; founded: number; seat: number }
+export interface WorldItem { name: string; slot: 'weapon' | 'armour' | 'mount' | 'trinket'; mods: Record<string, number>; price: number; desc: string }
+export interface Annal { turn: number; year: number; lines: string[] }
+/** A living world: it has no last turn, and it grows by a region when a new house settles. */
+export interface World {
+  id: string;
+  rw: number; rh: number;
+  regions: Region[];
+  /** Relics made for this world alone. */
+  items: Record<string, WorldItem>;
+  annals: Annal[];
+  anchor: number[];
+}
+/** A finite game inside the world: a hunt, a crusade, a fair, a tourney, a wager. Houses pledge to it or leave it be. */
+export interface Contest {
+  id: number; kind: 'hunt' | 'crusade' | 'fair' | 'tourney' | 'wager';
+  name: string; where: string;
+  x: number; y: number; r: number;
+  start: number; close: number; end: number;
+  fee: number; purse: number; renown: number; relic: string;
+  /** Who called it: 0 for the heralds. */
+  by: number;
+  /** Every pledged house and where its count stood when it pledged. */
+  entrants: Record<number, number>;
+  scores?: Record<number, number>;
+  done?: { winner: number; text: string; turn: number };
+}
 
 export interface Game {
   v: number; name: string;
@@ -132,6 +176,9 @@ export interface Game {
   cur?: Record<number, Report>;
   /** In a player's view of a shared chronicle: how their council leans towards each other faction. */
   lean?: Record<number, number>;
+  /** Set in a living world. A closed chronicle has none. */
+  world?: World;
+  contests?: Contest[];
 }
 
 export const FREE = 0;

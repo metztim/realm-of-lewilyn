@@ -2,7 +2,8 @@ import type { Character, Force, Game, Position, Province } from './types';
 import { FREE } from './types';
 import { MONSTERS } from './data';
 import { allChars, allForces } from './util';
-import { councilLean } from './turn';
+import { councilLean, met } from './turn';
+import { ITEMS } from './data';
 
 // What one house may know of a shared chronicle. The server keeps the full Game and sends each desk only this.
 // It has the shape of a Game, so the desk works on it exactly as it works on a chronicle kept on the computer itself.
@@ -67,6 +68,16 @@ export function viewFor(g: Game, id: number): Game {
     regard: id in q.regard ? { [id]: q.regard[id] } : {}, explored: [], seen: {}, renown: q.renown, feats: {},
     orders: [], alive: q.alive, vote: {}, income: 0, reports: [], player: q.player,
   } as Position);
+  // In a living world a desk hears nothing of houses it has never met, nor of relics it has never heard of.
+  if (g.world) for (const q of pos) if (q.id > 1 && q.id !== id && q.faction !== 5 && !met(g, P, g.pos[q.id])) { q.name = 'a house unknown'; q.renown = 0; q.player = undefined; }
+  let world = g.world;
+  if (world) {
+    const items: typeof world.items = {};
+    const held = new Set<string>([...Object.values(chars).flatMap(c => c.gear || []), ...Object.values(forces).flatMap(f => Object.keys(f.stock))]);
+    for (const [k, it] of Object.entries(world.items)) if (!P.known || `i:${k}` in P.known || held.has(k)) items[k] = it;
+    world = { ...world, items, anchor: [] };
+  }
+  const contests = (g.contests || []).filter(c => c.r <= 0 || id in c.entrants || allForces(g).some(f => f.pos === id && Math.max(Math.abs(f.x - c.x), Math.abs(f.y - c.y)) <= c.r + 8)).map(c => ({ ...c, relic: c.relic && ITEMS[c.relic] && world?.items[c.relic] ? c.relic : c.relic ? '?' : '' }));
 
   const lean: Record<number, number> = {};
   for (let b = 1; b <= 4; b++) if (b !== P.faction) lean[b] = councilLean(g, P.faction, b);
@@ -74,7 +85,7 @@ export function viewFor(g: Game, id: number): Game {
   return {
     v: g.v, name: g.name, seed: 0, rng: 0, w: g.w, h: g.h, map, turn: g.turn, maxTurns: g.maxTurns,
     cadenceH: g.cadenceH, nextAt: g.nextAt, sealed: false, factions: g.factions, pos, chars, forces, nextId: 0, player: id,
-    war: g.war, peaceSince: g.peaceSince, seats: g.seats, seatHold: g.seatHold, deeds: g.deeds, over: g.over, spent: {}, lean,
+    war: g.war, peaceSince: g.peaceSince, seats: g.seats, seatHold: g.seatHold, deeds: g.deeds, over: g.over, spent: {}, lean, world, contests,
   };
 }
 

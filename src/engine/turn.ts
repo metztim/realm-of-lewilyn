@@ -7,6 +7,9 @@ import {
 } from './util';
 import { SPECS, exec, cleanup, declareWar, makePeace, takeLocation, sightR, workName } from './orders';
 import { aiOrders } from './ai';
+import { adopt, regionOf } from './world';
+import { contests, reckon, isYearEnd, learn, tread } from './contests';
+import { deedLimit, tideNear } from './util';
 import { troop } from './worldgen';
 import { personName } from './data';
 
@@ -130,7 +133,7 @@ function upkeep(g: Game) {
     let got = 0;
     if (L && friendly(g, f.pos, L.pos) && !L.loc!.siege) { got = Math.min(need, L.stock.food || 0); add(L.stock, 'food', -got); }
     if (got < need) { const x = Math.min(need - got, f.stock.food || 0); add(f.stock, 'food', -x); got += x; }
-    if (got < need && need > 0 && f.pos !== 1) {
+    if (got < need && need > 0 && f.pos !== 1 && soldiers(f) > 0) {
       const frac = 1 - got / need; let gone = 0;
       for (let i = 0; i < 8; i++) { const t = f.slots[i]; if (!t) continue; const d = Math.ceil(t.n * 0.08 * frac); t.n -= d; gone += d; t.morale = Math.max(30, t.morale - 10 * frac); if (t.n <= 0) f.slots[i] = null; }
       say(g, f.pos, 'forces', `${fname(f)} is short of food. ${gone ? gone + ' soldiers have deserted. ' : ''}Send supplies, forage, or bring it home.`, 'bad', `F${f.id}`);
@@ -184,16 +187,20 @@ function upkeep(g: Game) {
 
 function ashen(g: Game) {
   const P = g.pos.find(p => p.faction === 5); if (!P || !P.alive) return;
-  const home = g.forces[P.home]; if (!home || home.pos !== P.id) return;
   if (g.turn < 6 || g.turn % 5 !== 2) return;
-  if (ownForces(g, P.id).filter(f => f.type === 'field').length >= 4) return;
-  const n = 70 + g.turn * 6;
-  const f = newForce(g, { name: `Ashen warband`, pos: P.id, x: home.x, y: home.y, type: 'field', retreat: 60 });
-  f.slots[0] = troop('orrok', 'raiders', Math.round(n * 0.6), 2 + Math.floor(g.turn / 15)); f.slots[1] = troop('orrok', 'raiders', Math.round(n * 0.4), 2);
-  f.stock.food = n * 4; f.enc = { resp: 'attack', max: 90 };
-  const c = newChar(g, { name: personName(() => rnd(g), 'orrok'), pos: P.id, force: f.id, race: 'orrok', role: 'Reaver', cmb: ri(g, 7, 10), tac: ri(g, 4, 7), slot: 9 });
-  void c;
-  tide(g, `Smoke rises over the Ashwaste. A new warband of ${fmt(n)} has marched out of ${home.name}.`);
+  // In a closed chronicle the Host has one hold and grows without end. In a living world every hold sends out its own, and they stop growing.
+  const holds = g.world ? ownLocs(g, P.id).filter(L => L.loc!.kind === 'castle') : [g.forces[P.home]].filter(h => h && h.pos === P.id);
+  const fields = ownForces(g, P.id).filter(f => f.type === 'field');
+  const age = g.world ? Math.min(g.turn, 36) : g.turn;
+  for (const home of holds) {
+    if (g.world ? fields.filter(f => dist(f.x, f.y, home.x, home.y) <= 14).length >= 2 : fields.length >= 4) continue;
+    const n = 70 + age * 6;
+    const f = newForce(g, { name: `Ashen warband`, pos: P.id, x: home.x, y: home.y, type: 'field', retreat: 60 });
+    f.slots[0] = troop('orrok', 'raiders', Math.round(n * 0.6), 2 + Math.floor(age / 15)); f.slots[1] = troop('orrok', 'raiders', Math.round(n * 0.4), 2);
+    f.stock.food = n * 4; f.enc = { resp: 'attack', max: 90 };
+    newChar(g, { name: personName(() => rnd(g), 'orrok'), pos: P.id, force: f.id, race: 'orrok', role: 'Reaver', cmb: ri(g, 7, 10), tac: ri(g, 4, 7), slot: 9 });
+    tideNear(g, home.x, home.y, 30, `Smoke rises over the Ashwaste. A new warband of ${fmt(n)} has marched out of ${home.name}.`);
+  }
 }
 
 // ---------------- council ----------------
@@ -201,13 +208,14 @@ const AGG: Record<string, number> = { conqueror: 0.5, builder: -0.2, company: 0.
 const members = (g: Game, f: number) => g.pos.filter(p => p.faction === f && p.alive);
 export function councilLean(g: Game, a: number, b: number): number {
   let sw = 0, sv = 0;
-  const seatsB = g.seats.filter(s => fac(g, g.forces[s].pos) === b).length;
+  const seatsB = g.seats.filter(s => fac(g, g.forces[s].pos) === b).length * Math.min(1, 7 / Math.max(1, g.seats.length));
+  const age = g.world ? Math.min(g.turn, 30) : g.turn;
   const wars = [1, 2, 3, 4].filter(x => x !== a && g.war[warKey(a, x)]).length;
   const wk = g.war[warKey(a, b)];
   for (const m of members(g, a)) {
     const w = 10 + m.renown; let v: number;
     if (m.kind === 'player') v = (m.vote[b] || 0) * 1.5;
-    else { const bm = members(g, b); const reg = bm.length ? bm.reduce((s, q) => s + (m.regard[q.id] || 0), 0) / bm.length : 0; v = (AGG[m.persona] || 0) - reg / 40 + (g.turn - 10) * 0.03 + seatsB * 0.3 - (wk ? 0 : wars * 0.6) - (wk ? (g.turn - wk) * 0.07 : 0); }
+    else { const bm = members(g, b); const reg = bm.length ? bm.reduce((s, q) => s + (m.regard[q.id] || 0), 0) / bm.length : 0; v = (AGG[m.persona] || 0) - reg / 40 + (age - 10) * 0.03 + seatsB * 0.3 - (wk ? 0 : wars * 0.6) - (wk ? (g.turn - wk) * 0.07 : 0) - (g.world && !wk ? 0.25 : 0); }
     sw += w; sv += w * v;
   }
   return sw ? sv / sw : 0;
@@ -221,12 +229,18 @@ function council(g: Game) {
   }
   for (const P of humans(g)) councilReport(g, P);
 }
+/** In a living world a house knows only the houses of its own region and those its scouts have met. */
+export function met(g: Game, P: Position, q: Position): boolean {
+  if (!g.world || q.id === P.id) return true;
+  const mine = ownForces(g, P.id), r = new Set(mine.map(f => regionOf(g, f.x, f.y)));
+  return allForces(g).some(f => f.pos === q.id && (!!P.seen[f.id] || r.has(regionOf(g, f.x, f.y))));
+}
 function councilReport(g: Game, P: Position) {
   const rows: (string | number)[][] = [];
   for (let b = 1; b <= 4; b++) if (b !== P.faction) { const l = councilLean(g, P.faction, b); rows.push([FACTIONS[b].name, g.war[warKey(P.faction, b)] ? 'At war' : 'At peace', l > 0.7 ? 'set on war' : l > 0.3 ? 'leaning to war' : l > -0.2 ? 'undecided' : 'for peace', P.vote[b] === 1 ? 'War' : P.vote[b] === -1 ? 'Peace' : 'Abstain']); }
   sayE(g, P.id, 'council', { k: 'p', t: g.turn <= 6 ? `The Mourning Truce holds among the four factions until the end of turn 6. The Ashen Host keeps no truce.` : `War and peace between the factions are decided by each faction’s council. Votes are weighed by renown.` });
   sayE(g, P.id, 'council', { k: 'tbl', head: ['Faction', 'Standing', 'Your council is', 'Your vote'], rows });
-  sayE(g, P.id, 'council', { k: 'tbl', head: ['House', 'Faction', 'Regard for you', 'Renown'], rows: g.pos.filter(p => p.id > 1 && p.id !== P.id && p.alive && p.faction !== 5).map(p => [p.name, FACTIONS[p.faction].short, p.kind === 'player' ? 'a player' : Math.round(p.regard[P.id] || 0), p.renown]) });
+  sayE(g, P.id, 'council', { k: 'tbl', head: ['House', 'Faction', 'Regard for you', 'Renown'], rows: g.pos.filter(p => p.id > 1 && p.id !== P.id && p.alive && p.faction !== 5 && met(g, P, p)).map(p => [p.name, FACTIONS[p.faction].short, p.kind === 'player' ? 'a player' : Math.round(p.regard[P.id] || 0), p.renown]) });
 }
 
 // ---------------- sighting ----------------
@@ -234,11 +248,14 @@ export function sight(g: Game) { for (const P of humans(g)) sightFor(g, P); }
 function sightFor(g: Game, P: Position) {
   const vis = new Array(g.w * g.h).fill(0);
   const mark = (x: number, y: number, r: number) => { for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (inb(g, xx, yy)) vis[yy * g.w + xx] = 1; };
+  // In a living world allies share their watch only where they stand near you; a faction is too wide to see as one.
+  const mine = g.world ? ownForces(g, P.id) : [];
   for (const Q of g.pos) {
     if (Q.id <= 1 || !Q.alive) continue;
+    if (!friendly(g, Q.id, P.id)) continue;
     for (const f of ownForces(g, Q.id)) {
       const r = f.type === 'location' ? 2 + (f.loc!.guilds.some(x => x.kind === 'rangers') ? 1 : 0) : sightR(g, f);
-      if (friendly(g, Q.id, P.id)) { reveal(g, P.id, f.x, f.y, r, 1); mark(f.x, f.y, r); }
+      if (!g.world || Q.id === P.id || mine.some(m => dist(m.x, m.y, f.x, f.y) <= 6)) { reveal(g, P.id, f.x, f.y, r, 1); mark(f.x, f.y, r); }
     }
   }
   for (const [id, s] of Object.entries(P.seen)) {
@@ -283,7 +300,7 @@ function overview(g: Game, P: Position, first = false) {
   const id = P.id;
   const locs = ownLocs(g, id), fields = ownForces(g, id).filter(f => f.type === 'field'), cs = ownChars(g, id);
   const rank = houseRank(g, id);
-  sayE(g, id, 'overview', { k: 'p', t: `${P.name} of the ${FACTIONS[P.faction].name.slice(4)}. ${g.cur?.[id]?.briefing ? 'This briefing is written in' : first ? 'The chronicle opens in' : 'This report covers'} ${dateStr(g)} (turn ${g.turn} of ${g.maxTurns}). Treasury: ${fmt(P.crowns)} crowns${first ? '' : ` (${P.income >= 0 ? '+' : ''}${fmt(P.income)} this month, of which ${fmt(P.feats.pay || 0)} went on pay)`}. Renown: ${P.renown}, ranked ${rank} among the houses.` });
+  sayE(g, id, 'overview', { k: 'p', t: `${P.name} of the ${FACTIONS[P.faction].name.slice(4)}. ${g.cur?.[id]?.briefing ? 'This briefing is written in' : first ? 'The chronicle opens in' : 'This report covers'} ${dateStr(g)} (turn ${g.turn}${g.world ? '' : ` of ${g.maxTurns}`}). Treasury: ${fmt(P.crowns)} crowns${first ? '' : ` (${P.income >= 0 ? '+' : ''}${fmt(P.income)} this month, of which ${fmt(P.feats.pay || 0)} went on pay)`}. Renown: ${P.renown}, ranked ${rank} among the houses.` });
   sayE(g, id, 'overview', { k: 'tbl', head: ['Holding', 'Kind', 'At', 'People', 'Prosp.', 'Unrest', 'Food', 'Made / eaten', 'Walls', 'Garrison'], rows: locs.map(L => [L.name + (L.loc!.seat ? ' (Seat)' : ''), LOCKIND[L.loc!.kind].name, coord(L.x, L.y), fmt(L.loc!.pop), Math.round(L.loc!.prosperity), Math.round(L.loc!.unrest), fmt(L.stock.food || 0), L.loc!.last ? `${fmt(L.loc!.last.food || 0)} / ${fmt(L.loc!.last.eat || 0)}` : '', L.loc!.walls - L.loc!.breach, soldiers(L)]) });
   if (fields.length) sayE(g, id, 'overview', { k: 'tbl', head: ['Force', 'Kind', 'At', 'Soldiers', 'Commander', 'Food', 'Strength'], rows: fields.map(f => [fname(f), forceKind(f), coord(f.x, f.y), soldiers(f), allChars(g).find(c => c.force === f.id && c.slot === 9 && c.state === 'ok')?.name || 'none', fmt(f.stock.food || 0), fmt(forceStr(g, f))]) });
   sayE(g, id, 'overview', { k: 'tbl', head: ['Character', 'Role', 'With', 'Combat', 'Tactics', 'Influence', 'Wounds', 'Standing'], rows: cs.map(c => [cname(c) + (c.main ? ' (head of house)' : ''), c.role, g.forces[c.force]?.name || '', stat(c, 'cmb'), stat(c, 'tac'), stat(c, 'inf'), `${Math.round(c.wounds)}%`, c.state === 'captive' ? `CAPTIVE of ${pname(g, g.forces[c.force]?.pos ?? 0)}` : c.titles.join(', ') || '']) });
@@ -294,16 +311,17 @@ function overview(g: Game, P: Position, first = false) {
     sayE(g, id, 'holdings', { k: 'p', t: `${L.name}: produced ${made || 'nothing'}. ${fmt(o.eat)} food eaten. ${o.grow ? `The people grew by ${fmt(o.grow)}.` : 'The people did not grow.'} ${o.labour ? `${fmt(o.labour)} days of labour${L.loc!.works.length ? ` went to ${workName(L.loc!.works[0].kind)} (${Math.round((L.loc!.works[0].done / L.loc!.works[0].need) * 100)}% done)` : ' had no work to do'}.` : ''}`, ref: `F${L.id}` });
   }
   // standing
-  sayE(g, id, 'deeds', { k: 'tbl', head: ['Seat', 'Held by', 'At'], rows: g.seats.map(s => { const f = g.forces[s]; const known = P.seen[s] || f.pos === id; return [f.name, known || fac(g, f.pos) > 0 ? pname(g, f.pos) : 'unknown', known ? coord(f.x, f.y) : 'not yet found']; }) });
+  sayE(g, id, 'deeds', { k: 'tbl', head: ['Seat', 'Held by', 'At'], rows: g.seats.filter(s => !g.world || P.seen[s] || g.forces[s].pos === id || regionOf(g, g.forces[s].x, g.forces[s].y) === regionOf(g, (g.forces[P.home] || ownForces(g, id)[0] || { x: -1 }).x, (g.forces[P.home] || ownForces(g, id)[0] || { y: -1 }).y)).map(s => { const f = g.forces[s]; const known = P.seen[s] || f.pos === id; return [f.name, known || fac(g, f.pos) > 0 ? pname(g, f.pos) : 'unknown', known ? coord(f.x, f.y) : 'not yet found']; }) });
   sayE(g, id, 'deeds', { k: 'tbl', head: ['Faction', 'Seats', 'Renown and seats together'], rows: [1, 2, 3, 4, 5].map(f => [FACTIONS[f].name, g.seats.filter(s => fac(g, g.forces[s].pos) === f).length, factionScore(g, f)]) });
-  const open = DEEDS.filter(d => (g.deeds[d.id] || []).length < d.limit).length;
-  sayE(g, id, 'deeds', { k: 'p', t: `${open} of ${DEEDS.length} deeds can still be claimed. The Almanac lists their terms.` });
+  const open = DEEDS.filter(d => (g.deeds[d.id] || []).length < deedLimit(g, d)).length;
+  sayE(g, id, 'deeds', { k: 'p', t: g.world ? `${open} deeds can still be claimed. The Almanac lists the terms of those your house has heard of.` : `${open} of ${DEEDS.length} deeds can still be claimed. The Almanac lists their terms.` });
 }
 
 export function initialReport(g: Game) {
   startReport(g, undefined, 0);
   const many = humans(g).length > 1;
   for (const P of humans(g)) {
+    if (g.world) { opening(g, P); continue; }
     const home = g.forces[P.home];
     sayE(g, P.id, 'overview', { k: 'p', t: `The High Warden is dead and the Tide Throne of Ysmere stands empty. Seven Seats keep the old law, each behind its own walls, and none of them has yet bent a knee. Four factions mourn, count their spears, and watch each other. In the east, the Ashwaste is stirring.`, tone: 'info' });
     sayE(g, P.id, 'overview', { k: 'p', t: `You are the head of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}, and your home is ${home.name} at ${coord(home.x, home.y)}. Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes. Your own house is ranked by its renown: deeds, lairs, victories, and Seats.` });
@@ -312,7 +330,27 @@ export function initialReport(g: Game) {
       : `Write your orders, seal them, and the courier will carry them when the month turns. Nothing happens in the Reach until then. Take your time.` });
   }
   sight(g);
-  for (const P of humans(g)) overview(g, P, true);
+  for (const P of humans(g)) { overview(g, P, true); learn(g, P, true); }
+  endReport(g);
+}
+/** The first words a house reads in a living world. */
+function opening(g: Game, P: Position) {
+  const home = g.forces[P.home], band = ownForces(g, P.id)[0], at = home || band, reg = at && regionOf(g, at.x, at.y);
+  sayE(g, P.id, 'overview', { k: 'p', t: `The High Warden is dead and the Tide Throne stands empty. No one knows how far the old realm ran: the mapmakers draw a new country every time a house raises its banner at the edge of the known world. Each country keeps a Seat of the old law. Four factions count their spears, and wherever the land turns to ash, the Ashen Host is stirring.`, tone: 'info' });
+  sayE(g, P.id, 'overview', { k: 'p', t: P.arch === 'hero'
+    ? `You lead ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}: a band with no hall and no walls${reg ? `, on the road in ${reg.name}` : ''}, at ${coord(at.x, at.y)}. You hold no land and never will. You live by bounties, lairs, service at other people’s gates, single combat, and the contests the heralds proclaim. While your hero lives, the band lives.`
+    : `You are the head of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}. Your home is ${home.name} at ${coord(home.x, home.y)}${reg ? `, in ${reg.name}` : ''}. Your maps show your own corner and nothing else.` });
+  sayE(g, P.id, 'overview', { k: 'p', t: `This world has no last turn and no victor. At the end of every year the heralds reckon the houses in four ways: realm, arms, deeds, and trade. Between reckonings they proclaim contests (hunts, tourneys, fairs, crusades) that a house may pledge to or leave alone. Your almanac holds only what your house has learned; the rest comes by scouting, by rumor, and by letters.` });
+  sayE(g, P.id, 'overview', { k: 'p', t: humans(g).length > 1 || g.cadenceH > 0
+    ? `Write your orders and seal them before the courier leaves. The courier keeps to its days and waits for no house: whatever lies on your desk when it rides is carried out, sealed or not.`
+    : `Write your orders, seal them, and the courier will carry them when the month turns. Nothing happens until then. Take your time.` });
+}
+/** A house founded in a world that is already running gets its first report at once. */
+export function welcome(g: Game, id: number) {
+  const P = g.pos[id]; if (!P) return;
+  startReport(g, [id], g.turn - 1);
+  g.cur![id].briefing = true;
+  opening(g, P); sightFor(g, P); overview(g, P, true); councilReport(g, P); learn(g, P, true);
   endReport(g);
 }
 
@@ -323,8 +361,8 @@ export function takeOver(g: Game, id: number, player = '') {
   P.kind = 'player'; P.player = player; P.orders = []; P.reports ||= []; P.regent = false;
   startReport(g, [id], g.turn - 1);
   g.cur![id].briefing = true;
-  sayE(g, id, 'overview', { k: 'p', t: `You take up the seals of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}. Its stewards have kept the house until now. What follows is how it stands. Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes.`, tone: 'info' });
-  sightFor(g, P); overview(g, P, true); councilReport(g, P);
+  sayE(g, id, 'overview', { k: 'p', t: `You take up the seals of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}. Its stewards have kept the house until now. What follows is how it stands. ${g.world ? 'This world has no last turn: the heralds reckon the houses at the end of every year, and proclaim contests in between.' : 'Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes.'}`, tone: 'info' });
+  sightFor(g, P); overview(g, P, true); councilReport(g, P); learn(g, P, true);
   endReport(g);
   return true;
 }
@@ -339,10 +377,11 @@ export function giveUp(g: Game, id: number) {
 // ---------------- the turn ----------------
 export function processTurn(g: Game): boolean {
   if (g.over) return false;
+  adopt(g);
   startReport(g);
   for (const P of g.pos) { (P as any)._c0 = P.crowns; if ((P.kind === 'ai' || (P.kind === 'player' && P.regent)) && P.alive) { try { P.orders = aiOrders(g, P); } catch (e) { P.orders = []; } } }
   for (const c of allChars(g)) c.acts = c.state === 'ok' ? (c.main ? 3 : 2) : 0;
-  for (const f of allForces(g)) { f.moved = false; f.milDone = false; f.mode = 'march'; f.mp = f.type === 'field' ? maxMP(g, f) : 0; if (f.mil === 'patrol' || f.mil === 'camp') f.mil = ''; if (f.loc) f.loc.waresSold = 0; }
+  for (const f of allForces(g)) { f.moved = false; f.milDone = false; f.mode = 'march'; f.mp = f.type === 'field' ? maxMP(g, f) : 0; if (f.mil === 'patrol' || f.mil === 'camp') f.mil = ''; delete f.guard; if (f.loc) f.loc.waresSold = 0; }
   const order = shuffle(g, g.pos.filter(p => p.id > 1 && p.alive));
   const run = (phase: string, when?: string) => {
     for (const P of order) for (const o of P.orders.slice()) {
@@ -354,10 +393,11 @@ export function processTurn(g: Game): boolean {
   run('basic'); run('act', 'pre'); run('mil', 'pre'); run('move'); run('mil', 'post'); run('act', 'post'); run('prod');
   cleanup(g);
   for (const L of allForces(g)) if (L.type === 'location') produce(g, L);
-  upkeep(g); ashen(g); cleanup(g); council(g);
+  upkeep(g); ashen(g); cleanup(g); council(g); tread(g); contests(g);
   for (const P of g.pos) { P.income = P.crowns - ((P as any)._c0 ?? P.crowns); delete (P as any)._c0; P.orders = []; }
-  sight(g); victory(g);
-  for (const P of humans(g)) overview(g, P);
+  sight(g);
+  if (g.world) { if (isYearEnd(g)) reckon(g); } else victory(g);
+  for (const P of humans(g)) { overview(g, P); learn(g, P); }
   endReport(g);
   g.turn++; g.sealed = false;
   return true;

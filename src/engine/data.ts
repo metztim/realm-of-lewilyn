@@ -34,6 +34,10 @@ export const TROOPS: Record<string, TroopDef> = {
   wisps: { name: 'Bound wisps', cf: 12, df: 12, mis: 4, chg: 0, hp: 1, gear: {}, pay: 0 },
   raiders: { name: 'Ash raiders', cf: 10, df: 6, mis: 2, chg: 25, hp: 1, gear: {}, pay: 0.3 },
   // monsters
+  bear: { name: 'Cave bears', cf: 26, df: 9, mis: 0, chg: 10, hp: 3, gear: {}, pay: 0, monster: true },
+  harpy: { name: 'Harpies', cf: 9, df: 4, mis: 5, chg: 35, hp: 1, gear: {}, pay: 0, monster: true },
+  serpent: { name: 'Bog serpents', cf: 60, df: 12, mis: 0, chg: 0, hp: 6, gear: {}, pay: 0, monster: true },
+  revenant: { name: 'Revenant knights', cf: 34, df: 24, mis: 0, chg: 30, hp: 3, gear: {}, pay: 0, monster: true, dread: true },
   wolf: { name: 'Dire wolves', cf: 8, df: 5, mis: 0, chg: 30, hp: 1, gear: {}, pay: 0, monster: true },
   bandit: { name: 'Outlaws', cf: 8, df: 7, mis: 3, chg: 0, hp: 1, gear: {}, pay: 0, monster: true },
   spider: { name: 'Web-lurkers', cf: 11, df: 6, mis: 0, chg: 0, hp: 2, gear: {}, pay: 0, monster: true },
@@ -50,6 +54,10 @@ export const MONSTERS: Record<string, { lair: string; troop: string; n: [number,
   wolf: { lair: 'Wolf den', troop: 'wolf', n: [14, 30], tier: 1, hoard: [40, 120], terr: ['forest', 'deep', 'hills', 'moor'] },
   bandit: { lair: 'Outlaw camp', troop: 'bandit', n: [25, 70], tier: 1, hoard: [120, 320], terr: ['forest', 'hills', 'moor', 'plains'] },
   spider: { lair: 'Webbed hollow', troop: 'spider', n: [10, 24], tier: 1, hoard: [60, 200], terr: ['deep', 'forest', 'swamp'] },
+  bear: { lair: 'Bear cave', troop: 'bear', n: [4, 9], tier: 1, hoard: [50, 160], terr: ['hills', 'forest', 'mountain'] },
+  harpy: { lair: 'Harpy roost', troop: 'harpy', n: [16, 34], tier: 1, hoard: [80, 220], terr: ['hills', 'mountain', 'moor'] },
+  serpent: { lair: 'Serpent pool', troop: 'serpent', n: [2, 5], tier: 2, hoard: [280, 650], terr: ['swamp', 'moor', 'forest'] },
+  revenant: { lair: 'Fallen chapel', troop: 'revenant', n: [5, 10], tier: 3, hoard: [550, 1100], terr: ['plains', 'moor', 'waste', 'hills'] },
   troll: { lair: 'Troll mere', troop: 'troll', n: [3, 7], tier: 2, hoard: [250, 600], terr: ['swamp', 'moor'] },
   ogre: { lair: 'Ogre steading', troop: 'ogre', n: [4, 9], tier: 2, hoard: [300, 700], terr: ['hills', 'mountain'] },
   wight: { lair: 'Barrow field', troop: 'wight', n: [5, 11], tier: 2, hoard: [350, 800], terr: ['moor', 'hills', 'plains'] },
@@ -151,6 +159,7 @@ export const ARCHETYPES: Record<string, { name: string; blurb: string }> = {
   warden: { name: 'Warden', blurb: 'A walled town with a large population and a levy. Modest characters, a real economy to run. The most to do each turn.' },
   captain: { name: 'Captain', blurb: 'A small castle and a trained company of soldiers. A strong commander, a thin purse.' },
   company: { name: 'Company', blurb: 'Seven gifted characters and a hamlet to winter in. Few soldiers. You live by lairs, deeds, and other people’s need of you.' },
+  hero: { name: 'Hero', blurb: 'One great fighter and three companions, with no hall, no land, and no levy. You ride far, take bounties, fight in the lists, hire out your swords, and answer to no steward. Only in a living world.' },
 };
 
 export interface DeedDef { id: string; name: string; desc: string; limit: number; renown: number; reward: string }
@@ -158,7 +167,7 @@ export const DEEDS: DeedDef[] = [
   { id: 'lairbreaker', name: 'Lairbreaker', desc: 'Take part in clearing a monster lair.', limit: 6, renown: 10, reward: 'Title: Lairbreaker (+1 Combat)' },
   { id: 'drakeslayer', name: 'Drakeslayer', desc: 'Take part in slaying the Great Drake.', limit: 1, renown: 45, reward: 'Title: Drakeslayer (+2 Combat, +2 Influence)' },
   { id: 'wallbreaker', name: 'Wallbreaker', desc: 'Command a force that storms a location with walls of level 3 or more.', limit: 3, renown: 25, reward: 'Title: Wallbreaker (+1 Tactics)' },
-  { id: 'cartographer', name: 'Cartographer', desc: 'Your position has explored a third of the Reach.', limit: 3, renown: 15, reward: '300 crowns' },
+  { id: 'cartographer', name: 'Cartographer', desc: 'Your position has explored a third of the Reach (in a living world, five hundred provinces).', limit: 3, renown: 15, reward: '300 crowns' },
   { id: 'pilgrim', name: 'Pilgrim', desc: 'Pray at three different shrines.', limit: 4, renown: 15, reward: 'Pilgrim’s knot (+2 Faith)' },
   { id: 'coinmaster', name: 'Master of Coin', desc: 'Hold 4,000 crowns in your treasury with Commerce 4 or more.', limit: 2, renown: 20, reward: 'Title: Master of Coin (+2 Commerce)' },
   { id: 'archmage', name: 'Archmage', desc: 'Reach Arcana 9 and know six arcane spells.', limit: 2, renown: 30, reward: 'Ashwood staff (+2 Arcana, +6 mana)' },
@@ -171,6 +180,11 @@ export const DEEDS: DeedDef[] = [
   { id: 'ashbane', name: 'Ashbane', desc: 'Win a battle against the Ashen Host as a commander or slot leader.', limit: 5, renown: 25, reward: 'Title: Ashbane (+1 Tactics)' },
   { id: 'loremaster', name: 'Loremaster', desc: 'Reach Lore 7 and uncover five legends.', limit: 2, renown: 15, reward: 'Silver lyre (+2 Lore, +1 Influence)' },
   { id: 'liberator', name: 'Liberator', desc: 'Rescue a captive from an enemy hold.', limit: 3, renown: 15, reward: 'Title: Liberator (+1 Shadowcraft, +1 Influence)' },
+  { id: 'duelist', name: 'Duelist', desc: 'Win three single combats.', limit: 3, renown: 20, reward: 'Title: Duelist (+1 Combat)' },
+  { id: 'bountyman', name: 'Bounty-taker', desc: 'Take part in collecting three bounties.', limit: 4, renown: 15, reward: '250 crowns' },
+  { id: 'listvictor', name: 'Victor of the Lists', desc: 'Win a tourney.', limit: 3, renown: 25, reward: 'Title: Victor of the Lists (+1 Combat, +1 Influence)' },
+  { id: 'wayfarer', name: 'Wayfarer', desc: 'A field force of your house has stood in four different regions.', limit: 4, renown: 15, reward: 'Farglass (+1 sighting range)' },
+  { id: 'crusader', name: 'Crusader', desc: 'Your house has won a crusade against the Ashen Host.', limit: 3, renown: 30, reward: 'Title: Crusader (+1 Tactics, +1 Faith)' },
 ];
 
 const SYL: Record<string, { a: string[]; b: string[]; c: string[] }> = {

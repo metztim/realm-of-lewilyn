@@ -34,7 +34,7 @@ export function defaultAlloc(pop: number, p: Province, extraMouths = 300): Recor
   return a;
 }
 
-function mkLoc(g: Game, name: string, pos: number, x: number, y: number, kind: Loc['kind'], pop: number, walls: number, race: Race, seat = false): Force {
+export function mkLoc(g: Game, name: string, pos: number, x: number, y: number, kind: Loc['kind'], pop: number, walls: number, race: Race, seat = false): Force {
   const p = prov(g, x, y);
   const big = kind === 'town' || kind === 'city';
   const loc: Loc = {
@@ -47,11 +47,11 @@ function mkLoc(g: Game, name: string, pos: number, x: number, y: number, kind: L
   return f;
 }
 
-function raceFor(t: Terrain): Race {
+export function raceFor(t: Terrain): Race {
   return t === 'hills' || t === 'mountain' ? 'durn' : t === 'forest' || t === 'deep' ? 'sylren' : t === 'swamp' || t === 'moor' ? 'tidekin' : t === 'waste' ? 'orrok' : 'marchfolk';
 }
 
-function mkChar(g: Game, pos: number, force: number, race: Race, role: string, s: Partial<Character> & { sk?: Record<string, number> }): Character {
+export function mkChar(g: Game, pos: number, force: number, race: Race, role: string, s: Partial<Character> & { sk?: Record<string, number> }): Character {
   const j = () => ri(g, -1, 1);
   const c = newChar(g, { name: personName(() => rnd(g), race), pos, force, race, role, ...s, skills: {} });
   c.cmb = Math.max(1, (s.cmb ?? 3) + j()); c.tac = Math.max(1, (s.tac ?? 2) + j()); c.inf = Math.max(1, (s.inf ?? 3) + j());
@@ -62,7 +62,7 @@ function mkChar(g: Game, pos: number, force: number, race: Race, role: string, s
   return c;
 }
 
-function setupPosition(g: Game, p: Position, home: Force, arch: string, race: Race) {
+export function setupPosition(g: Game, p: Position, home: Force, arch: string, race: Race) {
   const L = home.loc!;
   const mk = (role: string, s: any, force = home.id) => mkChar(g, p.id, force, race, role, s);
   const host = newForce(g, { name: `${p.name.replace('House ', '')} ${arch === 'company' ? 'company' : 'host'}`, pos: p.id, x: home.x, y: home.y, type: 'field' });

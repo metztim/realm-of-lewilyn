@@ -5,6 +5,8 @@ import { allForces, charsIn, soldiers, stat, forceStr, defStr, friendly, hostile
 import { defaultAlloc } from './worldgen';
 import { eligible } from './deeds';
 import { stewardOf } from './turn';
+import { deedLimit } from './util';
+import { POS_DEEDS } from './deeds';
 
 /** How much of a route a force can cover this month. */
 export function trimPath(g: Game, f: Force, path: string, mult = 1): string {
@@ -19,6 +21,7 @@ export function trimPath(g: Game, f: Force, path: string, mult = 1): string {
 }
 
 export function aiOrders(g: Game, P: Position): Order[] {
+  if (P.arch === 'hero') return heroOrders(g, P);
   const out: Order[] = []; let uid = 1;
   const O = (code: string, who: number, p: Record<string, any> = {}) => { out.push({ uid: uid++, code, who, p }); };
   const locs = ownLocs(g, P.id), fields = ownForces(g, P.id).filter(f => f.type === 'field');
@@ -29,12 +32,12 @@ export function aiOrders(g: Game, P: Position): Order[] {
 
   // deeds first: they are a race
   for (const c of ownChars(g, P.id)) if (c.state === 'ok') {
-    const d = DEEDS.find(d => (g.deeds[d.id] || []).length < d.limit && !(g.deeds[d.id] || []).includes(c.id) && eligible(g, c, d.id) && !((g.deeds[d.id] || []).some(id => g.chars[id]?.pos === P.id) && ['cartographer', 'threehalls', 'highwarden', 'coinmaster'].includes(d.id)));
+    const d = DEEDS.find(d => (g.deeds[d.id] || []).length < deedLimit(g, d) && !(g.deeds[d.id] || []).includes(c.id) && eligible(g, c, d.id) && !((g.deeds[d.id] || []).some(id => g.chars[id]?.pos === P.id) && POS_DEEDS.includes(d.id)));
     if (d) O('C17', c.id, { deed: d.id });
   }
 
   const total = ownForces(g, P.id).reduce((s, f) => s + soldiers(f), 0);
-  const wantArmy = Math.min(locs.reduce((s, L) => s + L.loc!.pop, 0) * (ashen ? 0.2 : 0.11), 250 + g.turn * 40);
+  const wantArmy = Math.min(locs.reduce((s, L) => s + L.loc!.pop, 0) * (ashen ? 0.2 : 0.11), 250 + (g.world ? Math.min(g.turn, 30) : g.turn) * 40);
 
   for (const L of locs) {
     const loc = L.loc!, p = prov(g, L.x, L.y);
@@ -47,6 +50,7 @@ export function aiOrders(g: Game, P: Position): Order[] {
       if (loc.walls < (L === home ? 4 : 2) && (L.stock.stone || 0) >= 60 * (loc.walls + 1)) O('E1', L.id);
       else if (P.crowns > 700 && loc.guilds.length < 2) { const want = (P.persona === 'conqueror' ? ['hall', 'shrine'] : P.persona === 'company' ? ['lodge', 'rangers'] : ['counting', 'shrine', 'college']).find(k => !loc.guilds.some(x => x.kind === k)); if (want && (L.stock.timber || 0) >= 60 && (L.stock.stone || 0) >= 40) O('E2', L.id, { kind: want }); }
     }
+    if (loc.market && !loc.siege && !ashen) for (const k of ['timber', 'stone', 'iron']) if ((L.stock[k] || 0) > 320) { O('K2', L.id, { good: k, n: Math.min(150, (L.stock[k] || 0) - 250) }); break; }
     const cs = [...charsIn(g, L.id), ...hereF.flatMap(f => charsIn(g, f.id))].filter(c => c.pos === P.id);
     const inLoc = charsIn(g, L.id).filter(c => c.pos === P.id);
     if (!stewardOf(g, L) && inLoc.length) { const s = inLoc.slice().sort((a, b) => stat(b, 'steward') - stat(a, 'steward'))[0]; O('B2', s.id); }
@@ -93,7 +97,7 @@ export function aiOrders(g: Game, P: Position): Order[] {
         const d = dist(F.x, F.y, t.x, t.y);
         if (t.type === 'location') {
           if (!(t.pos === FREE || hostile(g, P.id, t.pos))) continue;
-          if (homeXY && dist(t.x, t.y, homeXY[0], homeXY[1]) > (ashen ? 40 : 15)) continue;
+          if (ashen && g.world ? d > 16 : homeXY && dist(t.x, t.y, homeXY[0], homeXY[1]) > (ashen ? 40 : 15)) continue;
           if (t.pos === FREE && g.turn < (P.persona === 'conqueror' ? 3 : 6) && !ashen) continue;
           const val = (t.loc!.pop / 1000 + (t.loc!.seat ? 8 : 0) + 1.5) / (3 + d);
           if (str > defStr(g, t) * (ashen ? 1.1 : 1.3) + 80) consider(t, val, 'loc');
@@ -125,5 +129,33 @@ export function aiOrders(g: Game, P: Position): Order[] {
     if (part.length === pth.path.length && !(sol && (F.stock.food || 0) < sol && !(hereLoc && hereLoc.pos === P.id))) mil();
   }
   void GUILDS; void siteAt;
+  return out;
+}
+
+/** A band without a hall: heal, take bounties, clear what it can, and hire out between. */
+function heroOrders(g: Game, P: Position): Order[] {
+  const out: Order[] = []; let uid = 1;
+  const O = (code: string, who: number, p: Record<string, any> = {}) => { out.push({ uid: uid++, code, who, p }); };
+  const cs = ownChars(g, P.id).filter(c => c.state === 'ok');
+  const fields = ownForces(g, P.id).filter(f => f.type === 'field');
+  const F = fields.slice().sort((a, b) => charsIn(g, b.id).length - charsIn(g, a.id).length)[0];
+  if (!F) return out;
+  for (const c of cs) {
+    const d = DEEDS.find(d => (g.deeds[d.id] || []).length < deedLimit(g, d) && !(g.deeds[d.id] || []).includes(c.id) && eligible(g, c, d.id) && !((g.deeds[d.id] || []).some(id => g.chars[id]?.pos === P.id) && POS_DEEDS.includes(d.id)));
+    if (d) O('C17', c.id, { deed: d.id });
+  }
+  const band = charsIn(g, F.id).filter(c => c.pos === P.id && c.state === 'ok');
+  const hurt = band.some(c => c.wounds > 45), str = forceStr(g, F), here = locAt(g, F.x, F.y);
+  const inn = allForces(g).filter(f => f.type === 'location' && !hostile(g, P.id, f.pos) && f.pos !== P.id).sort((a, b) => dist(a.x, a.y, F.x, F.y) - dist(b.x, b.y, F.x, F.y))[0];
+  const go = (t: Force) => { const pth = findPath(g, F.x, F.y, t.x, t.y); if (!pth) return false; const part = trimPath(g, F, pth.path); O('V1', F.id, { path: part, mode: 'march' }); return part.length === pth.path.length; };
+  if (hurt) { for (const c of band) if (c.wounds > 15) O('C18', c.id); if (here && here.pos !== P.id && !hostile(g, P.id, here.pos)) O('M12', F.id); else if (inn) go(inn); return out; }
+  const can = (t: Force) => { const ls = t.slots[0] ? troopStr(t.slots[0]) * Math.sqrt(TROOPS[t.slots[0].kind].hp) : 0; return t.lair!.tier <= (str > 800 ? 3 : 2) && str > ls * 1.3; };
+  let target = P.quest ? g.forces[P.quest.lair] : undefined;
+  if (target && !can(target)) target = undefined;
+  if (!target) target = allForces(g).filter(t => t.type === 'lair' && dist(t.x, t.y, F.x, F.y) <= 12 && can(t)).sort((a, b) => dist(a.x, a.y, F.x, F.y) - dist(b.x, b.y, F.x, F.y))[0];
+  if (here && !P.quest && band[0] && !hostile(g, P.id, here.pos)) O('C22', band[0].id, { when: 'pre' });
+  if (target) { if (target.x === F.x && target.y === F.y) O('M4', F.id, { target: target.id }); else if (go(target)) O('M4', F.id, { target: target.id }); }
+  else if (here && here.pos !== P.id && !hostile(g, P.id, here.pos)) { O('M12', F.id); for (const c of band.slice(1)) O('C1', c.id, { what: 'cmb' }); }
+  else if (inn) go(inn);
   return out;
 }

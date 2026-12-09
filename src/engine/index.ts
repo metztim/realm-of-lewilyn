@@ -1,19 +1,29 @@
 import type { Game } from './types';
 import { newGame, type NewGameOpts } from './worldgen';
 import { initialReport, processTurn } from './turn';
+import { newWorld, type WorldOpts } from './world';
 
 export * from './types';
 export * from './data';
 export * from './util';
 export * from './orders';
 export { newGame, defaultAlloc, type NewGameOpts, type HumanSeat } from './worldgen';
-export { processTurn, initialReport, efficiency, stewardOf, councilLean, factionScore, verdictFor, takeOver, giveUp } from './turn';
+export { processTurn, initialReport, efficiency, stewardOf, councilLean, factionScore, verdictFor, takeOver, giveUp, welcome, met } from './turn';
+export { newWorld, settle, adopt, regionOf, regionAt, RW, RH, type WorldOpts } from './world';
+export { openContests, contestScore, contestWhat, contestUnit, inReach, monthName, knows, allLore, loreName, isYearEnd } from './contests';
 export { viewFor, leanOf } from './view';
 export { eligible } from './deeds';
 export { trimPath } from './ai';
 
 export function createGame(o: NewGameOpts, now = Date.now()): Game {
   const g = newGame(o);
+  initialReport(g);
+  g.nextAt = nextCourier(now, o.cadenceH);
+  return g;
+}
+/** A living world kept on this computer, or the first day of one kept on a server. */
+export function createWorld(o: WorldOpts, now = Date.now()): Game {
+  const g = newWorld(o);
   initialReport(g);
   g.nextAt = nextCourier(now, o.cadenceH);
   return g;
