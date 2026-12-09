@@ -1,6 +1,8 @@
 # The Realm of Lewilyn
 
-A turn-based strategy game for the desktop, played by courier. You write a month of orders for your house, seal them, and read the report when the courier returns: the next morning, three days later, or a week later. One sitting a turn, with a lot to decide in it.
+A deep, turn-based strategy game for people with little time. You head a house in a fantasy realm, write a month of orders in one sitting, seal them, and read the report when the courier returns. On a server the courier rides twice a week, so the game fits around a job and a family, and nobody is rushed.
+
+It is an old mechanic brought into a modern multiplayer game. Before the internet, people played vast strategy games by post: you mailed in a sheet of orders, a moderator ran the turn for hundreds of players, and weeks later a long report came back. The Realm of Lewilyn keeps what made those games good (simultaneous turns, written orders, a report per player, hidden information, diplomacy by letter, and days to think) and adds what the post never could: a painted map, a playback of each month, letters that arrive at once, a server that runs the turn on the hour, and a world anyone can join from a browser.
 
 There are two kinds of game. A closed chronicle has twelve houses, a last turn, and a winner; you play it alone against eleven houses run by the computer, or with up to eleven other people. A living world has no last turn: it keeps running on a game server, anyone can join at any time, and the map grows by a region for every house that settles. You can also keep a living world on your own computer and play it alone.
 
