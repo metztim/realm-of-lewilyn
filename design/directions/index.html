@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three directions for The Realm of Lewilyn</title>
+<style>
+  /* The index wears none of the three looks: plain grey, system type, so the directions do the talking. */
+  :root { --bg: #ededee; --card: #ffffff; --ink: #17181b; --soft: #62646b; --rule: #d3d4d8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 16px/1.55 system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 0 28px; }
+  header { padding: 52px 0 36px; max-width: 860px; }
+  .eyebrow { margin: 0 0 14px; font-size: 13px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--soft); }
+  h1 { margin: 0 0 16px; font-size: 40px; line-height: 1.1; font-weight: 750; letter-spacing: -.02em; }
+  header p { margin: 0; font-size: 18px; color: #2f3035; }
+
+  .dirs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 26px; }
+  .dir { display: grid; grid-row: span 8; grid-template-rows: subgrid; gap: 0; background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 24px 22px 22px; min-width: 0; }
+  h2 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 750; letter-spacing: -.02em; }
+  h2 .num { color: var(--soft); font-variant-numeric: tabular-nums; margin-right: 6px; }
+  .idea { margin: 12px 0 0; font-size: 16.5px; }
+  .links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+  .btn { height: 36px; padding: 0 14px; display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--ink); border-radius: 6px; background: var(--card); color: var(--ink); font-size: 14.5px; font-weight: 600; text-decoration: none; white-space: nowrap; }
+  .btn > span { display: block; text-box: trim-both cap alphabetic; }
+  .btn.first { background: var(--ink); color: #fff; }
+  .btn:hover { background: #e9e9ec; }
+  .btn.first:hover { background: #33353b; }
+  dl { margin: 20px 0 0; padding-top: 16px; border-top: 1px solid var(--rule); display: grid; gap: 10px; font-size: 14.5px; line-height: 1.45; }
+  dl div { min-width: 0; }
+  dt { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); margin-bottom: 2px; }
+  dd { margin: 0; }
+  .palette { display: flex; gap: 5px; margin-top: 5px; }
+  .palette i { display: block; flex: 1 1 0; max-width: 44px; height: 26px; border-radius: 3px; background: var(--c); box-shadow: inset 0 0 0 1px rgba(0,0,0,.14); }
+  figure { margin: 22px 0 0; min-width: 0; }
+  figcaption { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); margin-bottom: 7px; }
+  .shot { display: block; overflow: hidden; border-radius: 5px; box-shadow: 0 0 0 1px var(--rule), 0 8px 22px rgba(20,22,30,.12); background: #ddd; }
+  .shot.top { aspect-ratio: 1440 / 830; }
+  .shot img { display: block; width: 100%; height: auto; }
+  .shot.top img { margin-top: -2.6%; }   /* skips each page's own direction bar */
+  .shot:hover { box-shadow: 0 0 0 2px var(--ink), 0 8px 22px rgba(20,22,30,.16); }
+  .files { margin: 20px 0 0; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 13.5px; line-height: 1.7; color: var(--soft); }
+  .files a { color: var(--ink); text-underline-offset: 2px; }
+
+  .chosen { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 24px 22px 24px; margin-bottom: 44px; }
+  .chosen .eyebrow { margin-bottom: 10px; }
+  .chosen .idea { max-width: 860px; }
+  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 26px; margin-top: 8px; }
+  h3 { margin: 18px 0 0; font-size: 20px; line-height: 1.2; font-weight: 700; }
+  .modecol .links { margin-top: 12px; }
+  h2.all { margin: 0 0 18px; }
+  footer { padding: 34px 0 60px; max-width: 860px; font-size: 14.5px; color: var(--soft); }
+  footer p { margin: 0 0 8px; }
+
+  @media (max-width: 1000px) {
+    .wrap { padding: 0 16px; }
+    header { padding: 32px 0 24px; }
+    h1 { font-size: 30px; }
+    header p { font-size: 16.5px; }
+    .dirs { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .pair { grid-template-columns: minmax(0, 1fr); }
+    .chosen { padding: 20px 16px 20px; margin-bottom: 32px; }
+    .dir { display: block; padding: 20px 16px 18px; }
+    h2 { font-size: 27px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="eyebrow">The Realm of Lewilyn · design exploration</p>
+    <h1>Three Directions for the Look of the Game</h1>
+    <p>Each direction is built as working pages with the game's own copy: a marketing page, the desk with a map beside the turn report, close-ups of the order desk, and a sheet of parts. Nothing in the live game or site has changed. Leadlight is the chosen direction and now has a day mode. Tincture and Postmark stay here for reference.</p>
+  </header>
+
+  <section class="chosen">
+    <p class="eyebrow">Chosen direction</p>
+    <h2><span class="num">#1</span>Leadlight, by day and by night</h2>
+    <p class="idea">Day is the new default: the same glass, lead, type, and colours on a pale page, with the colour kept for the map, the arms, and the things you press. Night is the first version, kept as the dark mode. Every Leadlight page has a Day and Night switch at its top right.</p>
+    <div class="pair">
+      <div class="modecol">
+        <h3>Day</h3>
+        <div class="links">
+          <a class="btn first" href="1-leadlight/site.html"><span>Marketing page</span></a>
+          <a class="btn" href="1-leadlight/game.html"><span>In the game</span></a>
+          <a class="btn" href="1-leadlight/parts.html"><span>Parts</span></a>
+        </div>
+        <figure><figcaption>Marketing page</figcaption><a class="shot top" href="1-leadlight/site.html"><img src="1-leadlight/shots/site-1440.jpg" alt="Leadlight by day: a blackletter title on a pale page beside a pointed window holding the map in coloured glass"></a></figure>
+        <figure><figcaption>In the game</figcaption><a class="shot" href="1-leadlight/game.html"><img src="1-leadlight/shots/desk.png" alt="Leadlight desk by day: the map in coloured glass among clear panes, beside the turn report on a white sheet"></a></figure>
+      </div>
+      <div class="modecol">
+        <h3>Night</h3>
+        <div class="links">
+          <a class="btn first" href="1-leadlight/site.html?theme=dark"><span>Marketing page</span></a>
+          <a class="btn" href="1-leadlight/game.html?theme=dark"><span>In the game</span></a>
+          <a class="btn" href="1-leadlight/parts.html?theme=dark"><span>Parts</span></a>
+        </div>
+        <figure><figcaption>Marketing page</figcaption><a class="shot top" href="1-leadlight/site.html?theme=dark"><img src="1-leadlight/shots/site-night-1440.jpg" alt="Leadlight by night: the same page on a dark ground, the window glowing"></a></figure>
+        <figure><figcaption>In the game</figcaption><a class="shot" href="1-leadlight/game.html?theme=dark"><img src="1-leadlight/shots/desk-night.png" alt="Leadlight desk by night: the map lit among dark panes, beside the turn report on a pale sheet"></a></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="chosen">
+    <p class="eyebrow">Chosen map</p>
+    <h2><span class="num">#1b</span>Leadlight with a relief map</h2>
+    <p class="idea">The same desk, with the glass map swapped for the land itself: terrain with real height, forests of single trees, walled towns, tilled fields, a river, and mist over land not yet seen. It moves a little (cloud shadows, water, banners, the march), and it can be turned by dragging. The screenshots are stills, so open the page to see it move.</p>
+    <div class="pair">
+      <div class="modecol">
+        <h3>Day</h3>
+        <div class="links">
+          <a class="btn first" href="1-leadlight/game-relief.html"><span>Relief map</span></a>
+          <a class="btn" href="1-leadlight/game.html"><span>Glass map, to compare</span></a>
+        </div>
+        <figure><figcaption>The desk</figcaption><a class="shot" href="1-leadlight/game-relief.html"><img src="1-leadlight/shots/desk-relief.png" alt="Leadlight desk by day with the relief map: lit terrain with mountains, forest, and labelled holdings, ringed by mist"></a></figure>
+        <figure><figcaption>Closer in</figcaption><a class="shot" href="1-leadlight/game-relief.html"><img src="1-leadlight/shots/relief-close.png" alt="The relief map closer in by day: a walled town among fields, a road, a river, and snow on the mountains behind"></a></figure>
+      </div>
+      <div class="modecol">
+        <h3>Night</h3>
+        <div class="links">
+          <a class="btn first" href="1-leadlight/game-relief.html?theme=dark"><span>Relief map</span></a>
+          <a class="btn" href="1-leadlight/game.html?theme=dark"><span>Glass map, to compare</span></a>
+        </div>
+        <figure><figcaption>The desk</figcaption><a class="shot" href="1-leadlight/game-relief.html?theme=dark"><img src="1-leadlight/shots/desk-relief-night.png" alt="Leadlight desk by night with the relief map: moonlit terrain with lit hearths in each holding"></a></figure>
+        <figure><figcaption>Closer in</figcaption><a class="shot" href="1-leadlight/game-relief.html?theme=dark"><img src="1-leadlight/shots/relief-close-night.png" alt="The relief map closer in by night: towns glowing, amber rings round your own holdings, a lair glowing red in the forest"></a></figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="chosen">
+    <p class="eyebrow">Map variation, not chosen</p>
+    <h2><span class="num">#1c</span>Leadlight with an illuminated map</h2>
+    <p class="idea">Halfway between the relief and an old map. The land keeps its height, trees, and towns, and it is painted as a map on vellum: earth pigments laid thin, hatching on the shaded slopes, inked outlines, lines along the shore, roads as dotted red ink, a compass rose that turns with the land, a ship at anchor, and bare vellum where nobody has been. It moves as lightly as the relief does, so open the page to see it.</p>
+    <div class="pair">
+      <div class="modecol">
+        <h3>Day</h3>
+        <div class="links">
+          <a class="btn first" href="1-leadlight/game-chart.html"><span>Illuminated map</span></a>
+          <a class="btn" href="1-leadlight/game-relief.html"><span>Relief map, to compare</span></a>
+        </div>
+        <figure><figcaption>The desk</figcaption><a class="shot" href="1-leadlight/game-chart.html"><img src="1-leadlight/shots/desk-chart.png" alt="Leadlight desk by day with the illuminated map: the land in muted washes on pale vellum, with a compass rose and a small ship"></a></figure>
+        <figure><figcaption>Closer in</figcaption><a class="shot" href="1-leadlight/game-chart.html"><img src="1-leadlight/shots/chart-close.png" alt="The illuminated map closer in by day: outlined trees and a walled town, hatched hills, and a dotted road"></a></figure>
+      </div>
+      <div class="modecol">
+        <h3>Night</h3>
+        <div class="links">
+          <a class="btn first" href="1-leadlight/game-chart.html?theme=dark"><span>Illuminated map</span></a>
+          <a class="btn" href="1-leadlight/game-relief.html?theme=dark"><span>Relief map, to compare</span></a>
+        </div>
+        <figure><figcaption>The desk</figcaption><a class="shot" href="1-leadlight/game-chart.html?theme=dark"><img src="1-leadlight/shots/desk-chart-night.png" alt="Leadlight desk by night with the illuminated map: the sheet dimmed, each holding lit as if by candle"></a></figure>
+        <figure><figcaption>Closer in</figcaption><a class="shot" href="1-leadlight/game-chart.html?theme=dark"><img src="1-leadlight/shots/chart-close-night.png" alt="The illuminated map closer in by night: dark washes, glowing towns, and the amber march"></a></figure>
+      </div>
+    </div>
+  </section>
+
+  <h2 class="all">All three directions</h2>
+  <main class="dirs">
+    <article class="dir">
+      <h2><span class="num">#1</span>Leadlight</h2>
+      <p class="idea">The realm as a Gothic window: jewel colours held in black lead, with every province a pane of glass and the factions as lancet windows. By day the page is pale, clear glass, and by night the same window is lit from within on a dark page.</p>
+      <div class="links">
+        <a class="btn first" href="1-leadlight/site.html"><span>Marketing page</span></a>
+        <a class="btn" href="1-leadlight/game.html"><span>In the game</span></a>
+        <a class="btn" href="1-leadlight/parts.html"><span>Parts</span></a>
+      </div>
+      <dl>
+        <div><dt>Type</dt><dd>Grenze Gotisch for headings, Texturina for reading, Alegreya Sans for controls</dd></div>
+        <div><dt>Map</dt><dd>Panes of stained glass with terrain painted on, holdings as roundels</dd></div>
+        <div><dt>Strongest at</dt><dd>Atmosphere. The page looks like a world worth entering.</dd></div>
+        <div><dt>The risk</dt><dd>Blackletter is hard to read small, so it stays in titles and names and never sets body text.</dd></div>
+        <div><dt>Palette</dt><dd class="palette"><i style="--c:#e8edf1" title="Quarry, the page by day"></i><i style="--c:#121827" title="Lead"></i><i style="--c:#f0b429" title="Amber"></i><i style="--c:#c2262e" title="Ruby"></i><i style="--c:#1f8a5b" title="Emerald"></i><i style="--c:#2456cc" title="Cobalt"></i><i style="--c:#6b3fa0" title="Amethyst"></i></dd></div>
+      </dl>
+      <figure><figcaption>Marketing page</figcaption><a class="shot top" href="1-leadlight/site.html"><img src="1-leadlight/shots/site-1440.jpg" alt="Leadlight marketing page by day: blackletter title on a pale page beside a pointed window holding the map in coloured glass"></a></figure>
+      <figure><figcaption>In the game</figcaption><a class="shot" href="1-leadlight/game.html"><img src="1-leadlight/shots/desk.png" alt="Leadlight desk by day: the map as panes of coloured glass beside the turn report on a white sheet"></a></figure>
+      <figure><figcaption>Parts</figcaption><a class="shot top" href="1-leadlight/parts.html"><img src="1-leadlight/shots/parts-1440.jpg" alt="Leadlight parts sheet: colours, type, shields, buttons, and pills"></a></figure>
+      <p class="files">Screenshots: marketing <a href="1-leadlight/shots/site-1440.jpg">1440</a> and <a href="1-leadlight/shots/site-375.jpg">375</a>, game <a href="1-leadlight/shots/game-1440.jpg">1440</a> and <a href="1-leadlight/shots/game-375.jpg">375</a>, parts <a href="1-leadlight/shots/parts-1440.jpg">1440</a> and <a href="1-leadlight/shots/parts-375.jpg">375</a>. By night: marketing <a href="1-leadlight/shots/site-night-1440.jpg">1440</a> and <a href="1-leadlight/shots/site-night-375.jpg">375</a>, game <a href="1-leadlight/shots/game-night-1440.jpg">1440</a> and <a href="1-leadlight/shots/game-night-375.jpg">375</a>, parts <a href="1-leadlight/shots/parts-night-1440.jpg">1440</a> and <a href="1-leadlight/shots/parts-night-375.jpg">375</a></p>
+    </article>
+
+    <article class="dir">
+      <h2><span class="num">#2</span>Tincture</h2>
+      <p class="idea">Heraldry treated as a modern design system: two metals, four colours, hard black rules, and one grotesque set very heavy. The factions are the palette, and the map is a board of flat fields with one charge for each kind of land.</p>
+      <div class="links">
+        <a class="btn first" href="2-tincture/site.html"><span>Marketing page</span></a>
+        <a class="btn" href="2-tincture/game.html"><span>In the game</span></a>
+        <a class="btn" href="2-tincture/parts.html"><span>Parts</span></a>
+      </div>
+      <dl>
+        <div><dt>Type</dt><dd>Archivo in many widths and weights for everything, IBM Plex Mono for small labels</dd></div>
+        <div><dt>Map</dt><dd>Flat heraldic fields with a charge per terrain, holdings as squares in their faction's colour</dd></div>
+        <div><dt>Strongest at</dt><dd>Clarity at a glance. The system carries over to icons, tokens, and print without change.</dd></div>
+        <div><dt>The risk</dt><dd>Tincture reads as a contemporary board game more than an old realm, and has the least warmth of the three.</dd></div>
+        <div><dt>Palette</dt><dd class="palette"><i style="--c:#0c0c0e" title="Sable"></i><i style="--c:#ffffff" title="Argent"></i><i style="--c:#ffc21a" title="Or"></i><i style="--c:#e2231a" title="Gules"></i><i style="--c:#0c8a4d" title="Vert"></i><i style="--c:#1846d8" title="Azure"></i><i style="--c:#6d28b8" title="Purpure"></i></dd></div>
+      </dl>
+      <figure><figcaption>Marketing page</figcaption><a class="shot top" href="2-tincture/site.html"><img src="2-tincture/shots/site-1440.jpg" alt="Tincture marketing page: the title in very heavy black and red capitals above a map of flat coloured squares"></a></figure>
+      <figure><figcaption>In the game</figcaption><a class="shot" href="2-tincture/game.html"><img src="2-tincture/shots/desk.png" alt="Tincture desk: a map of flat heraldic fields beside the turn report in heavy black type on white"></a></figure>
+      <figure><figcaption>Parts</figcaption><a class="shot top" href="2-tincture/parts.html"><img src="2-tincture/shots/parts-1440.jpg" alt="Tincture parts sheet: colours, type, shields, buttons, and pills"></a></figure>
+      <p class="files">Screenshots: marketing <a href="2-tincture/shots/site-1440.jpg">1440</a> and <a href="2-tincture/shots/site-375.jpg">375</a>, game <a href="2-tincture/shots/game-1440.jpg">1440</a> and <a href="2-tincture/shots/game-375.jpg">375</a>, parts <a href="2-tincture/shots/parts-1440.jpg">1440</a> and <a href="2-tincture/shots/parts-375.jpg">375</a></p>
+    </article>
+
+    <article class="dir">
+      <h2><span class="num">#3</span>Postmark</h2>
+      <p class="idea">The game as the post that brings each turn: airmail edges, a stamp for each faction, postmarks for places, and forms filled in on a typewriter. The map is a surveyor's sheet, and the turn report is typed on green-bar printout paper.</p>
+      <div class="links">
+        <a class="btn first" href="3-postmark/site.html"><span>Marketing page</span></a>
+        <a class="btn" href="3-postmark/game.html"><span>In the game</span></a>
+        <a class="btn" href="3-postmark/parts.html"><span>Parts</span></a>
+      </div>
+      <dl>
+        <div><dt>Type</dt><dd>Besley for headings, Courier Prime for anything typed, Barlow Condensed for labels and stamps</dd></div>
+        <div><dt>Map</dt><dd>A survey sheet in one ink with pale washes, numbered edges, and holdings as postmarks</dd></div>
+        <div><dt>Strongest at</dt><dd>Identity. The look comes from the game's own hook, the courier, and no other fantasy game has it.</dd></div>
+        <div><dt>The risk</dt><dd>Little on the page says fantasy, so the writing has to carry the world.</dd></div>
+        <div><dt>Palette</dt><dd class="palette"><i style="--c:#16264a" title="Ink"></i><i style="--c:#fbfcfe" title="Bond paper"></i><i style="--c:#e9eff6" title="Airmail paper"></i><i style="--c:#d4392c" title="Airmail red"></i><i style="--c:#2a4fa8" title="Airmail blue"></i><i style="--c:#ffd84d" title="Express yellow"></i><i style="--c:#dff0e1" title="Green bar"></i></dd></div>
+      </dl>
+      <figure><figcaption>Marketing page</figcaption><a class="shot top" href="3-postmark/site.html"><img src="3-postmark/shots/site-1440.jpg" alt="Postmark marketing page: the hero as an airmail envelope with faction stamps, a postmark, and an address"></a></figure>
+      <figure><figcaption>In the game</figcaption><a class="shot" href="3-postmark/game.html"><img src="3-postmark/shots/desk.png" alt="Postmark desk: a survey sheet map beside the turn report typed on green-bar paper"></a></figure>
+      <figure><figcaption>Parts</figcaption><a class="shot top" href="3-postmark/parts.html"><img src="3-postmark/shots/parts-1440.jpg" alt="Postmark parts sheet: colours, type, stamps, postmarks, buttons, and pills"></a></figure>
+      <p class="files">Screenshots: marketing <a href="3-postmark/shots/site-1440.jpg">1440</a> and <a href="3-postmark/shots/site-375.jpg">375</a>, game <a href="3-postmark/shots/game-1440.jpg">1440</a> and <a href="3-postmark/shots/game-375.jpg">375</a>, parts <a href="3-postmark/shots/parts-1440.jpg">1440</a> and <a href="3-postmark/shots/parts-375.jpg">375</a></p>
+    </article>
+  </main>
+
+  <footer>
+    <p>Every font is under the SIL Open Font License and loads from Google Fonts, so the pages need a network connection to show their type. The screenshots show each page with its fonts loaded, at 1440 and 375 pixels wide.</p>
+    <p>All maps, shields, stamps, and ornaments are SVG and CSS drawn for this exploration. The map in each direction is the same region, Thornwold, as House Corvane knows it on turn 23.</p>
+  </footer>
+</div>
+</body>
+</html>

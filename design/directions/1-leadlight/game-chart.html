@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leadlight: the illuminated map</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<div class="dirbar"><b>Direction 1 · Leadlight</b><a href="../index.html">All three directions</a><a href="site.html">Marketing page</a><a href="game.html">In the game</a><a href="game-relief.html">Relief map</a><a class="here" href="game-chart.html">Illuminated map</a><a href="parts.html">Parts</a><span class="mode" role="group" aria-label="Day or night"><button class="modebtn" type="button" data-set="light"><span data-cap>Day</span></button><button class="modebtn" type="button" data-set="dark"><span data-cap>Night</span></button></span></div>
+
+<div class="desk" data-shot="desk-chart">
+  <div class="top" data-fill="topbar"></div>
+  <div class="main">
+    <div class="map land">
+      <div class="relief" data-style="chart" data-pitch="47" data-shift="0.03"></div>
+      <div class="map-hover"><span class="t">Hills at 39,31 · Thornwold</span></div>
+      <div class="map-tools"><button class="btn small" type="button"><span>+</span></button><button class="btn small" type="button"><span>−</span></button><button class="btn small" type="button"><span>Home</span></button></div>
+      <div class="play">
+        <div><b>Watch the month · 3 of 8</b><span class="line">Corvane host marches from Ashmouth into the hills at 40,31.</span></div>
+        <button class="btn small" type="button"><span>Skip</span></button>
+        <div class="bar"><i></i></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="tabs" data-fill="tabs"></div>
+      <div class="reportbar" data-fill="reportbar"></div>
+      <div class="tabbody"><article class="paper" data-fill="report"></article></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section>
+    <div class="eyebrow">A second variation on the map</div>
+    <h2>An old map with real height</h2>
+    <p class="sub">This one sits between the glass map and the relief. The land keeps its height, its trees, and its towns, and it is painted the way an old map is: pigment laid thin over vellum, the shaded sides of the hills hatched in ink, every hill and roof outlined, lines along the shore, and bare vellum where your house has not been.</p>
+    <figure>
+    <div class="landview" data-shot="chart-close"><div class="relief" data-style="chart" data-pitch="34" data-zoom="2.3" data-target="6.6,4.9"></div></div>
+    <figcaption>Ashmouth and the road to Redmarch, closer. Drag either map to turn it; the compass rose turns with the land.</figcaption>
+    </figure>
+    <div class="notes">
+      <div class="note"><h3>What is drawn</h3><p>The colours are the pigments of an illuminated page, and they are the Leadlight glass colours too: lapis for the sea, green for the woods, gold for your own holdings, red for a rival's banner. Ink does the rest.</p></div>
+      <div class="note"><h3>What moves</h3><p>The shore lines creep outward, small waves are redrawn on the sea, a ship rides at anchor, cloud shadows pass over the sheet, banners stir, and the march runs along its road. By night the map is read by candle and the hearths glow.</p></div>
+      <div class="note"><h3>What it costs</h3><p>The same as the relief map: WebGL 2, and a little more of the machine than the glass map. Where WebGL is missing the glass map stands in, and with reduced motion set the sheet holds still.</p></div>
+    </div>
+  </section>
+  <footer><p>Leadlight, one of three directions for The Realm of Lewilyn. Exploration only; the live game is unchanged.</p></footer>
+</div>
+
+<script src="../shared/realm-data.js"></script>
+<script src="../shared/content.js"></script>
+<script src="kit.js"></script>
+<script src="relief.js"></script>
+</body>
+</html>

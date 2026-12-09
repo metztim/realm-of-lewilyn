@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postmark: in the game</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Besley:ital,wght@0,400..900;1,400..900&family=Courier+Prime:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="dirbar"><b>Direction 3 · Postmark</b><a href="../index.html">All three directions</a><a href="site.html">Marketing page</a><a class="here" href="game.html">In the game</a><a href="parts.html">Parts</a></div>
+
+<div class="desk" id="desk">
+  <div class="stripe"></div>
+  <div class="top" data-fill="topbar"></div>
+  <div class="main">
+    <div class="map">
+      <div class="realm-map"></div>
+      <div class="map-hover"><span class="t">Hills at 39,31 · Thornwold</span></div>
+      <div class="map-tools"><button class="btn small" type="button"><span>+</span></button><button class="btn small" type="button"><span>−</span></button><button class="btn small" type="button"><span>Home</span></button></div>
+      <div class="play">
+        <div><b>Watch the month · 3 of 8</b><span class="line">Corvane host marches from Ashmouth into the hills at 40,31.</span></div>
+        <button class="btn small" type="button"><span>Skip</span></button>
+        <div class="track"><i></i></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="tabs" data-fill="tabs"></div>
+      <div class="reportbar" data-fill="reportbar"></div>
+      <div class="tabbody"><article class="paper" data-fill="report"></article></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section>
+    <div class="eyebrow">Close-ups</div>
+    <h2>At the orders desk</h2>
+    <p class="sub">Orders are forms, filled in on a typewriter. Every field is a box with its label in the corner, and a choice is a ticked square, so a turn feels like paperwork you are glad to do.</p>
+    <div class="closeups">
+      <div class="cu"><div class="cu-tag">The orders desk<i>Form V1</i></div><div class="composer" data-fill="orderform"></div></div>
+      <div class="cu"><div class="cu-tag">Orders<i>Sheet 23</i></div><div class="sheet" data-fill="sheet"></div></div>
+      <div class="cu"><div class="cu-tag">Holdings<i>Record F244</i></div><div class="holding" data-fill="holding"></div></div>
+      <div class="cu proclaim"><div class="cu-tag">Heralds</div><div class="contest" data-fill="contest"></div></div>
+    </div>
+  </section>
+  <footer><p>Postmark, one of three directions for The Realm of Lewilyn. Exploration only; the live game is unchanged.</p></footer>
+</div>
+
+<script src="../shared/realm-data.js"></script>
+<script src="../shared/content.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>

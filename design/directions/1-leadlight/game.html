@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leadlight: in the game</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<script src="theme.js"></script>
+</head>
+<body>
+<div class="dirbar"><b>Direction 1 · Leadlight</b><a href="../index.html">All three directions</a><a href="site.html">Marketing page</a><a class="here" href="game.html">In the game</a><a href="game-relief.html">Relief map</a><a href="game-chart.html">Illuminated map</a><a href="parts.html">Parts</a><span class="mode" role="group" aria-label="Day or night"><button class="modebtn" type="button" data-set="light"><span data-cap>Day</span></button><button class="modebtn" type="button" data-set="dark"><span data-cap>Night</span></button></span></div>
+
+<div class="desk" id="desk">
+  <div class="top" data-fill="topbar"></div>
+  <div class="main">
+    <div class="map">
+      <div class="realm-map"></div>
+      <div class="map-hover"><span class="t">Hills at 39,31 · Thornwold</span></div>
+      <div class="map-tools"><button class="btn small" type="button"><span>+</span></button><button class="btn small" type="button"><span>−</span></button><button class="btn small" type="button"><span>Home</span></button></div>
+      <div class="play">
+        <div><b>Watch the month · 3 of 8</b><span class="line">Corvane host marches from Ashmouth into the hills at 40,31.</span></div>
+        <button class="btn small" type="button"><span>Skip</span></button>
+        <div class="bar"><i></i></div>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="tabs" data-fill="tabs"></div>
+      <div class="reportbar" data-fill="reportbar"></div>
+      <div class="tabbody"><article class="paper" data-fill="report"></article></div>
+    </div>
+  </div>
+</div>
+
+<div class="wrap">
+  <section>
+    <div class="eyebrow">Close-ups</div>
+    <h2>At the orders desk</h2>
+    <p class="sub">The working panels are plain glass set in lead, so the map stays the most colourful thing on the screen. Amber marks the one thing to do next.</p>
+    <div class="closeups">
+      <div class="cu"><div class="cu-tag">The orders desk</div><div class="composer" data-fill="orderform"></div></div>
+      <div class="cu"><div class="cu-tag">Orders</div><div class="sheet" data-fill="sheet"></div></div>
+      <div class="cu"><div class="cu-tag">Holdings</div><div class="holding" data-fill="holding"></div></div>
+      <div class="cu proclaim"><div class="cu-tag">Heralds</div><div class="contest" data-fill="contest"></div></div>
+    </div>
+  </section>
+  <footer><p>Leadlight, one of three directions for The Realm of Lewilyn. Exploration only; the live game is unchanged.</p></footer>
+</div>
+
+<script src="../shared/realm-data.js"></script>
+<script src="../shared/content.js"></script>
+<script src="kit.js"></script>
+</body>
+</html>
