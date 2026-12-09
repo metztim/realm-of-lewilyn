@@ -144,6 +144,9 @@ figcaption { text-align: center; font-size: 14.500px; color: var(--soft); margin
 .pic { border: 3px solid var(--lead); overflow: hidden; box-shadow: var(--shot-shadow); background: var(--vault); }
 .pic.tall { max-height: 520px; }
 .pic img { width: 100%; }
+.pic img, .shot { display: block; height: auto; }
+.wide { margin-top: 44px; }
+.trio { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 30px; }
 
 .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-top: 44px; }
 .cards.three { grid-template-columns: repeat(3, 1fr); }
@@ -217,6 +220,8 @@ footer p { margin: 0 0 6px; }
   .power { min-height: 340px; padding: 84px 12px 22px; }
   .power h3 { font-size: 22px; }
   .cards, .cards.three { grid-template-columns: 1fr; }
+  .trio { grid-template-columns: 1fr; gap: 26px; }
+  .wide { margin-top: 32px; }
   .row { margin-top: 44px; }
   .row h3 { font-size: 24px; }
   .world .btn { width: 100%; }
@@ -277,8 +282,8 @@ footer p { margin: 0 0 6px; }
   </header>
 
   <figure>
-    <img class="shot" src="img/desk.jpg" width="1440" height="900" alt="The game's desk after two years of play: on the left the known land in relief, with towns, a lake, forest, and mountains rising out of mist, and on the right the turn report for House Corvane.">
-    <figcaption>The desk, two years in: the land as your house knows it, and the report the courier brought back.</figcaption>
+    <img class="shot" src="img/desk.jpg" width="1440" height="900" alt="The game's desk in a house's third year: on the left the roster of its town, host, and six characters, in the middle the known land in relief, with towns, a lake, forest, and mountains rising out of mist, and on the right the turn report for House Corvane.">
+    <figcaption>The desk in the third year: the land as your house knows it, and the report the courier brought back.</figcaption>
   </figure>
 
   <section class="center">
@@ -291,6 +296,33 @@ footer p { margin: 0 0 6px; }
       <div class="fact"><b>2</b><span>turns a week on a server</span></div>
       <div class="fact"><b>4</b><span>kinds of house to play</span></div>
       <div class="fact"><b>0</b><span>last turns in a living world</span></div>
+    </div>
+  </section>
+
+  <section id="look">
+    <div class="center">
+      <div class="rule"><i></i></div>
+      <div class="eyebrow">The picture</div>
+      <h2>Your house, drawn and moving</h2>
+      <p class="sub">Every holding, host, and character is a place you can look into. Smoke rises from the chimneys, flags turn in the wind, and people walk to their trades. Click the mine, the walls, or the market, and the orders for that part of the town open beside it.</p>
+    </div>
+    <figure class="wide">
+      <img class="shot" src="img/town.jpg" width="1440" height="900" loading="lazy" alt="The town of Oakdale drawn from above at an angle: houses and workshops inside stone walls with towers and a gate, and around it the mine, the woods, the quarry, the fields with a mill, and the pasture, each with its share of the people. Beside the picture, the town's people, prosperity, food, trades, and stores.">
+      <figcaption>Oakdale, a town of 4,320: every trade has its place in the picture, and each place takes its orders.</figcaption>
+    </figure>
+    <div class="trio">
+      <figure>
+        <div class="pic"><img src="img/hall.jpg" width="734" height="846" loading="lazy" alt="The great hall of House Corvane: the head of the house before the high seat, five of the court standing below in the dress of marshal, steward, priest, mage, and scout, the banners of the five factions on the wall, and chests of crowns."></div>
+        <figcaption>The great hall: your court, the factions' banners, and the treasury.</figcaption>
+      </figure>
+      <figure>
+        <div class="pic"><img src="img/battle.jpg" width="734" height="846" loading="lazy" alt="The storming of Caer Vannoch: two companies of House Corvane before a stone wall with a gate and towers, the defenders behind it, and under the picture the line that tells how the field was held."></div>
+        <figcaption>A battle, played back round by round.</figcaption>
+      </figure>
+      <figure>
+        <div class="pic"><img src="img/person.jpg" width="734" height="846" loading="lazy" alt="Rosawyn the Lame, head of House Corvane, standing crowned in the hall under the house's banner, with candles on the table for the actions left this month and, beside the picture, combat, tactics, influence, and skills."></div>
+        <figcaption>A character in the hall, with a candle for each action left.</figcaption>
+      </figure>
     </div>
   </section>
 
@@ -364,17 +396,17 @@ footer p { margin: 0 0 6px; }
         <p>Every month your house gets its own written report: the treasury, each holding, each force, battles round by round, what your scouts sighted, what your faction's council decided, and the tidings of the realm.</p>
         <p>It tells you only what your house could know. The rest you learn by scouting, rumor, and letters.</p>
       </div>
-      <div class="pic tall"><img src="img/report.png" width="605" height="846" loading="lazy" alt="A turn report for House Corvane, two years in: the state of the house, with its town, its host in the field, and its characters."></div>
+      <div class="pic tall"><img src="img/report.png" width="490" height="846" loading="lazy" alt="A turn report for House Corvane in its third year: the state of the house, with its town, its host in the field, and its characters."></div>
     </div>
 
     <div class="row flip">
       <div class="text">
         <div class="badge"><span>2</span></div>
         <h3>Give your house its orders</h3>
-        <p>Set what your towns grow and forge, raise walls, muster and drill soldiers, send characters to study, parley, spy, or cast, trade at market, and plot marches across the map.</p>
+        <p>Set what your towns grow and forge, raise walls, muster and drill soldiers, send characters to study, parley, spy, or cast, trade at market, and plot marches across the map. You give most orders in the picture itself: open a town, a host, or a character, and the orders they can take stand beside the picture.</p>
         <p>An order that cannot be carried out is not refused at the desk. It fails in the field, and the next report says why.</p>
       </div>
-      <div class="pic tall"><img src="img/holdings.png" width="605" height="846" loading="lazy" alt="The holdings of a house: the town of Oakdale with its people, prosperity, workshops, stores, market prices, and garrison of militia, swordsmen, and riders."></div>
+      <div class="pic"><img src="img/host.jpg" width="734" height="846" loading="lazy" alt="The host of House Corvane drawn up on its field: a company of spearmen in the front line behind a row of stakes, open places for more companies and a reserve, the commander's pavilion, and the camp with its tents, fire, and wagon."></div>
     </div>
 
     <div class="row">
@@ -384,7 +416,7 @@ footer p { margin: 0 0 6px; }
         <p>The courier rides at its hour and waits for no house. When it returns, the month plays back on the map: the marches your house made or witnessed, then each battle, capture, and cleared lair in turn.</p>
         <p>Prefer paper? Print the turn packet, with the map, your forces, and an order sheet, and plan away from the screen.</p>
       </div>
-      <div class="pic"><img src="img/play.jpg" width="835" height="846" loading="lazy" alt="The month played back on the map: a march drawn across the forest below the Seat of Caer Vannoch, with the playback bar underneath."></div>
+      <div class="pic"><img src="img/play.jpg" width="734" height="846" loading="lazy" alt="The month played back on the map: a battle marked at the Seat of Caer Vannoch in the north, with the line that tells it and the playback bar underneath."></div>
     </div>
   </section>
 
@@ -402,7 +434,7 @@ footer p { margin: 0 0 6px; }
         <h3>Every year is reckoned</h3>
         <p>At the year's end the heralds count every house four ways (realm, arms, deeds, and trade), name the first in each, and write the year into the annals. Then the count begins again.</p>
       </div>
-      <div class="pic"><img src="img/map.jpg" width="835" height="846" loading="lazy" alt="A house's known world: the land it has mapped, from its town of Oakdale to the Seat of Caer Vannoch, and mist where nobody of the house has been."></div>
+      <div class="pic"><img src="img/map.jpg" width="734" height="810" loading="lazy" alt="A house's known world: the land it has mapped, from its town of Oakdale to the Seat of Caer Vannoch, and mist where nobody of the house has been."></div>
     </div>
     <div class="row">
       <div class="text">
@@ -410,7 +442,7 @@ footer p { margin: 0 0 6px; }
         <p>The heralds proclaim hunts, crusades against the Ashen Host, fairs, tourneys, and wagers. Each one opens, runs a few months, and ends with a victor and a purse. Pledge to the ones you like, ignore the rest, or proclaim one of your own.</p>
         <p>So an endless game still gives you something to win this season.</p>
       </div>
-      <div class="pic tall"><img src="img/heralds.png" width="605" height="846" loading="lazy" alt="The heralds' page: the Great Hunt of Caer Vannoch, lately ended, and the year so far, counted by realm, arms, deeds, trade, and travels."></div>
+      <div class="pic tall"><img src="img/heralds.png" width="490" height="846" loading="lazy" alt="The heralds' page: the Midsummer Passage of Arms at Caer Vannoch, a tourney open for pledges with its place, purse, and closing month, and below it the contest lately ended."></div>
     </div>
   </section>
 
