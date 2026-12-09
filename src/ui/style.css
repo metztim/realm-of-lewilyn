@@ -119,6 +119,7 @@ input[type="range"], .check input { accent-color: var(--amber); }
 @media (max-width: 1920px) { .top .brand { display: none; } }
 @media (max-width: 1700px) { .top .wide { display: none; } .top { gap: 16px; } }
 @media (max-width: 1400px) { .top .mid { display: none; } }
+@media (max-width: 1180px) { .top { height: auto; min-height: 54px; flex-wrap: wrap; row-gap: 10px; padding: 9px 16px; } }
 .top .btn { height: 36px; flex-shrink: 0; }
 .main { flex: 1; display: flex; min-height: 0; }
 .panel { width: clamp(500px, 42vw, 700px); display: flex; flex-direction: column; background: var(--panel-bg); border-left: 3px solid var(--lead); min-height: 0; }
