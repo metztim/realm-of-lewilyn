@@ -4,7 +4,7 @@ A turn-based strategy game for the desktop, played by courier. You write a month
 
 There are two kinds of game. A closed chronicle has twelve houses, a last turn, and a winner; you play it alone against eleven houses run by the computer, or with up to eleven other people. A living world has no last turn: it keeps running on a game server, anyone can join at any time, and the map grows by a region for every house that settles. You can also keep a living world on your own computer and play it alone.
 
-The game is an original design inspired by the play-by-mail game Legends (Midnight Games, later Harlequin Games). It borrows the structure that made that game deep, and none of its names, setting, text, or art.
+The game is an original design in the play-by-mail tradition, inspired by the game Legends. It is not affiliated with that game or its publishers and uses none of its names, setting, text, or art.
 
 ## Running the game
 
@@ -125,18 +125,11 @@ An order that cannot be carried out is not refused at the desk. It fails in the 
 - **Company:** seven gifted characters and a hamlet. Lives by lairs, deeds, and covert work.
 - **Hero:** a band of four with no hall and no land, only in a living world. It cannot conquer or sway a holding. It lives by bounties (C22), single combat (C23), service for pay at a settlement's gate (M12), lairs, and contests, and it travels farther than any house.
 
-## What comes from Legends, and what does not
+## Design
 
-Taken as structure, from the Legends rulebook and the Harlequin Games site:
+The game follows the play-by-mail tradition: orders are written in advance and carried out for every house at once in fixed phases, a turn is a long written report, and an order that cannot be carried out fails in the field instead of at the desk.
 
-- Orders written in advance and resolved for everyone at once, in fixed phases, with character and military orders before or after movement.
-- The pieces: characters, forces, holdings with guilds and markets, on a grid of provinces.
-- Forces with eight battle slots (a front line of five, a reserve of three) and an overall commander, a set retreat threshold, and standing encounter orders.
-- One military order per force per turn, movement points with terrain costs, and routes plotted province by province.
-- A population split among trades, a harvest that follows the seasons, and wares worth more the farther they travel.
-- Deeds that only a limited number of characters can claim, chances given in words, and long written reports.
-
-Original to this game: the setting, factions, peoples, names, deeds, spells, items, map generator, combat formulas, economy, computer-run houses, the faction council that votes on war and peace, the waiting courier, the stewards who keep an absent player's house, the candle, the living world with its regions, yearly reckoning, and contests, the hero band, the hidden almanac, the playback of the month, and the turn packet.
+Everything in it was made for this game: the setting, factions, peoples, names, orders, deeds, spells, items, map generator, combat formulas, economy, computer-run houses, the faction council that votes on war and peace, the waiting courier, the stewards who keep an absent player's house, the candle, the living world with its regions, yearly reckoning, and contests, the hero band, the hidden almanac, the playback of the month, and the turn packet.
 
 ## Layout of the code
 
@@ -169,8 +162,6 @@ Original to this game: the setting, factions, peoples, names, deeds, spells, ite
 - The Mac app is built for Apple silicon and is unsigned.
 - The interface is laid out for a desktop window. A phone gets a stacked layout that suits reading the report, watching the playback, letters, contests, sealing, and small changes to orders. Writing a full turn is easier on a desktop or tablet.
 
-## Sources
+## License
 
-- [Legends (play-by-mail game), Wikipedia](https://en.wikipedia.org/wiki/Legends_(play-by-mail_game))
-- [Harlequin Games](https://www.harlequingames.com/), including its [rules](https://www.harlequingames.com/rules/), [modules](https://www.harlequingames.com/modules/), and [advice](https://www.harlequingames.com/advice/) pages
-- [Legends rulebook, version 2.7.12 (PDF)](https://www.harlequingames.com//wp-content/uploads/legends2.7.12.pdf)
+MIT. See [LICENSE](LICENSE).
