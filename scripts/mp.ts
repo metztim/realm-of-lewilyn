@@ -11,7 +11,7 @@ import type { Full, GameInfo, Joined, Letter, Status } from '../src/net/protocol
 // Run with: npm run test:mp
 
 let clock = Date.UTC(2027, 0, 4, 12, 0, 0);
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sealed-mp-'));
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'lewilyn-mp-'));
 let srv = createServer({ dir, quiet: true, now: () => clock });
 let base = '';
 let failed = 0, passed = 0;
@@ -259,6 +259,21 @@ async function main() {
     ok(again.info.turn === 28 && again.info.world && again.view!.world!.regions.length === 5, 'the world is as it was after a restart');
     const hero2 = await call('POST', '/api/games', undefined, { ...mkClosed(), arch: 'hero' });
     ok(hero2.code === 400, 'a band without a hall is refused in a closed chronicle');
+    // a world opened with no founder: the stewards keep it until someone comes, and the first comer hosts it
+    const fresh = await call<{ id: string; token: string }>('POST', '/api/games', undefined, { name: 'Open country', world: true, unfounded: true, days: [1, 4], hour: 21, tzOffset: -420, player: '', house: '', faction: 0, arch: '' });
+    ok(fresh.code === 200 && fresh.data.token === '', 'a living world can be opened with no founder');
+    let oi = await call<any>('GET', `/api/games/${fresh.data.id}`);
+    ok(oi.data.status === 'running' && oi.data.seats.length === 0 && oi.data.regions === 4, 'it runs with no desk in it');
+    clock = oi.data.nextAt + 1000; srv.tick();
+    oi = await call<any>('GET', `/api/games/${fresh.data.id}`);
+    ok(oi.data.turn === 2, 'the courier rides in a world with no desks');
+    ok(fs.readdirSync(path.join(dir, 'months')).some(f => f.startsWith(fresh.data.id + '.00001.')), 'the month before the ride is kept');
+    const first = await call<{ id: string; token: string }>('POST', `/api/games/${fresh.data.id}/join`, undefined, { player: 'Tam', house: 'Corvane', faction: 2, arch: 'captain' });
+    const second = await call<{ id: string; token: string }>('POST', `/api/games/${fresh.data.id}/join`, undefined, { player: 'Una', house: 'Brightwater', faction: 3, arch: 'warden' });
+    const fs1 = await full(fresh.data.id, first.data.token), fs2 = await full(fresh.data.id, second.data.token);
+    ok(fs1.info.seats[fs1.seat].host && !fs2.info.seats[fs2.seat].host, 'the first to found a house there becomes the host');
+    ok(fs1.view!.pos[fs1.you].reports.length > 0, 'the newcomer has a first report');
+    ok(typeof fs1.build === 'string', 'a desk is told which build the server hands out');
   }
 
   await srv.close();

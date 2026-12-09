@@ -218,7 +218,7 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
     <div class="menu">
       <div class="menu-inner">
         <header>
-          <h1>Sealed Orders</h1>
+          <h1>The Realm of Lewilyn</h1>
           <p class="lede">A strategy game played by courier. Write a month of orders for your house, seal them, and read what came of it when the courier returns: tomorrow, or next week. One sitting a turn. Play a closed chronicle of twelve houses, or settle in a living world that has no last turn and grows with every house that joins it.</p>
         </header>
         {((list && list.length > 0) || held.length > 0) && (
@@ -284,7 +284,7 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
             {shared && !world && pace > 0 && (
               <label class="check"><input type="checkbox" checked={early} onChange={e => setEarly((e.target as HTMLInputElement).checked)} /><span>Let the courier leave early when every desk has sealed. <span class="muted">Faster, but the pace is then set by the quickest table, and the slow turns are the point.</span></span></label>)}
             {!world && <div class="row start"><span class="lbl">Length</span>
-              <div class="choices three">{[[24, 'Two years of the Reach'], [36, 'Three years'], [60, 'Five years']].map(([t, l]) => (
+              <div class="choices three">{[[24, 'Two years of the Realm'], [36, 'Three years'], [60, 'Five years']].map(([t, l]) => (
                 <button type="button" key={t} class={`choice ${turns === t ? 'on' : ''}`} onClick={() => setTurns(t as number)}><b>{t} turns</b><span>{l}. At this pace: {span(t as number, pace)}.</span></button>))}
               </div>
             </div>}

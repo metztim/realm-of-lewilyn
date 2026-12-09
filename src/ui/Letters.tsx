@@ -18,7 +18,7 @@ export function DeskPill(p: { s: SeatInfo; running: boolean }) {
 
 function who(g: Game, l: Letter, me: number): string {
   const from = l.from === me ? 'You' : g.pos[l.from]?.name || 'A house';
-  const to = l.scope === 'all' ? 'all the Reach' : l.scope === 'faction' ? `the ${FACTIONS[g.pos[l.from]?.faction || 0]?.name.slice(4) || 'faction'}` : l.to.map(p => (p === me ? 'you' : g.pos[p]?.name || 'a house')).join(', ');
+  const to = l.scope === 'all' ? 'all the Realm' : l.scope === 'faction' ? `the ${FACTIONS[g.pos[l.from]?.faction || 0]?.name.slice(4) || 'faction'}` : l.to.map(p => (p === me ? 'you' : g.pos[p]?.name || 'a house')).join(', ');
   return `${from} to ${to}`;
 }
 
@@ -111,7 +111,7 @@ export function LettersTab() {
         <input type="text" readOnly value={seatKey(net.seat)} onFocus={e => (e.target as HTMLInputElement).select()} />
         <Btn small onClick={async () => { try { await navigator.clipboard.writeText(seatKey(net.seat)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setErr('Select the key and copy it by hand.'); } }}>{copied ? 'Copied' : 'Copy'}</Btn>
       </div>
-      <p class="muted small">The key is your seat. Paste it into Sealed Orders on another computer to sit down there. Anyone who has it can write your orders, so keep it to yourself.</p>
+      <p class="muted small">The key is your seat. Paste it into The Realm of Lewilyn on another computer to sit down there. Anyone who has it can write your orders, so keep it to yourself.</p>
       <div class="actions">
         <Twice label="Leave this chronicle" sure="Leave for good: stewards take the house" onDo={run(net.leave)} />
       </div>

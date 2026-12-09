@@ -60,12 +60,26 @@ export function createServer(opts: ServerOpts) {
   const rooms = new Map<string, Room>();
   const log = (...a: unknown[]) => { if (!opts.quiet) console.log(new Date().toISOString(), ...a); };
   fs.mkdirSync(opts.dir, { recursive: true });
+  // The build a browser was handed. A desk that sees it change knows the game was improved and asks for a reload.
+  let build = '';
+  try { if (opts.dist) build = sha(fs.readFileSync(path.join(opts.dist, 'index.html'), 'utf8')).slice(0, 12); } catch { /* no built game here */ }
 
   // ------------------------------------------------------------ keeping
   const file = (id: string, kind: 'meta' | 'game') => path.join(opts.dir, `${id}.${kind}.json`);
   const put = (f: string, data: unknown) => { const tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(data)); fs.renameSync(tmp, f); };
   const saveMeta = (r: Room) => put(file(r.meta.id, 'meta'), r.meta);
   const saveGame = (r: Room) => { if (r.game) put(file(r.meta.id, 'game'), r.game); };
+  // Every month is also kept on its own before the courier rides, so a turn that goes wrong can be taken back. The last KEEP months stay.
+  const KEEP = 24, backDir = path.join(opts.dir, 'months');
+  function keepMonth(r: Room) {
+    try {
+      fs.mkdirSync(backDir, { recursive: true });
+      const id = r.meta.id, turn = r.game!.turn;
+      fs.writeFileSync(path.join(backDir, `${id}.${String(turn).padStart(5, '0')}.json.gz`), zlib.gzipSync(JSON.stringify({ meta: r.meta, game: r.game })));
+      const mine = fs.readdirSync(backDir).filter(f => f.startsWith(id + '.')).sort();
+      for (const f of mine.slice(0, Math.max(0, mine.length - KEEP))) fs.rmSync(path.join(backDir, f), { force: true });
+    } catch (e) { log('could not keep the month', r.meta.id, String(e)); }
+  }
   for (const f of fs.readdirSync(opts.dir)) {
     const m = /^([A-Z0-9]{6})\.meta\.json$/.exec(f); if (!m) continue;
     try {
@@ -98,7 +112,7 @@ export function createServer(opts: ServerOpts) {
     const mine = g.pos[s.pos].faction;
     return r.meta.letters.filter(l => l.from === s.pos || l.scope === 'all' || (l.scope === 'faction' && g.pos[l.from]?.faction === mine) || (l.scope === 'house' && l.to.includes(s.pos)));
   };
-  const status = (r: Room, s: Seat): Status => ({ info: info(r), stamp: r.meta.stamp, letters: mailFor(r, s).length, you: s.pos, seat: r.meta.seats.indexOf(s) });
+  const status = (r: Room, s: Seat): Status => ({ info: info(r), stamp: r.meta.stamp, letters: mailFor(r, s).length, you: s.pos, seat: r.meta.seats.indexOf(s), build });
   const deskOf = (r: Room, s: Seat): Desk => ({ turn: r.game ? r.game.turn : 0, orders: s.orders, sealed: s.sealed, spent: s.spent, budgetMin: s.budgetMin, regent: s.regent });
   const full = (r: Room, s: Seat): Full => {
     let view: Game | null = null;
@@ -115,6 +129,7 @@ export function createServer(opts: ServerOpts) {
   const desks = (r: Room) => r.meta.seats.filter(s => s.pos && r.game!.pos[s.pos].kind === 'player' && r.game!.pos[s.pos].alive);
   function ride(r: Room, why: string) {
     const m = r.meta, g = r.game!;
+    keepMonth(r);
     for (const s of m.seats) {
       const P = g.pos[s.pos]; if (!P || P.kind !== 'player') continue;
       const wrote = s.orders.length > 0 || s.sealed;
@@ -184,7 +199,7 @@ export function createServer(opts: ServerOpts) {
   type Req = { method: string; parts: string[]; body: any; token: string };
   function api(q: Req): unknown {
     const [, , id, verb] = q.parts;               // api / games / :id / :verb
-    if (q.parts.length === 1) return { name: 'Sealed Orders', version: PROTOCOL, needsKey: !!opts.adminKey, games: rooms.size } satisfies ServerInfo;
+    if (q.parts.length === 1) return { name: 'The Realm of Lewilyn', version: PROTOCOL, needsKey: !!opts.adminKey, games: rooms.size, build } satisfies ServerInfo;
     if (q.parts[1] !== 'games') refuse(404, 'No such thing here.');
 
     if (!id) {
@@ -198,13 +213,21 @@ export function createServer(opts: ServerOpts) {
       const cadenceH = days.length ? 84 : [0, 24, 72, 168].includes(+b.cadenceH) ? +b.cadenceH : 24;
       const maxTurns = world ? 0 : [24, 36, 60].includes(+b.maxTurns) ? +b.maxTurns : 36;
       const meta: Meta = {
-        id: newId(), name: clean(b.name, 50) || 'A chronicle of the Reach', created: now(), status: 'lobby',
+        id: newId(), name: clean(b.name, 50) || 'A chronicle of Lewilyn', created: now(), status: 'lobby',
         cadenceH, maxTurns, early: !!b.early, paused: false,
         hour: Math.min(23, Math.max(0, Math.floor(+b.hour) || 0)), tzOffset: Math.min(840, Math.max(-840, Math.floor(+b.tzOffset) || 0)),
         word: b.word ? sha(clean(b.word, 60)) : '', seed: (Math.floor(+b.seed!) || crypto.randomInt(1, 2 ** 31 - 1)) | 0,
         nextAt: 0, stamp: 1, seats: [], letters: [], nextLetter: 1, world, days,
       };
       const r: Room = { meta, game: null };
+      if (world && b.unfounded) {
+        // A world opened for others: the stewards keep its first houses, and the first person to found a house there becomes its host.
+        const g = createWorld({ seed: meta.seed, name: meta.name, cadenceH }, now());
+        r.game = g; meta.status = 'running'; meta.nextAt = courierAfter(now(), cadenceH, meta.hour, meta.tzOffset, days);
+        rooms.set(meta.id, r); saveGame(r); saveMeta(r);
+        log('created', meta.id, meta.name, 'a living world with no founder');
+        return { id: meta.id, token: '' } satisfies Joined;
+      }
       const { seat, token } = seatFor(r, b, true);
       lobbySeat(r, seat, b);
       meta.seats.push(seat); rooms.set(meta.id, r);
@@ -226,7 +249,7 @@ export function createServer(opts: ServerOpts) {
     if (verb === 'join' && q.method === 'POST') {
       if (m.word && sha(clean(q.body.word, 60)) !== m.word) refuse(403, 'That is not the word for this chronicle.');
       if (m.status === 'over') refuse(409, 'This chronicle has closed.');
-      const { seat, token } = seatFor(r, q.body, false);
+      const { seat, token } = seatFor(r, q.body, !m.seats.some(x => x.host));
       if (m.status === 'lobby') {
         if (m.seats.length >= 12) refuse(409, 'Every house is taken.');
         lobbySeat(r, seat, q.body as JoinLobby);

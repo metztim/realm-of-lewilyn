@@ -5,7 +5,7 @@ import { mapImage } from './Map';
 import { turnLine } from './store';
 
 /** Asks for the turn packet to be printed. The packet listens for it. */
-export const printPacket = () => window.dispatchEvent(new Event('sealed-packet'));
+export const printPacket = () => window.dispatchEvent(new Event('lewilyn-packet'));
 
 const say = (p: Record<string, any>) => Object.entries(p).filter(([, v]) => v !== '' && v != null).map(([k, v]) => `${k} ${Array.isArray(v) ? v.join(',') : v}`).join('; ');
 
@@ -20,8 +20,8 @@ export function Packet() {
   useEffect(() => {
     const go = () => { setMap(mapImage(ui)); setOn(true); };
     const done = () => { document.body.classList.remove('packet-print'); setOn(false); };
-    window.addEventListener('sealed-packet', go); window.addEventListener('afterprint', done);
-    return () => { window.removeEventListener('sealed-packet', go); window.removeEventListener('afterprint', done); };
+    window.addEventListener('lewilyn-packet', go); window.addEventListener('afterprint', done);
+    return () => { window.removeEventListener('lewilyn-packet', go); window.removeEventListener('afterprint', done); };
   }, [ui]);
   useEffect(() => {
     if (!on) return;

@@ -59,6 +59,8 @@ export interface NewGame {
   word?: string; seed?: number; adminKey?: string;
   player: string; house: string; faction: number; arch: string;
   world?: boolean; days?: number[];
+  /** A living world opened with no house of the opener's own. Whoever founds the first house becomes its host. */
+  unfounded?: boolean;
 }
 export interface JoinLobby { player: string; house: string; faction: number; arch: string; word?: string }
 export interface JoinRunning { player: string; pos: number; word?: string }
@@ -66,9 +68,9 @@ export interface JoinRunning { player: string; pos: number; word?: string }
 export interface JoinWorld { player: string; house: string; faction: number; arch: string; word?: string }
 
 export interface Joined { id: string; token: string }
-export interface ServerInfo { name: string; version: number; needsKey: boolean; games: number }
+export interface ServerInfo { name: string; version: number; needsKey: boolean; games: number; build?: string }
 /** `you` is your house once the chronicle is open; `seat` is your place in info.seats. */
-export interface Status { info: GameInfo; stamp: number; letters: number; you: number; seat: number }
+export interface Status { info: GameInfo; stamp: number; letters: number; you: number; seat: number; build?: string }
 export interface Full extends Status { view: Game | null; desk: Desk; mail: Letter[] }
 
 export const PROTOCOL = 2;

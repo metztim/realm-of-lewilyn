@@ -149,7 +149,7 @@ export const START_YEAR = 412;
 export const FACTIONS: Faction[] = [
   { id: 0, name: 'The Free Folk', short: 'Free', color: '#8a8577', race: 'marchfolk', blurb: 'Unaligned towns and villages that answer to no banner.' },
   { id: 1, name: 'The Lantern Court', short: 'Lantern', color: '#b8862b', race: 'marchfolk', blurb: 'Heirs of the old stewards, keepers of law and granary in the open marches.' },
-  { id: 2, name: 'The Deepforge Oath', short: 'Deepforge', color: '#8f4a3c', race: 'durn', blurb: 'Sworn hill clans whose smiths arm half the Reach and trust none of it.' },
+  { id: 2, name: 'The Deepforge Oath', short: 'Deepforge', color: '#8f4a3c', race: 'durn', blurb: 'Sworn hill clans whose smiths arm half the Realm and trust none of it.' },
   { id: 3, name: 'The Greenwake Kindred', short: 'Greenwake', color: '#4f7a4a', race: 'sylren', blurb: 'Forest houses bound by kinship, patient hunters with long memories.' },
   { id: 4, name: 'The Tidewater League', short: 'Tidewater', color: '#3f6f8f', race: 'tidekin', blurb: 'Merchant towns of fen and river. They would rather buy a wall than storm it.' },
   { id: 5, name: 'The Ashen Host', short: 'Ashen', color: '#5b4a5e', race: 'orrok', blurb: 'The raiders of the Ashwaste, at war with everyone and growing every season.' },
@@ -167,7 +167,7 @@ export const DEEDS: DeedDef[] = [
   { id: 'lairbreaker', name: 'Lairbreaker', desc: 'Take part in clearing a monster lair.', limit: 6, renown: 10, reward: 'Title: Lairbreaker (+1 Combat)' },
   { id: 'drakeslayer', name: 'Drakeslayer', desc: 'Take part in slaying the Great Drake.', limit: 1, renown: 45, reward: 'Title: Drakeslayer (+2 Combat, +2 Influence)' },
   { id: 'wallbreaker', name: 'Wallbreaker', desc: 'Command a force that storms a location with walls of level 3 or more.', limit: 3, renown: 25, reward: 'Title: Wallbreaker (+1 Tactics)' },
-  { id: 'cartographer', name: 'Cartographer', desc: 'Your position has explored a third of the Reach (in a living world, five hundred provinces).', limit: 3, renown: 15, reward: '300 crowns' },
+  { id: 'cartographer', name: 'Cartographer', desc: 'Your position has explored a third of the Realm (in a living world, five hundred provinces).', limit: 3, renown: 15, reward: '300 crowns' },
   { id: 'pilgrim', name: 'Pilgrim', desc: 'Pray at three different shrines.', limit: 4, renown: 15, reward: 'Pilgrim’s knot (+2 Faith)' },
   { id: 'coinmaster', name: 'Master of Coin', desc: 'Hold 4,000 crowns in your treasury with Commerce 4 or more.', limit: 2, renown: 20, reward: 'Title: Master of Coin (+2 Commerce)' },
   { id: 'archmage', name: 'Archmage', desc: 'Reach Arcana 9 and know six arcane spells.', limit: 2, renown: 30, reward: 'Ashwood staff (+2 Arcana, +6 mana)' },
@@ -212,7 +212,7 @@ export function placeName(r: () => number, used: Set<string>): string {
   }
   const n = 'Holding ' + used.size; used.add(n); return n;
 }
-export const SEAT_NAMES = ['Ysmere', 'Caer Vannoch', 'Marrowgate', 'Tessany', 'Dunhallow', 'Orlith', 'Saint Brannoc'];
+export const SEAT_NAMES = ['Harrowmere', 'Caer Vannoch', 'Marrowgate', 'Tessany', 'Dunhallow', 'Orlith', 'Saint Brannoc'];
 export const HOUSES = ['Varrow', 'Kestrel', 'Dunmoor', 'Halloran', 'Braithe', 'Ostrick', 'Thane', 'Merrivale', 'Corbin', 'Aldous', 'Wynter', 'Sorrel', 'Garrick', 'Elowen'];
 
 // Orders name things by key, and a desk can write any key it likes. A table without a prototype answers

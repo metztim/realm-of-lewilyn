@@ -8,7 +8,7 @@ export interface Desk {
   remove(name: string): Promise<boolean>;
 }
 
-const PREFIX = 'sealed-orders:';
+const PREFIX = 'lewilyn:';
 const local: Desk = {
   async list() { return Object.keys(localStorage).filter(k => k.startsWith(PREFIX)).map(k => k.slice(PREFIX.length)); },
   async read(n) { return localStorage.getItem(PREFIX + n); },

@@ -277,17 +277,17 @@ const houseRank = (g: Game, id: number) => g.pos.filter(p => p.id > 1 && p.facti
 export function verdictFor(g: Game, P: Position): string {
   if (!g.over) return '';
   const w = g.over.winner;
-  return `${g.over.text}${w && w === P.faction ? ' That is your faction: the Reach is yours.' : ''} ${P.name} ends the chronicle with ${P.renown} renown, ranked ${houseRank(g, P.id)} among the houses.`;
+  return `${g.over.text}${w && w === P.faction ? ' That is your faction: the Realm is yours.' : ''} ${P.name} ends the chronicle with ${P.renown} renown, ranked ${houseRank(g, P.id)} among the houses.`;
 }
 function victory(g: Game) {
   const count: Record<number, number> = {};
   for (const s of g.seats) { const f = fac(g, g.forces[s].pos); if (f > 0) count[f] = (count[f] || 0) + 1; }
   const lead = +(Object.keys(count).find(f => count[+f] >= 4) || 0);
   if (lead && lead === g.seatHold.faction) g.seatHold.turns++; else g.seatHold = { faction: lead, turns: lead ? 1 : 0 };
-  if (lead && g.seatHold.turns === 1) tide(g, `${FACTIONS[lead].name} holds four of the seven Seats. If it holds them for two more months, the Reach is theirs.`);
+  if (lead && g.seatHold.turns === 1) tide(g, `${FACTIONS[lead].name} holds four of the seven Seats. If it holds them for two more months, the Realm is theirs.`);
   const hs = humans(g);
   const finish = (w: number, how: string) => {
-    g.over = { winner: w, text: `${how} ${w === 5 ? 'The Reach has fallen to ash.' : w ? `${FACTIONS[w].name} has won the Reach of Ysmere.` : 'No faction has won the Reach.'}` };
+    g.over = { winner: w, text: `${how} ${w === 5 ? 'The Realm has fallen to ash.' : w ? `${FACTIONS[w].name} has won the Realm of Lewilyn.` : 'No faction has won the Realm.'}` };
     for (const P of hs) sayE(g, P.id, 'tidings', { k: 'p', t: verdictFor(g, P), tone: w === P.faction ? 'good' : 'info' });
   };
   if (lead && g.seatHold.turns >= 3) return finish(lead, `${FACTIONS[lead].name} has held four Seats for three months.`);
@@ -323,11 +323,11 @@ export function initialReport(g: Game) {
   for (const P of humans(g)) {
     if (g.world) { opening(g, P); continue; }
     const home = g.forces[P.home];
-    sayE(g, P.id, 'overview', { k: 'p', t: `The High Warden is dead and the Tide Throne of Ysmere stands empty. Seven Seats keep the old law, each behind its own walls, and none of them has yet bent a knee. Four factions mourn, count their spears, and watch each other. In the east, the Ashwaste is stirring.`, tone: 'info' });
+    sayE(g, P.id, 'overview', { k: 'p', t: `The High Warden is dead and the Tide Throne of Lewilyn stands empty. Seven Seats keep the old law, each behind its own walls, and none of them has yet bent a knee. Four factions mourn, count their spears, and watch each other. In the east, the Ashwaste is stirring.`, tone: 'info' });
     sayE(g, P.id, 'overview', { k: 'p', t: `You are the head of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}, and your home is ${home.name} at ${coord(home.x, home.y)}. Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes. Your own house is ranked by its renown: deeds, lairs, victories, and Seats.` });
     sayE(g, P.id, 'overview', { k: 'p', t: many
       ? `Write your orders and seal them before the courier leaves. The courier keeps to its hour and waits for no house: whatever lies on your desk when it rides is carried out, sealed or not. Other houses have living hands at their desks too. Write to them.`
-      : `Write your orders, seal them, and the courier will carry them when the month turns. Nothing happens in the Reach until then. Take your time.` });
+      : `Write your orders, seal them, and the courier will carry them when the month turns. Nothing happens in the Realm until then. Take your time.` });
   }
   sight(g);
   for (const P of humans(g)) { overview(g, P, true); learn(g, P, true); }

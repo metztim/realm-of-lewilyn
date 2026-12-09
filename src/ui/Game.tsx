@@ -69,13 +69,13 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net }) {
   const desks = net ? net.info.seats.filter(s => s.alive) : [], sealedN = desks.filter(s => s.sealed).length;
   const heraldN = openContests(g, P.id).length;
   const lastRep = P.reports[P.reports.length - 1];
-  const tabs: [Tab, string][] = [['report', 'Report'], ['orders', `Orders${P.orders.length ? ` (${P.orders.length})` : ''}`], ['realm', P.home ? 'Realm' : 'Band'], ['reach', g.world ? 'World' : 'Reach'], ['heralds', `Heralds${heraldN ? ` (${heraldN})` : ''}`], ...(net ? [['letters', `Letters${net.unread ? ` (${net.unread})` : ''}`] as [Tab, string]] : []), ['almanac', 'Almanac']];
+  const tabs: [Tab, string][] = [['report', 'Report'], ['orders', `Orders${P.orders.length ? ` (${P.orders.length})` : ''}`], ['realm', P.home ? 'Holdings' : 'Band'], ['reach', g.world ? 'World' : 'Realm'], ['heralds', `Heralds${heraldN ? ` (${heraldN})` : ''}`], ...(net ? [['letters', `Letters${net.unread ? ` (${net.unread})` : ''}`] as [Tab, string]] : []), ['almanac', 'Almanac']];
 
   return (
     <UICtx.Provider value={ui}>
       <div class="app">
         <header class="top noprint">
-          <div class="brand"><span class="t">Sealed Orders</span></div>
+          <div class="brand"><span class="t">The Realm of Lewilyn</span></div>
           <div class="top-item"><Shield name={P.name} faction={P.faction} size={24} /><b class="t">{P.name}</b><span class="t muted wide">{FACTIONS[P.faction].name}</span></div>
           <div class="top-item"><b class="t">{dateStr(g)}</b><span class="t muted mid">{turnLine(g.turn, g.maxTurns)}</span></div>
           <div class="top-item"><b class="t">{fmt(P.crowns)} crowns</b><span class="t muted wide">{P.income >= 0 ? '+' : ''}{fmt(P.income)} last month · renown {P.renown}</span></div>
@@ -86,6 +86,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net }) {
           <span class="grow" />
           <div class="top-item">
             {g.over ? <b class="t">The chronicle is closed</b>
+              : net?.stale ? <Btn small onClick={() => location.reload()}>The game has been improved: reload</Btn>
               : net ? (net.offline ? <b class="t warn" title="Your orders are kept on this desk and are sent as soon as the server answers.">No word from the server</b>
                 : net.info.paused ? <b class="t">The host has stopped the clock</b>
                 : <><b class="t">{timed ? `The courier rides ${fmtWhen(g.nextAt)}` : 'The courier rides when all have sealed'}</b><span class="t muted mid">{timed ? `in ${fmtDur(g.nextAt - now)} · ` : ''}{sealedN} of {desks.length} sealed</span></>)

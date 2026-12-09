@@ -24,7 +24,7 @@ async function ask<T>(server: string, method: string, url: string, token?: strin
   let data: any = null;
   try { data = await r.json(); } catch { /* not a game server, or a broken answer */ }
   if (!r.ok) throw new Refused(r.status, data?.error || `The server refused (${r.status}).`);
-  if (data === null) throw new Unreachable('That address answers, but not as a Sealed Orders server.');
+  if (data === null) throw new Unreachable('That address answers, but not as a Realm of Lewilyn server.');
   return data as T;
 }
 
@@ -44,7 +44,7 @@ export const api = {
 };
 
 // ---------------------------------------------------------------- seats kept on this desk
-const SEATS = 'sealed-seats', SERVER = 'sealed-server', NAME = 'sealed-name';
+const SEATS = 'lewilyn-seats', SERVER = 'lewilyn-server', NAME = 'lewilyn-name';
 const read = <T>(k: string, d: T): T => { try { return JSON.parse(localStorage.getItem(k) || 'null') ?? d; } catch { return d; } };
 export const seats = {
   list: (): SeatRef[] => read<SeatRef[]>(SEATS, []).filter(s => s && s.server && s.id && s.token),
@@ -62,7 +62,7 @@ export function parseSeatKey(k: string): { server: string; id: string; token: st
 }
 
 // Orders the server has not yet confirmed are kept here, so a lost connection or a closed window loses nothing.
-const draftKey = (s: SeatRef) => `sealed-draft:${s.server}#${s.id}`;
+const draftKey = (s: SeatRef) => `lewilyn-draft:${s.server}#${s.id}`;
 export const unsent = {
   get: (s: SeatRef) => read<Partial<Desk> | null>(draftKey(s), null),
   set: (s: SeatRef, d: Partial<Desk>) => localStorage.setItem(draftKey(s), JSON.stringify(d)),
@@ -72,5 +72,5 @@ export const unsent = {
 /** The address of the server this page came from, if it came from one. */
 export async function homeServer(): Promise<string> {
   if (!/^https?:$/.test(location.protocol)) return '';
-  try { const i = await api.info(location.origin); return i.name === 'Sealed Orders' ? location.origin : ''; } catch { return ''; }
+  try { const i = await api.info(location.origin); return i.name === 'The Realm of Lewilyn' ? location.origin : ''; } catch { return ''; }
 }

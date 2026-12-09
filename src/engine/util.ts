@@ -171,7 +171,7 @@ export const pname = (g: Game, pos: number) => g.pos[pos].name;
 // ---------- report ----------
 const TITLES: Record<string, string> = {
   reckoning: 'The reckoning of the year', contests: 'Contests', overview: 'The state of your position', chars: 'Your characters', forces: 'Forces in the field', battles: 'Battles',
-  holdings: 'Holdings and production', sightings: 'Sightings', tidings: 'Tidings of the Reach', deeds: 'Deeds and renown', council: 'The faction council', orders: 'Orders that failed',
+  holdings: 'Holdings and production', sightings: 'Sightings', tidings: 'Tidings of the Realm', deeds: 'Deeds and renown', council: 'The faction council', orders: 'Orders that failed',
 };
 export const SECTION_ORDER = ['reckoning', 'overview', 'orders', 'battles', 'chars', 'forces', 'holdings', 'sightings', 'contests', 'council', 'deeds', 'tidings'];
 function section(r: Report, id: string): Section {

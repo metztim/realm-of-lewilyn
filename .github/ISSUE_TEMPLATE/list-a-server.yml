@@ -1,0 +1,20 @@
+name: List my game server
+description: Ask for your server to be shown on the game's site.
+title: "List a server: "
+labels: ["server listing"]
+body:
+  - type: input
+    id: name
+    attributes: { label: Name of the server or world }
+    validations: { required: true }
+  - type: input
+    id: url
+    attributes: { label: Address, description: "Must start with https://", placeholder: "https://realm.example.org" }
+    validations: { required: true }
+  - type: input
+    id: host
+    attributes: { label: Who hosts it }
+    validations: { required: true }
+  - type: textarea
+    id: note
+    attributes: { label: A line about it, description: "Pace, language, who it is for." }

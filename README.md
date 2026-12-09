@@ -1,4 +1,4 @@
-# Sealed Orders
+# The Realm of Lewilyn
 
 A turn-based strategy game for the desktop, played by courier. You write a month of orders for your house, seal them, and read the report when the courier returns: the next morning, three days later, or a week later. One sitting a turn, with a lot to decide in it.
 
@@ -18,7 +18,7 @@ npm install
 npm run package
 ```
 
-The app lands in `release/Sealed Orders-darwin-arm64/Sealed Orders.app`. It is unsigned. Built on the Mac that runs it, it opens with a double-click. Chronicles are saved as JSON files in `~/Library/Application Support/Sealed Orders/chronicles`.
+The app lands in `release/The Realm of Lewilyn-darwin-arm64/The Realm of Lewilyn.app`. It is unsigned. Built on the Mac that runs it, it opens with a double-click. Chronicles are saved as JSON files in `~/Library/Application Support/The Realm of Lewilyn/chronicles`.
 
 Other ways to run it:
 
@@ -57,13 +57,52 @@ HOST=0.0.0.0 npm run server
 |---|---|---|
 | `PORT` | `5184` | The port the server listens on. |
 | `HOST` | `127.0.0.1` | The address it binds to. `0.0.0.0` lets other computers reach it. |
-| `SEALED_DATA` | `./data` | The folder where chronicles are kept, two JSON files each. Back this folder up to keep the games. |
-| `SEALED_DIST` | `./dist` | The built game the server hands to browsers. |
-| `SEALED_ADMIN_KEY` | none | When set, only someone who knows this key can open a new chronicle on the server. |
+| `REALM_DATA` | `./data` | The folder where chronicles are kept, two JSON files each. Back this folder up to keep the games. |
+| `REALM_DIST` | `./dist` | The built game the server hands to browsers. |
+| `REALM_ADMIN_KEY` | none | When set, only someone who knows this key can open a new chronicle on the server. |
 
 Open the server's address in a browser, choose "With others" under "Begin a chronicle", and open the lobby. You set the pace, the courier's hour, the length, and an optional word that people need to join. Then give the others the server's address, the chronicle's code, and the word.
 
-The server has no accounts and no encryption of its own. For play over the internet, put it behind a reverse proxy that serves HTTPS, set `SEALED_ADMIN_KEY`, and give every chronicle a word.
+The server has no accounts and no encryption of its own. For play over the internet, put it behind a reverse proxy or tunnel that serves HTTPS, set `REALM_ADMIN_KEY`, and give every chronicle a word.
+
+### Keeping a server running
+
+`deploy/` holds what a host needs to keep the server up on a Mac:
+
+- `deploy/run.sh` starts the bundled server (`npm run server:bundle` builds it) and reads its settings from `~/.config/realm-of-lewilyn/env`, one `NAME=value` per line, so no key lives in the repository.
+- `deploy/com.lewilyn.server.plist` is a launchd service that runs it at login and restarts it if it stops.
+
+On Linux, a systemd unit that runs `deploy/run.sh` does the same job.
+
+### Opening a world for others
+
+A host who wants a public world without playing the first house can open one with no founder. The stewards keep its four regions until people arrive, and the first person to found a house there becomes the host of that world:
+
+```bash
+curl -X POST http://localhost:5184/api/games -H 'content-type: application/json' -d '{"name":"The first realm","world":true,"unfounded":true,"days":[1,4],"hour":21,"tzOffset":-420,"adminKey":"YOUR_KEY"}'
+```
+
+`days` are the weekdays the courier rides (0 is Sunday), `hour` is the courier's hour, and `tzOffset` is the host's offset from UTC in minutes as JavaScript gives it (`-420` is UTC+7).
+
+### Improving a game that is running
+
+A world does not have to end for the game to change. The server keeps each world as plain JSON and reads it again when it starts, so a new version of the game takes over every world on that server, old and new, at the next restart:
+
+```bash
+scripts/update.sh "launchctl kickstart -k gui/$(id -u)/com.lewilyn.server"
+```
+
+The script saves a copy of the data folder, pulls the newest code, type-checks, rebuilds, and runs the restart command you give it. Players who have the game open in a browser see a button that reloads the page into the new version. The desktop app is updated by building it again.
+
+Three things keep this safe:
+
+- **Saves stay readable.** A change to the game must load every save an older version wrote. New fields are optional or are filled in by `adopt` in `src/engine/world.ts`, which runs on every save the server or a desk loads.
+- **Every month is kept.** Before the courier rides, the server writes the month to `months/` in the data folder and keeps the last 24 for each world. If a new version breaks a turn, the server puts the world back as it was and stops its clock, and an older month can be restored by hand.
+- **Rules change from the next turn.** A turn that has been carried out is never run again, so an update changes what happens from the next month on.
+
+### Listing your server
+
+The game's site shows the servers in [`servers.json`](servers.json) and asks each one for its worlds, so the list is always current. To add yours, open a pull request that adds an entry, or fill in the "List my game server" issue form. The address must start with `https://`, because the site cannot ask a plain HTTP server.
 
 ### Joining
 
@@ -102,13 +141,13 @@ When the courier returns, **Watch the month** plays the month back on the map: t
 
 ## How it plays
 
-You head one house of twelve, sworn to one of four factions in the Reach of Ysmere. The High Warden is dead, seven walled Seats stand free, and a fifth power, the Ashen Host, raids out of the eastern waste. A faction that holds four Seats for three months together wins. Otherwise the highest score wins when the chronicle closes, and your own house is ranked among all houses by renown.
+You head one house of twelve, sworn to one of four factions in the Realm of Lewilyn. The High Warden is dead, seven walled Seats stand free, and a fifth power, the Ashen Host, raids out of the eastern waste. A faction that holds four Seats for three months together wins. Otherwise the highest score wins when the chronicle closes, and your own house is ranked among all houses by renown.
 
-A turn is one month in the Reach and one sitting for you:
+A turn is one month in the Realm and one sitting for you:
 
-1. Read the turn report. It covers your treasury, holdings, forces, characters, battles round by round, sightings, the faction council, deeds, and the tidings of the Reach.
+1. Read the turn report. It covers your treasury, holdings, forces, characters, battles round by round, sightings, the faction council, deeds, and the tidings of the Realm.
 2. Write orders at the orders desk. There are 66 orders: assignments and transfers, building, character actions (study, muster, drill, parley, spy, sabotage, cast, claim a deed), trade, military orders (conquer, sack, besiege, patrol, assail a lair), marches plotted on the map, and production settings.
-3. Seal the orders. In a timed chronicle the courier leaves at four in the morning. When you play alone and you are not ready, the courier waits. Nothing in the Reach moves until your orders are sealed, so an absence costs you nothing. In a shared chronicle the courier keeps its hour.
+3. Seal the orders. In a timed chronicle the courier leaves at four in the morning. When you play alone and you are not ready, the courier waits. Nothing in the Realm moves until your orders are sealed, so an absence costs you nothing. In a shared chronicle the courier keeps its hour.
 
 An order that cannot be carried out is not refused at the desk. It fails in the field and the report says why, as in the postal games.
 
@@ -144,14 +183,16 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 | `src/engine/ai.ts` | The computer-run houses and the stewards of absent players. |
 | `src/net/protocol.ts` | The shapes the server and the game exchange, and the courier's timetable. |
 | `server/` | The game server: plain Node HTTP with no dependencies, JSON files on disk, and seats held by a key that is stored hashed. |
-| `src/ui/` | The interface in Preact: start screen, lobby, painted map with playback, report, orders desk, realm, the Reach, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
+| `src/ui/` | The interface in Preact: start screen, lobby, painted map with playback, report, orders desk, holdings, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
 | `electron/` | The desktop shell. The page runs sandboxed and reaches save files through a four-call bridge. |
-| `scripts/` | The headless simulation, the living-world simulation, the order smoke test, the shared-play test, and the fuzzer. |
+| `site/` | The game's page, a single HTML file that lists the servers in `servers.json` and the worlds on each. |
+| `deploy/` | What a host needs to keep the server running on a Mac. |
+| `scripts/` | The update script for a server, the headless simulation, the living-world simulation, the order smoke test, the shared-play test, and the fuzzer. |
 
 ## Known limits
 
 - Shared play has no accounts. The seat key is the seat, so anyone who has a player's key can write that player's orders.
-- The server has no rate limiting and speaks plain HTTP. See the note under Hosting before you put it on the internet.
+- The server has no rate limiting and speaks plain HTTP. It needs a reverse proxy or tunnel in front of it for HTTPS. See the note under Hosting before you put it on the internet.
 - The courier's hour is fixed to the host's clock offset on the day the chronicle was made. When daylight saving time changes, the hour shifts by one.
 - Stewards do not read letters, and their regard for other houses means nothing between two houses that both have a player.
 - Shared play is tested by script and by hand at one computer with several browser windows. It has not been played yet by a real table over days.

@@ -11,6 +11,8 @@ export interface Net {
   seat: SeatRef; info: GameInfo; mail: Letter[];
   /** The server has stopped answering. Orders are kept on this desk until it does. */
   offline: boolean;
+  /** The server now hands out a newer build of the game than this page runs. */
+  stale?: boolean;
   unread: number; markRead: () => void;
   regent: boolean; setRegent: (v: boolean) => void;
   /** The desk changed: send it to the server after this many milliseconds. */

@@ -21,13 +21,13 @@ export function AlmanacTab() {
       </details>
       <details>
         <summary>The courier and the candle</summary>
-        <p>In a timed chronicle the courier leaves at four in the morning and not before, once a day, every three days, or once a week. Seal your orders any time before then. If you are not ready, the courier waits for you: nothing in the Reach moves until your orders are sealed, and no one gains by your absence.</p>
+        <p>In a timed chronicle the courier leaves at four in the morning and not before, once a day, every three days, or once a week. Seal your orders any time before then. If you are not ready, the courier waits for you: nothing in the Realm moves until your orders are sealed, and no one gains by your absence.</p>
         <p>The candle in the top bar counts the time you have spent at the desk this turn against the limit you set when the chronicle began. It never locks you out. It tells you when you have sat long enough.</p>
       </details>
       <details>
         <summary>{world ? 'A world without an end' : 'Winning'}</summary>
         {world && <><p>A living world has no last turn and nobody wins it. At the end of each year the heralds count every house in four ways (realm, arms, deeds, and trade), write the year into the annals, and the count begins again. The first house in each reckoning gains 10 renown.</p><p>What can be won are contests: a hunt, a crusade against the Ashen Host, a fair, a tourney, a wager. Each opens, runs a few months, and ends with a victor and a purse. A house pledges to the ones it likes and ignores the rest. The Heralds tab lists them.</p><p>The world grows. Each house that settles brings a new region with it, with its own Seat, free settlements, lairs, and relics, so there is always unknown country past the edge of your map.</p></>}
-        {!world && <><p>There are seven Seats. A faction that holds four of them for three months together wins the Reach, and every house in it shares the victory. If no faction manages it, the chronicle closes at its last turn and the faction with the highest score wins: the renown of its houses, plus 30 for each Seat.</p>
+        {!world && <><p>There are seven Seats. A faction that holds four of them for three months together wins the Realm, and every house in it shares the victory. If no faction manages it, the chronicle closes at its last turn and the faction with the highest score wins: the renown of its houses, plus 30 for each Seat.</p>
         <p>Your own house is ranked among all the houses by renown. Renown comes from deeds, cleared lairs, battles won, and Seats taken. A small house in a winning faction can still top the roll.</p></>}
       </details>
       <details>

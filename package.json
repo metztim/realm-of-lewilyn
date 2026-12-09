@@ -1,5 +1,5 @@
 {
-  "name": "sealed-orders",
+  "name": "realm-of-lewilyn",
   "version": "0.1.0",
   "private": true,
   "description": "A slow, deep, turn-based strategy game in the play-by-mail tradition.",
@@ -12,7 +12,7 @@
     "app": "electron .",
     "sim": "tsx scripts/sim.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
-    "package": "vite build && electron-packager . \"Sealed Orders\" --platform=darwin --arch=arm64 --out=release --overwrite --app-bundle-id=local.sealed-orders --ignore=\"^/(src|scripts|release|docs|server|data|dist-server)\" --prune=true",
+    "package": "vite build && electron-packager . \"The Realm of Lewilyn\" --platform=darwin --arch=arm64 --out=release --overwrite --app-bundle-id=local.realm-of-lewilyn --ignore=\"^/(src|scripts|release|docs|server|data|dist-server)\" --prune=true",
     "smoke": "tsx scripts/smoke.ts",
     "server": "vite build && tsx server/main.ts",
     "server:dev": "tsx server/main.ts",
@@ -31,5 +31,5 @@
     "typescript": "^5.7.2",
     "vite": "^6.0.7"
   },
-  "productName": "Sealed Orders"
+  "productName": "The Realm of Lewilyn"
 }

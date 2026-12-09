@@ -130,7 +130,7 @@ export function ReachTab() {
   return (
     <div class="tabbody">
       <h3>{world ? 'Seats your house knows of' : 'The seven Seats'}</h3>
-      <p class="muted">{world ? `Each region has a Seat. The world has ${g.world!.regions.length} regions now; your house has walked ${regionsSeen(P)} of them. A Seat makes a house great in the yearly reckoning, and nothing more: nobody wins the world.` : 'A faction that holds four Seats for three months together wins the Reach.'} {!world && g.seatHold.faction ? `${FACTIONS[g.seatHold.faction].name} has held four for ${g.seatHold.turns} month${g.seatHold.turns === 1 ? '' : 's'}.` : ''}</p>
+      <p class="muted">{world ? `Each region has a Seat. The world has ${g.world!.regions.length} regions now; your house has walked ${regionsSeen(P)} of them. A Seat makes a house great in the yearly reckoning, and nothing more: nobody wins the world.` : 'A faction that holds four Seats for three months together wins the Realm.'} {!world && g.seatHold.faction ? `${FACTIONS[g.seatHold.faction].name} has held four for ${g.seatHold.turns} month${g.seatHold.turns === 1 ? '' : 's'}.` : ''}</p>
       <div class="tblwrap"><table>
         <thead><tr><th>Seat</th><th>Held by</th><th>At</th></tr></thead>
         <tbody>{g.seats.filter(id => g.forces[id] && (!world || known(id))).map(id => { const f = g.forces[id]; return <tr key={id}><td>{f.name}</td><td>{known(id) ? g.pos[f.pos].name : 'unknown'}</td><td>{known(id) ? <a href="#" class="coord" onClick={go(f.x, f.y)}>{coord(f.x, f.y)}</a> : 'not yet found'}</td></tr>; })}</tbody>

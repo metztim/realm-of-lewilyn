@@ -7,7 +7,7 @@ import { DeskPill, Twice } from './Letters';
 import { Refused, api, seatKey, seats, unsent, type SeatRef } from './remote';
 import { cadenceName, fmtWhen } from './store';
 
-const readKey = (s: SeatRef) => `sealed-read:${s.server}#${s.id}`;
+const readKey = (s: SeatRef) => `lewilyn-read:${s.server}#${s.id}`;
 
 /** A seat in a shared chronicle: keeps the desk in step with the server, and shows the lobby or the game. */
 export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
@@ -15,6 +15,8 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
   const [full, setFull] = useState<Full | null>(null);
   const [gone, setGone] = useState('');
   const [offline, setOffline] = useState(false);
+  const [stale, setStale] = useState(false);
+  const build = useRef('');
   const [regent, setRegentState] = useState(false);
   const [read, setRead] = useState(() => +(localStorage.getItem(readKey(seat)) || 0));
   const cur = useRef<Full | null>(null); cur.current = full;
@@ -42,6 +44,8 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
   };
   const onStatus = async (st: Status) => {
     const f = cur.current; setOffline(false);
+    // The server hands out a newer game than this page is running: offer a reload (only a page that came from that server can get it that way).
+    if (st.build) { if (!build.current) build.current = st.build; else if (st.build !== build.current && location.origin === seat.server) setStale(true); }
     if (!f || st.info.turn !== f.info.turn || st.info.status !== f.info.status || st.you !== f.you) return load();
     let mail = f.mail;
     if (st.letters !== f.mail.length) { try { mail = await api.mail(seat); } catch { /* next time */ } }
@@ -90,7 +94,7 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
 
   const you = full?.you || 0;
   const net: Net | undefined = useMemo(() => full ? {
-    seat, info: full.info, mail: full.mail, offline, regent,
+    seat, info: full.info, mail: full.mail, offline, regent, stale,
     unread: full.mail.filter(l => l.id > read && l.from !== you).length,
     markRead: () => { const top = full.mail.reduce((m, l) => Math.max(m, l.id), 0); if (top > read) { localStorage.setItem(readKey(seat), String(top)); setRead(top); } },
     setRegent: v => { reg.current = v; setRegentState(v); changed(0); },
@@ -98,7 +102,7 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
     send: async (scope: Letter['scope'], to: number[], text: string) => { await onStatus(await api.write(seat, { scope, to, text })); },
     host: async (action: string, pos?: number) => { await onStatus(await api.host(seat, action, pos)); },
     leave: async () => { await api.leave(seat); seats.drop(seat); dead.current = true; p.onClose(); },
-  } : undefined, [full, offline, regent, read]);
+  } : undefined, [full, offline, regent, read, stale]);
 
   if (gone) return (
     <div class="menu"><div class="menu-inner">
@@ -152,7 +156,7 @@ function Lobby(p: { net: Net; seat: number; onClose: () => void }) {
       </section>
       <section>
         <h2>Bring the others in</h2>
-        <p>Give them the server’s address and the chronicle’s code{info.locked ? ', and tell them the word' : ''}. They open the address in a browser, or type it into Sealed Orders under “Join a shared chronicle”.</p>
+        <p>Give them the server’s address and the chronicle’s code{info.locked ? ', and tell them the word' : ''}. They open the address in a browser, or type it into The Realm of Lewilyn under “Join a shared chronicle”.</p>
         <div class="form">
           <div class="row"><span class="lbl">Server</span><input type="text" readOnly value={net.seat.server} onFocus={e => (e.target as HTMLInputElement).select()} /></div>
           <div class="row"><span class="lbl">Chronicle code</span><input type="text" readOnly value={info.id} onFocus={e => (e.target as HTMLInputElement).select()} /></div>
