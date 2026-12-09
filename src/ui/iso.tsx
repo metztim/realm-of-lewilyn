@@ -151,6 +151,36 @@ export function makeIso(ox: number, oy: number, k = 1) {
     return <g key={key} pointer-events="none">{[0, 1, 2].map(i => <circle key={i} class="puff" style={`animation-delay:${-(i * 1.7 + (n % 5) * 0.6)}s`} cx={f1(sx)} cy={f1(sy)} r={f1(3.4 * k)} fill={V('smoke')} />)}</g>;
   };
 
+  /** A fire: a glow on the ground and flames that lick. `s` is its size. */
+  const fire = (key: string | number, x: number, y: number, z = 0, s = 1) => {
+    const [sx, sy] = pt(x, y, z), q = s * k;
+    return (
+      <g key={key} pointer-events="none">
+        <g opacity="0.45"><ellipse class="ember" cx={f1(sx)} cy={f1(sy)} rx={13 * q} ry={6 * q} fill={V('glow')} /></g>
+        {[[-3.2, 0.8, 0.9], [3.4, 0.6, 0.75], [0, 0, 1.2]].map(([dx, dy, m], i) => (
+          <g key={i} class="flame" style={`animation-delay:${-i * 0.19}s`}>
+            <path d={`M${f1(sx + (dx - 3.6 * m) * q)},${f1(sy + dy * q)} Q${f1(sx + (dx - 5 * m) * q)},${f1(sy + (dy - 6 * m) * q)} ${f1(sx + dx * q)},${f1(sy + (dy - 13 * m) * q)} Q${f1(sx + (dx + 5 * m) * q)},${f1(sy + (dy - 6 * m) * q)} ${f1(sx + (dx + 3.6 * m) * q)},${f1(sy + dy * q)} Z`} fill={V('flame')} stroke={INK} stroke-width="0.6" stroke-linejoin="round" />
+            <path d={`M${f1(sx + (dx - 1.7 * m) * q)},${f1(sy + dy * q)} Q${f1(sx + (dx - 2.4 * m) * q)},${f1(sy + (dy - 3.4 * m) * q)} ${f1(sx + dx * q)},${f1(sy + (dy - 7.4 * m) * q)} Q${f1(sx + (dx + 2.4 * m) * q)},${f1(sy + (dy - 3.4 * m) * q)} ${f1(sx + (dx + 1.7 * m) * q)},${f1(sy + dy * q)} Z`} fill={V('glow')} />
+          </g>))}
+      </g>
+    );
+  };
+
+  /** A tent: canvas walls under a pointed roof in a house's colour, with a dark doorway on the lit side. */
+  const tent = (key: string | number, x: number, y: number, s: number, h: number, roof: string, o: { flag?: string; wall?: number } = {}) => {
+    const wh = o.wall ?? h * 0.3, e = s * 0.05, ap: P3 = [x + s / 2, y + s / 2, wh + h];
+    return (
+      <g key={key}>
+        {shadow('sh', x, y, s, s, wh + h * 0.6)}
+        {box('w', x, y, s, s, wh, V('canvas'))}
+        {spire('r', x - e, y - e, s + 2 * e, s + 2 * e, h, roof, wh)}
+        {[0.25, 0.5, 0.75].map(t => line('a' + t, [ap, [x - e + (s + 2 * e) * t, y + s + e, wh]], { op: 0.22 }))}{[0.25, 0.5, 0.75].map(t => line('b' + t, [ap, [x + s + e, y - e + (s + 2 * e) * t, wh]], { op: 0.22 }))}
+        {poly('d', [[x + s * 0.36, y + s, 0], [x + s * 0.5, y + s, wh * 1.5], [x + s * 0.64, y + s, 0]], V('door'), { sw: 0.6 })}
+        {o.flag && flag('f', ap[0], ap[1], ap[2] - 1, 11, o.flag)}
+      </g>
+    );
+  };
+
   /** A fir (`round` false) or a broad tree. Both sway a little. */
   const tree = (key: string | number, x: number, y: number, s: number, round = false, n = 0) => {
     s *= k;
@@ -198,5 +228,5 @@ export function makeIso(ox: number, oy: number, k = 1) {
   const patch = (key: string | number, x: number, y: number, w: number, d: number, fill: string, o: Stroke & { dash?: string } = {}) =>
     <polygon key={key} points={pts([[x, y, 0], [x + w, y, 0], [x + w, y + d, 0], [x, y + d, 0]])} fill={fill} stroke={o.stroke ?? INK} stroke-width={o.sw ?? 0.8} stroke-dasharray={o.dash} stroke-linejoin="round" opacity={o.op} class={o.cls} />;
 
-  return { pt, world, pts, poly, line, shadow, box, spire, rock, door, win, gable, merlons, tower, flag, smoke, tree, man, patch };
+  return { pt, world, pts, poly, line, shadow, box, spire, rock, fire, tent, door, win, gable, merlons, tower, flag, smoke, tree, man, patch };
 }

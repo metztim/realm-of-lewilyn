@@ -180,7 +180,7 @@ function Barracks(p: { f: Force }) {
   return (
     <>
       <div class="plaque-head"><Icon name="shield" size={38} tone="ruby" /><div><h3>The barracks</h3><span class="muted">{fmt(soldiers(f))} soldiers · {fmt(defStr(g, f))} strong behind the walls</span></div></div>
-      <Formation f={f} small />
+      <Formation f={f} />
       <div class="actions"><Btn onClick={() => ui.open({ k: 'army', id: f.id })}>Inspect the garrison</Btn></div>
       <h4>Muster soldiers</h4>
       {!tr ? <p class="muted">Mustering takes a character of yours here with an action to spare.</p> : (

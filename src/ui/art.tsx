@@ -111,11 +111,12 @@ const GLYPH: Record<string, string> = {
   crown: 'M4,17.5 V8 L8,12 L12,6 L16,12 L20,8 V17.5 Z M4,19 H20 V20.6 H4 Z',
   hammer: 'M6,5 H16 V10 H12.8 V20.5 H10.2 V10 H6 Z',
 };
-function glyphFor(c: Character): string {
+/** What a character is, as one sign: crown, sword, staff, sun, dagger, bow, coin, hammer, or quill. */
+export function glyphFor(c: Character): string {
   if (c.main) return 'crown';
   const r = c.role.toLowerCase(), sk = c.skills;
   if (/mage|seer/.test(r) || (sk.arcana || 0) >= 4) return 'staff';
-  if (/priest|mendicant/.test(r) || (sk.faith || 0) >= 4) return 'sun';
+  if (/priest|mendicant|chaplain/.test(r) || (sk.faith || 0) >= 4) return 'sun';
   if (/rogue|cutpurse/.test(r) || (sk.shadow || 0) >= 5) return 'dagger';
   if (/ranger|hunt|scout/.test(r) || (sk.wood || 0) >= 5) return 'bow';
   if (/factor/.test(r) || (sk.commerce || 0) >= 5) return 'coin';

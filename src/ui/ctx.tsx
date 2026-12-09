@@ -1,5 +1,5 @@
 import { createContext, type ComponentChildren } from 'preact';
-import { useContext } from 'preact/hooks';
+import { useContext, useEffect, useState } from 'preact/hooks';
 import { DIRS, SPECS, type Ev, type Force, type Game, type Order, type Position } from '../engine';
 import type { GameInfo, Letter } from '../net/protocol';
 import type { SeatRef } from './remote';
@@ -108,4 +108,11 @@ export function Linked(p: { t: string }) {
       })}
     </>
   );
+}
+
+/** True while the window is as narrow as a phone, for pictures that are laid out differently there. */
+export function useNarrow(max = 820): boolean {
+  const [narrow, set] = useState(() => window.matchMedia(`(max-width: ${max}px)`).matches);
+  useEffect(() => { const m = window.matchMedia(`(max-width: ${max}px)`), f = () => set(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [max]);
+  return narrow;
 }

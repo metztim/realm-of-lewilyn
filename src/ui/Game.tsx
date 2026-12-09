@@ -19,7 +19,8 @@ import { Rail } from './Rail';
 import { CommandBar } from './Command';
 import { CouncilTab } from './Council';
 import { CityScene } from './City';
-import { ArmyScene, CharScene, HouseScene } from './Army';
+import { ArmyScene } from './Army';
+import { CharScene, HouseScene } from './Court';
 import { BattleScene, fightsIn } from './Battle';
 import './game.css';
 

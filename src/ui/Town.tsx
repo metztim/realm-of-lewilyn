@@ -33,7 +33,7 @@ export function standing(ui: ReturnType<typeof useUI>, f: Force) {
 }
 
 /** A name written over the picture, with a pale edge so it reads on any ground. */
-function Caption(p: { x: number; y: number; name: string; sub?: string; on?: boolean }) {
+export function Caption(p: { x: number; y: number; name: string; sub?: string; on?: boolean }) {
   return (
     <g class={`cap ${p.on ? 'on' : ''}`} pointer-events="none">
       <text x={p.x} y={p.y} class="cap-name">{p.name}</text>
@@ -41,7 +41,7 @@ function Caption(p: { x: number; y: number; name: string; sub?: string; on?: boo
     </g>
   );
 }
-function Sign(p: { x: number; y: number; icon: string; tone?: string }) {
+export function Sign(p: { x: number; y: number; icon: string; tone?: string }) {
   return (
     <g transform={`translate(${p.x - 13} ${p.y - 13})`} class={`sign ${p.tone || ''}`} pointer-events="none">
       <circle cx="13" cy="13" r="13" class="ico-lead" /><circle cx="13" cy="13" r="11.2" class="ico-glass" />
@@ -372,7 +372,7 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
         </>))}
 
       <Caption x={OX} y={OY + R * K + 36} name={f.name} sub={`${fmt(L.pop)} ${RACES[L.race].folk}`} />
-      <text x={OX} y={H - 14} class="cap-key">Each figure stands for about {fmt(per)} people</text>
+      <text x={OX} y={H - 14} class="cap-key" text-anchor="middle">Each figure stands for about {fmt(per)} people</text>
 
       {/* weather and the far distance: cloud shadows pass, birds cross, the far ground pales */}
       <g pointer-events="none">

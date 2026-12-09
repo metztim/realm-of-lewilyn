@@ -3,7 +3,8 @@ import type { Game, Report } from '../engine';
 import { Btn, useUI } from './ctx';
 import { glassOf } from './art';
 import { Icon } from './Act';
-import { INK, V, hash, makeIso, tone, type Kids } from './iso';
+import { INK, V, hash, makeIso, tone } from './iso';
+import { J, rampart, ranks } from './troops';
 
 // A battle from the report, played back on a field. The clerks write down the line-up, what each round cost
 // each side, and which companies broke; the picture is drawn from those lines and from nothing else.
@@ -75,43 +76,18 @@ function framesOf(F: Fight): Frame[] {
   return frames;
 }
 
-const W = 720, H = 860, MID = 440, S = 1.7;
-// the ground of the field, and the same ground at the size of a soldier, measured from where a company stands
-const G = makeIso(W / 2, MID, 1), J = makeIso(0, 0, S);
+const W = 720, H = 860, MID = 440;
+// the ground of the field
+const G = makeIso(W / 2, MID, 1);
 const f1 = (n: number) => n.toFixed(1);
-/** A horse under its rider, seen from behind when it faces up the field and from the front when it faces down. */
-function mount(x: number, y: number, up: boolean, n: number) {
-  const coat = tone(V('wood'), n % 3 ? -6 : 22), head = <ellipse key="h" cx={f1(x)} cy={f1(y - (up ? 9.6 : 3) * S)} rx={1.7 * S} ry={2.3 * S} fill={coat} stroke={INK} stroke-width="0.8" />;
-  return (
-    <g key="horse">
-      <ellipse cx={f1(x + 3)} cy={f1(y)} rx={5.4 * S} ry={2.4 * S} fill={V('shade')} opacity="0.22" />
-      {[-1.9, 1.9].map(a => <path key={a} d={`M${f1(x + a * S)},${f1(y - 2.6 * S)} V${f1(y)}`} stroke={INK} stroke-width="1.5" stroke-linecap="round" />)}
-      {up && head}
-      <rect x={f1(x - 2.7 * S)} y={f1(y - 8.4 * S)} width={5.4 * S} height={6.2 * S} rx={2.4 * S} fill={coat} stroke={INK} stroke-width="0.8" />
-      <path d={`M${f1(x)},${f1(y - 8.2 * S)} h${f1(0.3 * S)} a${2.4 * S},${2.4 * S} 0 0 1 ${2.4 * S},${2.4 * S} v${1.4 * S} a${2.4 * S},${2.4 * S} 0 0 1 ${-2.4 * S},${2.4 * S} h${f1(-0.3 * S)} Z`} fill={V('shade')} opacity="0.2" />
-      {!up && head}
-    </g>
-  );
-}
 /** One company: its soldiers in ranks, the fallen left where they stood, a banner if a leader is with them, and the count behind. */
 function Company(p: { u: Unit; n: number; n0: number; per: number; glass: string; x: number; y: number; ran: boolean; out: boolean; hit: boolean; fight: boolean; up: boolean }) {
-  const cols = 6, hero = p.n0 === 0, full = Math.max(1, Math.min(24, Math.ceil(p.n0 / p.per))), alive = hero ? (p.out ? 0 : 1) : p.n > 0 ? Math.max(1, Math.min(full, Math.ceil(p.n / p.per))) : 0, figs: [number, Kids][] = [];
-  const horse = /riders|knights/i.test(p.u.what), bow = /archers|wardens/i.test(p.u.what), spear = /spearmen|militia|riders/i.test(p.u.what), rows = Math.ceil(full / cols), back = p.up ? 1 : -1, CW = horse ? 22 : 19, RH = horse ? 19 : 14;
-  for (let i = 0; i < full; i++) {
-    const r = Math.floor(i / cols), k = i % cols, x = (k - (Math.min(cols, full) - 1) / 2) * CW, y = back * r * RH, dead = i >= alive, [wx, wy] = J.world(x, y);
-    figs.push([y + k * 0.01, dead
-      ? <ellipse key={i} cx={f1(x)} cy={f1(y - 1)} rx="6.4" ry="2.8" fill={p.glass} stroke={INK} stroke-width="0.6" opacity="0.42" />
-      : (
-        <g key={i}>
-          {horse && mount(x, y, p.up, i)}
-          {J.man('m', wx, wy, p.glass, { spear, z: horse ? 6.6 : 0, s: horse ? 0.92 : 1, bob: p.fight, n: i })}
-          {bow && <path d={`M${f1(x + 4.6 * S)},${f1(y - 10.5 * S)} q${4.2 * S},${4.4 * S} 0,${8.8 * S}`} fill="none" stroke={INK} stroke-width="1.2" />}
-        </g>)]);
-  }
-  const [lx, ly] = J.world(-Math.min(cols, full) * CW / 2 - 9, back * 3), ty = p.up ? rows * RH + 14 : -(rows - 1) * RH - (horse ? 34 : 26) * S / 1.7 - 12;
+  const hero = p.n0 === 0, full = Math.max(1, Math.min(24, Math.ceil(p.n0 / p.per))), alive = hero ? (p.out ? 0 : 1) : p.n > 0 ? Math.max(1, Math.min(full, Math.ceil(p.n / p.per))) : 0;
+  const R = ranks({ full, alive, glass: p.glass, up: p.up, fight: p.fight, what: p.u.what }), back = p.up ? 1 : -1;
+  const [lx, ly] = J.world(-R.width / 2 - 9, back * 3), ty = p.up ? R.rows * R.RH + 14 : -(R.rows - 1) * R.RH - R.tall - 12;
   return (
     <g class={`company ${p.ran ? 'ran' : ''} ${p.out && !p.ran ? 'gone' : ''} ${p.hit ? 'hit' : ''}`} style={{ transform: `translate(${p.x}px, ${p.y}px)` }}>
-      <g class="company-in">{figs.sort((a, b) => a[0] - b[0]).map(x => x[1])}</g>
+      <g class="company-in">{R.figs}</g>
       {p.u.leader && !p.out && J.flag('lead', lx, ly, 0, 20, V('gold'), true)}
       <text x="0" y={f1(ty + 6)} class="company-n" text-anchor="middle">{p.n > 0 ? p.n : ''}</text>
     </g>
@@ -147,7 +123,6 @@ export function BattleScene(p: { rep: number; i: number }) {
     const back = mine.filter(x => !f.front[U.indexOf(x)]), b = back.indexOf(u), gap = Math.min(134, 640 / Math.max(1, back.length));
     return [W / 2 + (b - (back.length - 1) / 2) * gap, MID + dir * 214];
   };
-  const hW = (9 + F.walls * 3.4) * S, stoneW = F.walls >= 2, wc = stoneW ? V('stone') : tone(V('wood'), 8), WY = MID - 16, WX = 46, WL = W - 92;
   const missiles = at > 0 && /missile/i.test(f.label), company = (u: Unit, i: number) => { const [x, y] = place(u); return <Company key={`${u.side}-${u.slot}`} u={u} n={f.n[i]} n0={u.n} per={per} glass={glass[u.side]} x={x} y={y} ran={f.ran[i]} out={f.out[i]} hit={at > 0 && f.loss[u.side] > 0 && f.front[i] && !f.out[i]} fight={met && !over && f.front[i] && !f.out[i]} up={u.side === 0} />; };
   const edge: [number, number, number][] = [];
   for (let i = 0; i < 260 && edge.length < 30; i++) { const sx = -200 + hash(i, 3, 7) * (W + 400), sy = 130 + hash(i, 4, 7) * (H - 150), side = Math.min(sx, W - sx); if (side < -14 || (side > 16 && side < 84 && Math.abs(sy - MID) > 96) || (sy > MID + 318 && side > 16)) edge.push([sx, sy, hash(i, 5, 7)]); }
@@ -167,21 +142,7 @@ export function BattleScene(p: { rep: number; i: number }) {
           <ellipse cx={W / 2} cy={MID} rx="350" ry="74" fill={V('soil')} opacity="0.3" />
           {edge.map(([sx, sy, r], i) => { const [x, y] = G.world(sx, sy); return r > 0.86 ? G.rock('rk' + i, x, y, 11 + r * 9, 9 + r * 12, V('rock'), { n: i, sides: 5 }) : G.tree('tr' + i, x, y, 1.5 + r * 0.8, r > 0.4, i); })}
           {U.map((u, i) => u.side === 1 && company(u, i))}
-          {F.walls > 0 && (
-            <g>
-              <rect x={WX - 6} y={WY - 3} width={WL + 12} height="9" rx="4" fill={V('shade')} opacity="0.22" />
-              <rect x={WX} y={WY - hW - 9} width={WL} height="9" fill={tone(wc, 24)} stroke={INK} stroke-width="0.8" />
-              <rect x={WX} y={WY - hW} width={WL} height={hW} fill={tone(wc, -4)} stroke={INK} stroke-width="0.8" />
-              {stoneW
-                ? <>{Array.from({ length: Math.floor(hW / 7) }, (_, i) => <path key={'c' + i} d={`M${WX},${f1(WY - (i + 1) * 7)} h${WL}`} stroke={INK} stroke-width="0.7" opacity="0.2" />)}{Array.from({ length: Math.floor(WL / 17) }, (_, i) => <rect key={'m' + i} x={WX + 3 + i * 17} y={WY - hW - 6} width="9" height="6" fill={tone(wc, 6)} stroke={INK} stroke-width="0.8" />)}</>
-                : Array.from({ length: Math.floor(WL / 9) }, (_, i) => <path key={'p' + i} d={`M${WX + 9 + i * 9},${f1(WY - hW)} V${WY}`} stroke={INK} stroke-width="0.7" opacity="0.28" />)}
-              {stoneW && [WX - 4, WX + WL + 4].map(x => { const [wx, wy] = G.world(x, WY + 6); return G.tower('t' + x, wx - 13, wy - 13, 26, hW + 16, V('stone')); })}
-              <rect x={W / 2 - 34} y={WY - hW - 20} width="68" height={hW + 24} fill={tone(wc, -4)} stroke={INK} stroke-width="0.8" />
-              <rect x={W / 2 - 34} y={WY - hW - 30} width="68" height="10" fill={tone(wc, 24)} stroke={INK} stroke-width="0.8" />
-              {stoneW && [0, 1, 2, 3].map(i => <rect key={'g' + i} x={W / 2 - 31 + i * 17.6} y={WY - hW - 27} width="9.5" height="7" fill={tone(wc, 6)} stroke={INK} stroke-width="0.8" />)}
-              <path d={`M${W / 2 - 15},${WY + 4} v${f1(-hW * 0.62)} a15,15 0 0 1 30,0 v${f1(hW * 0.62)} Z`} fill={V('door')} stroke={INK} stroke-width="0.8" />
-              {[-28, 28].map(dx => { const [wx, wy] = G.world(W / 2 + dx, WY - hW - 25); return G.flag('f' + dx, wx, wy, 0, 22, glass[1]); })}
-            </g>)}
+          {F.walls > 0 && rampart(G, 46, W - 92, MID - 16, F.walls, glass[1])}
           {U.map((u, i) => u.side === 0 && company(u, i))}
           {missiles && Array.from({ length: 10 }, (_, i) => { const up = i % 2 === 0, x0 = W / 2 - 230 + hash(i, 1, 4) * 460, dx = (hash(i, 2, 4) - 0.5) * 70, y0 = MID + (up ? 90 : -100), dy = up ? -170 : 170, l = Math.hypot(dx, dy); return (
             <g key={'ar' + i} class="arrow" style={`--dx:${dx.toFixed(0)}px;--dy:${dy}px;animation-delay:${-(i * 0.17).toFixed(2)}s`} pointer-events="none">
