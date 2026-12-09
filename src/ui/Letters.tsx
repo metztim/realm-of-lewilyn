@@ -4,7 +4,7 @@ import type { Letter, SeatInfo } from '../net/protocol';
 import { glassOf } from './art';
 import { Btn, Pill, useUI } from './ctx';
 import { api, seatLink } from './remote';
-import { ReturnLink } from './Guide';
+import { CalendarAsk, ReturnLink } from './Guide';
 import { fmtWhen } from './store';
 
 /** How a desk stands this month, as the other houses see it. */
@@ -111,6 +111,7 @@ export function LettersTab() {
       </div>
       <ReturnLink seat={net.seat} onErr={setErr} />
       <p class="muted small">The link is your seat. Open it in any browser, on any device, to sit down there. Anyone who has it can write your orders, so keep it to yourself. If you lose it, ask the host for a new one.</p>
+      <CalendarAsk info={info} server={net.seat.server} />
       <div class="actions">
         <Twice label="Leave this chronicle" sure="Leave for good: stewards take the house" onDo={run(net.leave)} />
       </div>

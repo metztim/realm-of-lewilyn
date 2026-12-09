@@ -136,7 +136,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
             </div>
           </div>
         )}
-        {guide && !p.hold && !arrived && !g.over && <HowTo shared={!!net} timed={timed} nextAt={g.nextAt} early={net?.info.early} onClose={closeGuide} />}
+        {guide && !p.hold && !arrived && !g.over && <HowTo shared={!!net} timed={timed} nextAt={g.nextAt} early={net?.info.early} info={net?.info} server={net?.seat.server} onClose={closeGuide} />}
         {arrived && (
           <div class="veil noprint" onClick={() => setArrived(false)}>
             <div class="dialog" onClick={e => e.stopPropagation()}>

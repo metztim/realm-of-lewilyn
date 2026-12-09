@@ -430,3 +430,8 @@ td > .actions { margin-top: 0; }
 .archnote { margin-top: 8px; }
 @media (max-width: 760px) { .steps { grid-template-columns: 1fr; } }
 @media (max-width: 1180px) { .due .due-l { display: none; } }
+
+.calask { display: flex; flex-direction: column; gap: 6px; margin: 14px 0 4px; padding: 12px 14px; border: 2px solid var(--lead); border-left: 5px solid var(--cobalt); background: var(--vault2); font: 400 14.500px/1.45 var(--sans); }
+.calask b { font-size: 16px; }
+.calask .actions { margin-top: 6px; }
+.calask a.btn { display: inline-flex; }
