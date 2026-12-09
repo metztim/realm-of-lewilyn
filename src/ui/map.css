@@ -1,0 +1,9 @@
+/* The relief map: the lit land on one canvas, its names and banners on another laid over it. */
+.map.land { background: #dfe5ea; }
+:root[data-theme="dark"] .map.land { background: #151a27; }
+.map.land::before { display: none; }
+.map.land canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.map.land .relief-land { cursor: grab; touch-action: none; }
+.map.land .relief-land:active { cursor: grabbing; }
+.map.land.picking .relief-land { cursor: crosshair; }
+.map.land .relief-over { pointer-events: none; }
