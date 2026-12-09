@@ -258,6 +258,8 @@ function buildWorld(inp: ReliefInput): World | null {
       for (let q = 0; q < 44; q++) for (const p of [ring[q][0], ring[q][1], ring[q + 1][1], ring[q][0], ring[q + 1][1], ring[q + 1][0]]) ob.push(p[0], p[1], p[2], 0, 1, 0, 0, 0, 0, 1, 1, 6, 0, 0, 0);
     }
   }
+  // a floor of mist far past the modelled land, so the land does not sit in a box of cloud
+  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) ob.push(X0 + EW / 2 + x * 600, -0.45, Z0 + EH / 2 + z * 600, 0, 1, 0, 0.5, 0.5, 0.5, 0, 1, 0, 0, 0, 0);
   // roads: ribbons laid over the ground
   const ROAD = lin('#b9a176');
   for (const pts of roads) {
@@ -288,11 +290,17 @@ function buildWorld(inp: ReliefInput): World | null {
   }
   const ti = new Uint32Array((GW - 1) * (GH - 1) * 6); let q = 0;
   for (let j = 0; j < GH - 1; j++) for (let i = 0; i < GW - 1; i++) { const a = j * GW + i, b = a + 1, c = a + GW, d = c + 1; ti[q++] = a; ti[q++] = c; ti[q++] = b; ti[q++] = b; ti[q++] = c; ti[q++] = d; }
-  // heights, what is known, where the sea is, and what is in sight this month, as a texture
+  // heights, what is known (upper half of the second channel) and how near it is (lower half), where the sea is, and what is in sight this month, as a texture
+  // how near known land is, province by province: the mist thins only close to it, and is whole farther off
+  const far = new Float32Array(EW * EH).fill(9);
+  for (let k = 0; k < EW * EH; k++) if (cells[k]) far[k] = 0;
+  for (let pass = 1; pass <= 3; pass++) for (let iz = Z0; iz < Z0 + EH; iz++) for (let ix = X0; ix < X0 + EW; ix++) { if (far[id(ix, iz)] < pass) continue; for (const [dx, dz] of DIR8) if (inside(ix + dx, iz + dz) && far[id(ix + dx, iz + dz)] === pass - 1) { far[id(ix, iz)] = pass; break; } }
+  const NEARNESS = [1, 1, 0.6, 0.22], nearC = (ix: number, iz: number) => (inside(ix, iz) ? NEARNESS[far[id(ix, iz)]] || 0 : 0);
+  const nearAt = (x: number, z: number) => { const fx = x - 0.5, fz = z - 0.5, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz; return (nearC(ix, iz) * (1 - u) + nearC(ix + 1, iz) * u) * (1 - v) + (nearC(ix, iz + 1) * (1 - u) + nearC(ix + 1, iz + 1) * u) * v; };
   const lit = (ix: number, iz: number) => { const c = inside(ix, iz) ? cells[id(ix, iz)] : null; return !c || c.vis ? 1 : 0; };
   const sight = (x: number, z: number) => { const fx = x - 0.5, fz = z - 0.5, ix = Math.floor(fx), iz = Math.floor(fz), u = sstep(0.1, 0.9, fx - ix), v = sstep(0.1, 0.9, fz - iz); return (lit(ix, iz) * (1 - u) + lit(ix + 1, iz) * u) * (1 - v) + (lit(ix, iz + 1) * (1 - u) + lit(ix + 1, iz + 1) * u) * v; };
   const field = new Float32Array(n * 4);
-  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const k = j * GW + i; field[k * 4] = H[k]; field[k * 4 + 1] = E[k]; field[k * 4 + 2] = Math.min(1, WAT[k] * 3); field[k * 4 + 3] = sight(wx(i), wz(j)); }
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const k = j * GW + i; field[k * 4] = H[k]; field[k * 4 + 1] = 0.5 * E[k] + 0.5 * (E[k] > 0 ? 1 : nearAt(wx(i), wz(j))); field[k * 4 + 2] = Math.min(1, WAT[k] * 3); field[k * 4 + 3] = sight(wx(i), wz(j)); }
   // water: the sea as one sheet at height 0, and each river as a ribbon in its valley
   const wb: number[] = [], ex = [X0, Z0, X0 + EW, Z0 + EH];
   for (const [x, z] of [[ex[0], ex[1]], [ex[2], ex[1]], [ex[2], ex[3]], [ex[0], ex[1]], [ex[2], ex[3]], [ex[0], ex[3]]]) wb.push(x, 0, z, -1, 0);
@@ -333,9 +341,9 @@ const VEIL = `
     float fogN = fbm(g * .7 + uTime * vec2(.016, -.011)), vis = smoothstep(.3, .7, known + (fogN - .5) * .7);
     float wisp = fbm(g * .34 - uTime * vec2(.02, .008) + 11.);
     vec2 q = min(g - uExt.xy, uExt.xy + uExt.zw - g);
-    float rim = smoothstep(.2, 3.2, min(q.x, q.y) * (.35 + 1.3 * wisp)), veil = max((1. - vis) * mix(.5, .95, smoothstep(.3, .68, wisp)), 1. - rim);
-    col = mix(col, vec3(dot(col, vec3(.3, .5, .2))) * .84, (1. - f.a) * .55 * vis);
-    col = mix(col, uFog * mix(1., .97 + .07 * fbm(g * .45 - uTime * .012), rim), veil);`;
+    float rim = smoothstep(.2, 3.2, min(q.x, q.y) * (.35 + 1.3 * wisp)), veil = max((1. - vis) * mix(1., mix(.7, .97, smoothstep(.3, .68, wisp)), min(1., f.g * 2.)), 1. - rim);
+    col = mix(col, vec3(dot(col, vec3(.3, .5, .2))) * .88, (1. - f.a) * .4 * vis);
+    col = mix(col, uFog * (.94 + .1 * fbm(g * .3 - uTime * .012)), veil);`;
 const FS = `#version 300 es
   precision highp float;
   in vec3 vW; in vec3 vN; in vec3 vC; in vec4 vM; in vec2 vUV; out vec4 o;
@@ -366,7 +374,7 @@ const FS = `#version 300 es
     ${VEIL}
     if (kind == 0 && g.x > uCols.x - .02 && g.x < uCols.z + .02 && g.y > uCols.y - .02 && g.y < uCols.w + .02) {
       vec2 d = min(fract(g), 1. - fract(g)), fw = fwidth(g), cell = floor(g); float px = min(d.x / fw.x, d.y / fw.y);
-      col = mix(col, uGrid, (1. - smoothstep(0., 1.3, px)) * uGridA * mix(.5, 1., vis) * (1. - smoothstep(.12, .3, max(fw.x, fw.y))));
+      col = mix(col, uGrid, (1. - smoothstep(0., 1.3, px)) * uGridA * (1. - .85 * veil) * (1. - smoothstep(.12, .3, max(fw.x, fw.y))));
       if (cell == uHover) col = mix(col, vec3(1., .86, .4), .1 + .55 * (1. - smoothstep(0., 3., px)));
       if (cell == uSpot) col = mix(col, vec3(.95, .68, .14), .22 + .7 * (1. - smoothstep(1.5, 3.5, px)));
       if (cell == uSel) { col = mix(col, vec3(1., .97, .9), 1. - smoothstep(2.5, 4., px)); col = mix(col, vec3(.01, .014, .03), 1. - smoothstep(.8, 1.6, px)); }
@@ -384,7 +392,7 @@ const WFS = `#version 300 es
   ${NOISE}
   void main(){
     vec4 f = texture(uField, (vW.xz - uExt.xy) / uExt.zw); vec2 p = vW.xz, g = p; float t = uTime;
-    float depth = vD.x >= 0. ? vD.x : -f.r, known = vD.x >= 0. ? 1. : f.g;
+    float depth = vD.x >= 0. ? vD.x : -f.r, known = vD.x >= 0. ? 1. : max(0., f.g * 2. - 1.);
     if (depth <= 0.) discard;
     float n1 = fbm(p * 6. + vec2(t * .22, t * .1)), n2 = fbm(p * 11. - vec2(t * .16, -t * .19));
     vec3 n = normalize(vec3((n1 - .5) * .55 + (n2 - .5) * .3, 1., (n2 - .5) * .55 - (n1 - .5) * .3)), V = normalize(uCam - vW);
@@ -412,7 +420,7 @@ const GFS = `#version 300 es
     o = vec4(c * a, 1.);
   }`;
 
-const DAY = { sunCol: [1.3, 1.2, 1.02], amb: [0.37, 0.43, 0.53], fog: lin('#dfe5ea'), grid: [0.03, 0.04, 0.08], gridA: 0.3, cloud: 0.34, deep: lin('#1c4c98'), shallow: lin('#3d8ea6'), sky: lin('#cfe3f5') };
+const DAY = { sunCol: [1.3, 1.2, 1.02], amb: [0.37, 0.43, 0.53], fog: lin('#dfe5ea'), grid: [0.03, 0.04, 0.08], gridA: 0.21, cloud: 0.34, deep: lin('#1c4c98'), shallow: lin('#3d8ea6'), sky: lin('#cfe3f5') };
 const NIGHT = { sunCol: [0.2, 0.27, 0.46], amb: [0.05, 0.065, 0.12], fog: lin('#151a27'), grid: [0.55, 0.65, 0.9], gridA: 0.075, cloud: 0.25, deep: lin('#0a1d4a'), shallow: lin('#17506a'), sky: lin('#2a3a66') };
 type Light = keyof typeof DAY;
 

@@ -616,7 +616,7 @@ function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding
   // the month played back: the marches first, then each battle and event in its turn
   const marches = playing.filter(e => e.k === 'march') as Extract<Ev, { k: 'march' }>[], f = marches.length ? Math.min(1, playT! / MARCH_MS) : 1, ease = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
   const mine = armsFor(g, P.id);
-  for (const m of marches) {
+  for (const m of [...marches].sort((a, b) => +b.own - +a.own)) {
     const p = along(m.pts, ease), col = m.own ? RUBY : night ? '#c9cfdb' : '#2c3447';
     trail([...m.pts.slice(0, p.i + 1), [p.x, p.y]]);
     c.lineCap = 'round'; c.strokeStyle = K.halo; c.lineWidth = Math.max(4, s * 0.16); c.stroke();
@@ -624,7 +624,11 @@ function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding
     const q = at(p.x, p.y, 0.06); if (q[2] <= 0) continue;
     if (m.own) plate(q[0], q[1], { arms: mine, own: true, stem: 5, force: true });
     else { c.beginPath(); c.fillStyle = '#fcfdfd'; c.arc(q[0], q[1] - 6, 6, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); }
-    if (s >= 20 && f < 1) { c.font = font; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; const ty = q[1] - (m.own ? ph + 12 : 18); c.lineWidth = 3; c.strokeStyle = K.halo; c.strokeText(m.name, q[0], ty); c.fillStyle = K.text; c.fillText(m.name, q[0], ty); }
+    if (s >= 20 && f < 1) { // the marcher's name, unless another name already stands there
+      c.font = font; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
+      const ty = q[1] - (m.own ? ph + 12 : 18), tw = c.measureText(m.name).width / 2 + 4, r = [q[0] - tw, ty - fs, q[0] + tw, ty + 4];
+      if (room(r)) { taken.push(r); c.lineWidth = 3; c.strokeStyle = K.halo; c.strokeText(m.name, q[0], ty); c.fillStyle = K.text; c.fillText(m.name, q[0], ty); }
+    }
   }
   const t2 = playT! - (marches.length ? MARCH_MS : 0), flat = Math.sin(R.pitch());
   beats(playing).forEach((e, i) => {
@@ -697,7 +701,12 @@ function ReliefMap(p: { onCell: (x: number, y: number, shift: boolean) => void; 
     return () => { cancelAnimationFrame(raf); mo.disconnect(); ro.disconnect(); el.removeEventListener('webglcontextlost', gone); R.dispose(); relief.current = null; };
   }, []);
   useEffect(() => { relief.current?.setWorld(world.inp); clampView(); }, [world.key]);
-  useEffect(() => { const home = g.forces[P.home] || ownForces(g, P.id)[0]; if (home) centerOn(home.x, home.y); }, [g.name]);
+  // a new chronicle opens on the house's home, close enough that a small known world fills the frame
+  useEffect(() => {
+    const home = g.forces[P.home] || ownForces(g, P.id)[0], el = glc.current, b = live.current.world.box;
+    if (el && el.clientWidth) cam.current.s = clampN(30, 58, Math.min(el.clientWidth / (b[2] - b[0] + 2), el.clientHeight / (b[3] - b[1] + 1)));
+    if (home) centerOn(home.x, home.y);
+  }, [g.name]);
   useEffect(() => { if (ui.center) centerOn(ui.center.x, ui.center.y); }, [ui.center?.n]);
 
   // the playback: frame the month, then let it run
