@@ -1,4 +1,6 @@
 node_modules
 dist
+dist-server
 release
+data
 .DS_Store

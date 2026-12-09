@@ -200,3 +200,7 @@ export function placeName(r: () => number, used: Set<string>): string {
 }
 export const SEAT_NAMES = ['Ysmere', 'Caer Vannoch', 'Marrowgate', 'Tessany', 'Dunhallow', 'Orlith', 'Saint Brannoc'];
 export const HOUSES = ['Varrow', 'Kestrel', 'Dunmoor', 'Halloran', 'Braithe', 'Ostrick', 'Thane', 'Merrivale', 'Corbin', 'Aldous', 'Wynter', 'Sorrel', 'Garrick', 'Elowen'];
+
+// Orders name things by key, and a desk can write any key it likes. A table without a prototype answers
+// "no such thing" to keys like "constructor" or "toString" instead of handing back a built-in.
+for (const t of [TERRAIN, RACES, TROOPS, MONSTERS, GOODS, ITEMS, SPELLS, GUILDS, SKILLS, ATTRS, STATNAME, JOBS, LOCKIND, ARCHETYPES]) Object.setPrototypeOf(t, null);

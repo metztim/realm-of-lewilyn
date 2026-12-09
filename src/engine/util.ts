@@ -1,4 +1,4 @@
-import type { Game, Force, Character, Position, Province, Entry, Seen, Troop, Section } from './types';
+import type { Game, Force, Character, Position, Province, Entry, Seen, Troop, Section, Report } from './types';
 import { FREE, WILD } from './types';
 import { TERRAIN, TROOPS, RACES, ITEMS, MONTHS, START_MONTH, START_YEAR, LOCKIND, MONSTERS } from './data';
 
@@ -160,19 +160,21 @@ const TITLES: Record<string, string> = {
   holdings: 'Holdings and production', sightings: 'Sightings', tidings: 'Tidings of the Reach', deeds: 'Deeds and renown', council: 'The faction council', orders: 'Orders that failed',
 };
 export const SECTION_ORDER = ['overview', 'orders', 'battles', 'chars', 'forces', 'holdings', 'sightings', 'council', 'deeds', 'tidings'];
-function section(g: Game, id: string): Section {
-  let s = g.cur!.sections.find(s => s.id === id);
-  if (!s) { s = { id, title: TITLES[id] || id, entries: [] }; g.cur!.sections.push(s); }
+function section(r: Report, id: string): Section {
+  let s = r.sections.find(s => s.id === id);
+  if (!s) { s = { id, title: TITLES[id] || id, entries: [] }; r.sections.push(s); }
   return s;
 }
+/** The houses played by people. */
+export const humans = (g: Game) => g.pos.filter(p => p.kind === 'player');
 export function sayE(g: Game, pos: number, sec: string, e: Entry) {
-  if (pos !== g.player || !g.cur) return;
-  section(g, sec).entries.push(e);
+  const r = g.cur?.[pos]; if (!r) return;
+  section(r, sec).entries.push(e);
 }
 export function say(g: Game, pos: number, sec: string, t: string, tone?: 'good' | 'bad' | 'info', ref?: string) {
   sayE(g, pos, sec, { k: 'p', t, tone, ref });
 }
-export function tide(g: Game, t: string) { if (g.cur) section(g, 'tidings').entries.push({ k: 'p', t }); }
+export function tide(g: Game, t: string) { if (g.cur) for (const r of Object.values(g.cur)) section(r, 'tidings').entries.push({ k: 'p', t }); }
 
 export function oddsWord(p: number): string {
   return p <= 5 ? 'all but hopeless' : p < 20 ? 'a faint hope' : p < 35 ? 'unlikely' : p < 50 ? 'uncertain' : p < 65 ? 'a fair chance' : p < 80 ? 'likely' : p < 95 ? 'well in hand' : 'all but certain';
@@ -206,7 +208,7 @@ export function reveal(g: Game, pos: number, x: number, y: number, r: number, la
     const old = p.seen[f.id];
     const s = seenOf(g, f, friendly(g, pos, f.pos));
     if (old?.detail && old.turn >= g.turn - 1 && !s.detail) { s.detail = old.detail; s.size = old.size; }
-    if (pos === g.player && f.type === 'lair' && !old) say(g, pos, 'sightings', `Your scouts found a ${s.kind.toLowerCase()} at ${coord(f.x, f.y)}: ${f.name}.`, 'info');
+    if (f.type === 'lair' && !old) say(g, pos, 'sightings', `Your scouts found a ${s.kind.toLowerCase()} at ${coord(f.x, f.y)}: ${f.name}.`, 'info');
     p.seen[f.id] = s;
   }
 }

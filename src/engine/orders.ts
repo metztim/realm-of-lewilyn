@@ -11,7 +11,7 @@ import { claim } from './deeds';
 import { troop } from './worldgen';
 
 export interface Opt { v: any; l: string }
-export interface Param { key: string; label: string; type: 'choice' | 'num' | 'text' | 'path' | 'alloc' | 'spot'; opts?: (g: Game, o: Order) => Opt[]; def?: any; min?: number; max?: number; show?: (o: Order) => boolean; hint?: string }
+export interface Param { key: string; label: string; type: 'choice' | 'num' | 'text' | 'path' | 'alloc' | 'spot'; opts?: (g: Game, o: Order) => Opt[]; def?: any; min?: number; max?: number; show?: (o: Order) => boolean; hint?: string; /** A choice whose values are not whole numbers. */ frac?: boolean }
 export interface Ctx { P: Position; c?: Character; f: Force }
 export interface Spec { code: string; name: string; phase: 'basic' | 'act' | 'mil' | 'move' | 'prod'; sponsor: 'char' | 'force' | 'field' | 'loc' | 'pos'; acts?: number; params: Param[]; help: string; odds?: (g: Game, o: Order) => number | null; run: (g: Game, o: Order, X: Ctx) => string | void }
 
@@ -316,7 +316,7 @@ const S: Spec[] = [
     run(g, o, { c }) { const s = String(o.p.spell || ''); if (s && (!c!.spells.includes(s) || SPELLS[s].kind !== 'battle')) return '!not a battle spell this character knows'; c!.battleSpell = s; } },
   { code: 'B12', name: 'Vote in the faction council', phase: 'basic', sponsor: 'pos', help: 'Your faction decides war and peace together. Each house’s vote is weighed by its renown. Your vote stands until you change it. Allies lean your way when they hold you in high regard.',
     params: [{ key: 'faction', label: 'Concerning', type: 'choice', opts: g => [1, 2, 3, 4].filter(f => f !== g.pos[g.player].faction).map(f => ({ v: f, l: FACTIONS[f].name })) }, { key: 'vote', label: 'Your vote', type: 'choice', def: 'war', opts: () => [{ v: 'war', l: 'For war' }, { v: 'peace', l: 'For peace' }, { v: 'abstain', l: 'Abstain' }] }],
-    run(g, o, { P }) { const f = +o.p.faction; if (!(f >= 1 && f <= 4) || f === P.faction) return '!no such faction'; P.vote[f] = o.p.vote === 'war' ? 1 : o.p.vote === 'peace' ? -1 : 0; say(g, P.id, 'council', `Your vote is entered: ${o.p.vote === 'abstain' ? 'you abstain' : 'for ' + o.p.vote} concerning ${FACTIONS[f].name}.`, 'info'); } },
+    run(g, o, { P }) { const f = +o.p.faction; if (!(f >= 1 && f <= 4) || f === P.faction) return '!no such faction'; const v = o.p.vote === 'war' ? 'war' : o.p.vote === 'peace' ? 'peace' : 'abstain'; P.vote[f] = v === 'war' ? 1 : v === 'peace' ? -1 : 0; say(g, P.id, 'council', `Your vote is entered: ${v === 'abstain' ? 'you abstain' : 'for ' + v} concerning ${FACTIONS[f].name}.`, 'info'); } },
   { code: 'B13', name: 'Send a gift of crowns', phase: 'basic', sponsor: 'pos', help: 'Sends crowns to another house. Gifts raise its regard for you, which sways council votes and makes parley easier.',
     params: [{ key: 'to', label: 'To', type: 'choice', opts: g => g.pos.filter(p => p.id > 1 && p.id !== g.player && p.alive && p.faction !== 5).map(p => ({ v: p.id, l: `${p.name} (${FACTIONS[p.faction].short})` })) }, { key: 'n', label: 'Crowns', type: 'num', def: 100, min: 10 }],
     run(g, o, { P }) { const q = g.pos[+o.p.to]; const n = Math.floor(+o.p.n || 0); if (!q || q.id <= 1 || q.id === P.id || q.faction === 5) return '!no such house'; if (n <= 0 || P.crowns < n) return '!you have not the crowns'; P.crowns -= n; q.crowns += n; if (q.regard[P.id] !== undefined) q.regard[P.id] = Math.min(100, q.regard[P.id] + Math.min(30, n / 20)); say(g, P.id, 'council', `${fmt(n)} crowns were sent to ${q.name}. Their regard for you is now ${Math.round(q.regard[P.id] ?? 0)}.`, 'info'); say(g, q.id, 'council', `${P.name} sent you a gift of ${fmt(n)} crowns.`, 'good'); } },
@@ -457,7 +457,7 @@ const S: Spec[] = [
   // ----- market (no action cost) -----
   { code: 'K1', name: 'Buy at market', phase: 'act', sponsor: 'force', help: 'Buys goods at the marketplace in this province and loads them into the force. Prices rise as the market empties. A character with Commerce in the force gets better prices.',
     params: [{ key: 'good', label: 'What', type: 'choice', opts: (g, o) => { const f = SF(g, o), L = f && marketHere(g, f); return L ? tradeKeys(L).map(k => ({ v: k, l: `${label(k)}: ${fmt(L.loc!.market![k])} on offer at about ${(marketPrice(L, k) * 1.1).toFixed(1)} crowns` })) : []; } }, { key: 'n', label: 'How many', type: 'num', def: 10, min: 1 }, WHEN],
-    run(g, o, { f, P }) { const L = marketHere(g, f); if (!L) return '!there is no market open to you here'; const k = String(o.p.good), M = L.loc!.market!; let n = Math.min(Math.floor(+o.p.n || 0), Math.floor(M[k] || 0)); if (n <= 0) return 'the market has none to sell'; const unit = marketPrice(L, k) * 1.1 * (1 - Math.min(0.3, bestCommerce(g, f) * 0.03)); n = Math.min(n, Math.floor(P.crowns / unit)); if (n <= 0) return 'you have not the crowns'; const cost = Math.round(unit * n); P.crowns -= cost; if (L.pos > 1 && L.pos !== P.id) g.pos[L.pos].crowns += Math.round(cost * 0.1); M[k] -= n; add(f.stock, k, n); say(g, P.id, 'forces', `${fname(f)} bought ${fmt(n)} ${label(k).toLowerCase()} at ${L.name} for ${fmt(cost)} crowns.`, undefined, `F${f.id}`); } },
+    run(g, o, { f, P }) { const L = marketHere(g, f); if (!L) return '!there is no market open to you here'; const k = String(o.p.good), M = L.loc!.market!; if (!GOODS[k] && !ITEMS[k]) return '!the market does not sell that'; let n = Math.min(Math.floor(+o.p.n || 0), Math.floor(M[k] || 0)); if (n <= 0) return 'the market has none to sell'; const unit = marketPrice(L, k) * 1.1 * (1 - Math.min(0.3, bestCommerce(g, f) * 0.03)); n = Math.min(n, Math.floor(P.crowns / unit)); if (n <= 0) return 'you have not the crowns'; const cost = Math.round(unit * n); P.crowns -= cost; if (L.pos > 1 && L.pos !== P.id) g.pos[L.pos].crowns += Math.round(cost * 0.1); M[k] -= n; add(f.stock, k, n); say(g, P.id, 'forces', `${fname(f)} bought ${fmt(n)} ${label(k).toLowerCase()} at ${L.name} for ${fmt(cost)} crowns.`, undefined, `F${f.id}`); } },
   { code: 'K2', name: 'Sell at market', phase: 'act', sponsor: 'force', help: 'Sells goods from the force’s stock at the marketplace in this province. Prices fall as the market fills.',
     params: [{ key: 'good', label: 'What', type: 'choice', opts: (g, o) => { const f = SF(g, o), L = f && marketHere(g, f); return f && L ? Object.keys(f.stock).filter(k => GOODS[k] || ITEMS[k]?.price).map(k => ({ v: k, l: `${label(k)} (${fmt(f.stock[k])} held), about ${(marketPrice(L, k) * 0.8).toFixed(1)} crowns each` })) : []; } }, { key: 'n', label: 'How many (0 = all)', type: 'num', def: 0, min: 0 }, WHEN],
     run(g, o, { f, P }) { const L = marketHere(g, f); if (!L) return '!there is no market open to you here'; const k = String(o.p.good), M = L.loc!.market!; if (!GOODS[k] && !ITEMS[k]?.price) return '!the market will not take that'; const n = Math.min(Math.floor(+o.p.n || f.stock[k] || 0), Math.floor(f.stock[k] || 0)); if (n <= 0) return '!nothing of that kind to sell'; const unit = marketPrice(L, k) * 0.8 * (1 + Math.min(0.3, bestCommerce(g, f) * 0.03)); const gain = Math.round(unit * n * (n > 200 ? 0.8 : 1)); P.crowns += gain; M[k] = (M[k] || 0) + n; add(f.stock, k, -n); say(g, P.id, 'forces', `${fname(f)} sold ${fmt(n)} ${label(k).toLowerCase()} at ${L.name} for ${fmt(gain)} crowns.`, undefined, `F${f.id}`); } },
@@ -517,12 +517,12 @@ const S: Spec[] = [
     params: [{ key: 'smith', label: 'Weaponsmiths make', type: 'choice', def: 'spears', opts: () => ['spears', 'swords', 'bows'].map(k => ({ v: k, l: label(k) })) }, { key: 'armour', label: 'Armourers make', type: 'choice', def: 'shields', opts: () => ['shields', 'mail'].map(k => ({ v: k, l: label(k) })) }, { key: 'wares', label: 'Craftsmen make', type: 'choice', def: 'crowns', opts: () => [{ v: 'crowns', l: 'Coin at home' }, { v: 'wares', l: 'Wares for the road' }] }],
     run(g, o, { f }) { const L = f.loc!; if (['spears', 'swords', 'bows'].includes(o.p.smith)) L.smith = o.p.smith; if (['shields', 'mail'].includes(o.p.armour)) L.armour = o.p.armour; L.wares = o.p.wares === 'wares'; } },
   { code: 'P3', name: 'Set rations and taxes', phase: 'prod', sponsor: 'loc', help: 'Lean rations save a quarter of the food but stop growth and stir unrest. Generous rations speed growth and calm the people. Light taxes calm, heavy taxes anger and slowly ruin prosperity.',
-    params: [{ key: 'rations', label: 'Rations', type: 'choice', def: 1, opts: () => [{ v: 0.75, l: 'Lean' }, { v: 1, l: 'Ordinary' }, { v: 1.25, l: 'Generous' }] }, { key: 'tax', label: 'Taxes', type: 'choice', def: 1, opts: () => [{ v: 0.6, l: 'Light' }, { v: 1, l: 'Customary' }, { v: 1.5, l: 'Heavy' }] }],
+    params: [{ key: 'rations', label: 'Rations', type: 'choice', def: 1, frac: true, opts: () => [{ v: 0.75, l: 'Lean' }, { v: 1, l: 'Ordinary' }, { v: 1.25, l: 'Generous' }] }, { key: 'tax', label: 'Taxes', type: 'choice', def: 1, opts: () => [{ v: 0.6, l: 'Light' }, { v: 1, l: 'Customary' }, { v: 1.5, l: 'Heavy' }] }],
     run(g, o, { f }) { const L = f.loc!; if ([0.75, 1, 1.25].includes(+o.p.rations)) L.rations = +o.p.rations; if ([0.6, 1, 1.5].includes(+o.p.tax)) L.tax = +o.p.tax; } },
 ];
 
 export const swayNeed = (L: Force) => Math.round(40 + L.loc!.pop / 60 + L.loc!.walls * 8 + (L.loc!.seat ? 160 : 0));
-export const SPECS: Record<string, Spec> = Object.fromEntries(S.map(s => [s.code, s]));
+export const SPECS: Record<string, Spec> = Object.assign(Object.create(null), Object.fromEntries(S.map(s => [s.code, s])));
 export const SPEC_LIST = S;
 export const PHASE_NAME: Record<string, string> = { basic: 'Basic orders', act: 'Character actions and trade', mil: 'Military orders', move: 'Movement', prod: 'Production' };
 
@@ -550,8 +550,30 @@ export function describe(g: Game, o: Order): string {
 }
 
 /** Runs one order for a position. Failures go to the "orders" section of that position's report. */
-export function exec(g: Game, posId: number, o: Order) {
-  const s = SPECS[o.code]; if (!s) return;
+/** Orders come from desks the server does not control. Whatever was written, the order is carried out with whole, bounded numbers, plain words, and only the parameters it has. */
+function cleanParams(g: Game, s: Spec, raw: Record<string, any> | undefined): Record<string, any> {
+  const p: Record<string, any> = {};
+  if (!raw || typeof raw !== 'object') return p;
+  for (const q of s.params) {
+    const v = raw[q.key];
+    if (v === undefined || v === null) continue;
+    if (q.type === 'num') { const n = Math.floor(Number(v)); if (Number.isFinite(n)) p[q.key] = clamp(n, q.min ?? 0, q.max ?? 1e9); }
+    else if (q.type === 'choice') {
+      if (typeof v === 'string') { if (!(v in Object.prototype)) p[q.key] = v.slice(0, 60); }      // never a name every object answers to
+      else if (typeof v === 'number' && Number.isFinite(v)) p[q.key] = q.frac ? v : Math.floor(v);
+    }
+    else if (q.type === 'text') { if (typeof v === 'string') p[q.key] = v.replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 30); }
+    else if (q.type === 'path') { if (typeof v === 'string' || typeof v === 'number') p[q.key] = String(v).replace(/[^1-8]/g, '').slice(0, 60); }
+    else if (q.type === 'alloc') { if (typeof v === 'object' && !Array.isArray(v)) { const a: Record<string, number> = {}; for (const j of JOBLIST) { const n = Math.floor(Number(v[j])); a[j] = Number.isFinite(n) ? clamp(n, 0, 100) : 0; } p[q.key] = a; } }
+    else if (q.type === 'spot') { if (Array.isArray(v) && v.length === 2) { const x = Math.floor(Number(v[0])), y = Math.floor(Number(v[1])); if (inb(g, x, y)) p[q.key] = [x, y]; } }
+  }
+  if (raw.when === 'pre' || raw.when === 'post') p.when = raw.when;
+  return p;
+}
+
+export function exec(g: Game, posId: number, order: Order) {
+  const s = SPECS[order.code]; if (!s) return;
+  const o: Order = { uid: order.uid, code: order.code, who: Math.floor(Number(order.who)) || 0, p: cleanParams(g, s, order.p) };
   const P = g.pos[posId];
   const fail = (why: string) => say(g, posId, 'orders', `${o.code} ${s.name}, ${sponsorName(g, o)}: ${why}.`, 'bad');
   let c: Character | undefined, f: Force | undefined;

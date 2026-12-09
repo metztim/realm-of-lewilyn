@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { ARCHETYPES, FACTIONS, courierReady, createGame, dateStr, fmt, runCourier, type Game, type Order } from '../engine';
+import { ARCHETYPES, FACTIONS, courierReady, createGame, dateStr, fmt, runCourier, verdictFor, type Game, type Order } from '../engine';
 import { Btn, Pill, SLOT_NAMES, UICtx, orderSlot, type Pick, type Tab, type UI } from './ctx';
 import { cadenceName, desk, flush, fmtDur, fmtWhen, isDesktop, listChronicles, loadChronicle, safeName, saveSoon, type Summary } from './store';
 import { MapView } from './Map';
@@ -111,7 +111,7 @@ function GameScreen(p: { g: Game; onClose: () => void }) {
           <div class="veil noprint" onClick={() => setArrived(false)}>
             <div class="dialog" onClick={e => e.stopPropagation()}>
               <h2>{g.over ? 'The chronicle has closed' : 'The courier has returned'}</h2>
-              <p>{g.over ? g.over.text : `The report for ${g.reports[g.reports.length - 1]?.date} is on your desk. It is now ${dateStr(g)}.`}</p>
+              <p>{g.over ? verdictFor(g, P) : `The report for ${P.reports[P.reports.length - 1]?.date} is on your desk. It is now ${dateStr(g)}.`}</p>
               {!g.over && timed && <p class="muted">The next courier rides {fmtWhen(g.nextAt)}. Read, write your orders when it suits you, and seal them before then, or after: the courier waits.</p>}
               <div class="actions"><Btn kind="primary" onClick={() => setArrived(false)}>Read the report</Btn></div>
             </div>

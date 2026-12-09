@@ -17,7 +17,7 @@ for (const arch of ['warden', 'captain', 'company']) for (const seed of [3, 8]) 
         P.orders.push(o); total++;
       }
     }
-    const r = processTurn(g)!;
+    processTurn(g); const r = P.reports[P.reports.length - 1];
     for (const sec of r.sections) for (const e of sec.entries) if (e.k === 'p') { if (/garbled/.test(e.t)) { garbled++; console.log('GARBLED:', e.t); } else if (sec.id === 'orders') failed++; }
     if (/NaN|undefined/.test(JSON.stringify(r))) console.log('BAD TEXT in report', arch, seed, t, JSON.stringify(r).match(/.{60}(NaN|undefined).{40}/)?.[0]);
   }

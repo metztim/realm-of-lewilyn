@@ -3,7 +3,9 @@ import { FREE, WILD } from './types';
 import { FACTIONS, MONSTERS, RELICS, SEAT_NAMES, HOUSES, personName, placeName, JOBLIST, FARMMOD } from './data';
 import { rnd, ri, pick, shuffle, dist, inb, prov, newForce, newChar, clamp, DIRS, reveal } from './util';
 
-export interface NewGameOpts { seed: number; name: string; house: string; faction: number; arch: string; cadenceH: number; maxTurns: number }
+export interface HumanSeat { house: string; faction: number; arch: string; player?: string }
+/** `humans` opens a shared chronicle with several desks. Without it, one house is played: `house`, `faction`, `arch`. */
+export interface NewGameOpts { seed: number; name: string; house: string; faction: number; arch: string; cadenceH: number; maxTurns: number; humans?: HumanSeat[] }
 
 const W = 44, H = 30;
 
@@ -113,7 +115,7 @@ export function newGame(o: NewGameOpts): Game {
   const g: Game = {
     v: 1, name: o.name, seed: o.seed, rng: o.seed | 0, w: W, h: H, map: [], turn: 1, maxTurns: o.maxTurns, cadenceH: o.cadenceH, nextAt: 0, sealed: false,
     factions: FACTIONS, pos: [], chars: {}, forces: {}, nextId: 100, player: 0, war: {}, peaceSince: {}, seats: [], seatHold: { faction: 0, turns: 0 },
-    deeds: {}, reports: [], over: null, spent: {},
+    deeds: {}, over: null, spent: {},
   };
   // ----- terrain -----
   const n1 = noise(g, 9), n2 = noise(g, 4), n3 = noise(g, 7), n4 = noise(g, 6);
@@ -173,7 +175,7 @@ export function newGame(o: NewGameOpts): Game {
 
   // ----- positions -----
   const mkPos = (name: string, faction: number, kind: Position['kind']): Position => {
-    const p: Position = { id: g.pos.length, name, faction, kind, persona: '', arch: '', home: 0, crowns: 0, regard: {}, explored: new Array(W * H).fill(0), seen: {}, renown: 0, feats: {}, orders: [], alive: true, vote: {}, income: 0 };
+    const p: Position = { id: g.pos.length, name, faction, kind, persona: '', arch: '', home: 0, crowns: 0, regard: {}, explored: new Array(W * H).fill(0), seen: {}, renown: 0, feats: {}, orders: [], alive: true, vote: {}, income: 0, reports: [] };
     g.pos.push(p); return p;
   };
   mkPos('the Free Folk', 0, 'free'); mkPos('the Wild', 0, 'wild');
@@ -186,13 +188,16 @@ export function newGame(o: NewGameOpts): Game {
   const score = (c: number[], race: Race) => land.filter(l => dist(l[0], l[1], c[0], c[1]) <= 5 && raceFor(prov(g, l[0], l[1]).t) === race).length;
   const freeC = centers.slice(); const fcenter: number[][] = [];
   for (const f of [2, 3, 4, 1]) { let bi = 0, bs = -1; freeC.forEach((c, i) => { const s = score(c, FACTIONS[f].race); if (s > bs) { bs = s; bi = i; } }); fcenter[f] = freeC.splice(bi, 1)[0]; }
-  const houses = shuffle(g, HOUSES);
+  const seats: HumanSeat[] = o.humans ?? [{ house: o.house, faction: o.faction, arch: o.arch }];
+  const taken = new Set(seats.map(h => h.house.toLowerCase()));
+  const houses = shuffle(g, HOUSES).filter(h => !taken.has(h.toLowerCase()));
   const archs = ['warden', 'captain', 'company'];
-  g.player = 2 + (o.faction - 1) * 3;
   for (let f = 1; f <= 4; f++) for (let k = 0; k < 3; k++) {
-    const isP = g.pos.length === g.player;
-    const p = mkPos(isP ? `House ${o.house}` : `House ${houses.pop()}`, f, isP ? 'player' : 'ai');
-    p.arch = isP ? o.arch : archs[k];
+    const h = seats.filter(s => s.faction === f)[k];
+    const p = mkPos(h ? `House ${h.house}` : `House ${houses.pop()}`, f, h ? 'player' : 'ai');
+    if (h?.player) p.player = h.player;
+    if (!o.humans && h) g.player = p.id;
+    p.arch = h ? h.arch : archs[k];
     let cands = settle.filter(c => dist(c[0], c[1], fcenter[f][0], fcenter[f][1]) <= 6 && far(c, 4));
     if (!cands.length) cands = settle.filter(c => far(c, 4));
     cands.sort((a, b) => prov(g, b[0], b[1]).fert - prov(g, a[0], a[1]).fert);

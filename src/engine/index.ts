@@ -6,8 +6,9 @@ export * from './types';
 export * from './data';
 export * from './util';
 export * from './orders';
-export { newGame, defaultAlloc, type NewGameOpts } from './worldgen';
-export { processTurn, initialReport, efficiency, stewardOf, councilLean, factionScore } from './turn';
+export { newGame, defaultAlloc, type NewGameOpts, type HumanSeat } from './worldgen';
+export { processTurn, initialReport, efficiency, stewardOf, councilLean, factionScore, verdictFor, takeOver, giveUp } from './turn';
+export { viewFor, leanOf } from './view';
 export { eligible } from './deeds';
 export { trimPath } from './ai';
 

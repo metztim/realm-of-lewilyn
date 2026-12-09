@@ -90,6 +90,12 @@ export interface Position {
   vote: Record<number, number>;
   income: number;
   vis?: number[];
+  /** The reports written for this house, oldest first. Only human houses get them. */
+  reports: Report[];
+  /** The person who plays this house, as they named themselves. */
+  player?: string;
+  /** A human house whose steward writes this month's orders, because the desk was left empty. */
+  regent?: boolean;
 }
 
 export interface Faction { id: number; name: string; short: string; color: string; race: Race; blurb: string }
@@ -113,17 +119,19 @@ export interface Game {
   chars: Record<number, Character>;
   forces: Record<number, Force>;
   nextId: number;
+  /** The house at this desk. 0 in the full state of a shared chronicle, which has no single desk. */
   player: number;
   war: Record<string, number>;
   peaceSince: Record<string, number>;
   seats: number[];
   seatHold: { faction: number; turns: number };
   deeds: Record<string, number[]>;
-  reports: Report[];
   over: null | { winner: number; text: string };
   spent: Record<number, number>;
   budgetMin?: number;
-  cur?: Report;
+  cur?: Record<number, Report>;
+  /** In a player's view of a shared chronicle: how their council leans towards each other faction. */
+  lean?: Record<number, number>;
 }
 
 export const FREE = 0;

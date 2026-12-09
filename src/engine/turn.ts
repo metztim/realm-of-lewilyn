@@ -1,21 +1,26 @@
-import type { Game, Force, Report, Position } from './types';
+import type { Game, Force, Position } from './types';
 import { FREE } from './types';
 import { TROOPS, RACES, FARMMOD, LOCKIND, GUILDS, FACTIONS, TERRAIN, DEEDS } from './data';
 import {
   rnd, ri, pick, shuffle, clamp, dist, prov, month, dateStr, coord, allForces, allChars, forcesAt, locAt, charsIn, soldiers, stat, friendly, hostile, warKey, fac,
-  add, maxMP, newForce, newChar, say, sayE, tide, fmt, reveal, flee, removeForce, fname, cname, pname, ownForces, ownLocs, ownChars, SECTION_ORDER, forceKind, forceStr, inb,
+  add, maxMP, newForce, newChar, say, sayE, tide, humans, fmt, reveal, flee, removeForce, fname, cname, pname, ownForces, ownLocs, ownChars, SECTION_ORDER, forceKind, forceStr, inb,
 } from './util';
 import { SPECS, exec, cleanup, declareWar, makePeace, takeLocation, sightR, workName } from './orders';
 import { aiOrders } from './ai';
 import { troop } from './worldgen';
 import { personName } from './data';
 
-function startReport(g: Game) { g.cur = { turn: g.turn, date: dateStr(g), sections: [] }; }
-function endReport(g: Game): Report {
-  const r = g.cur!;
-  r.sections.sort((a, b) => SECTION_ORDER.indexOf(a.id) - SECTION_ORDER.indexOf(b.id));
-  g.reports.push(r); delete g.cur;
-  return r;
+/** Opens a report for every human house (or only the ones named). Everything said until endReport lands in them. */
+function startReport(g: Game, only?: number[], turn = g.turn) {
+  g.cur = {};
+  for (const P of humans(g)) if (!only || only.includes(P.id)) g.cur[P.id] = { turn, date: dateStr(g), sections: [] };
+}
+function endReport(g: Game) {
+  for (const [id, r] of Object.entries(g.cur || {})) {
+    r.sections.sort((a, b) => SECTION_ORDER.indexOf(a.id) - SECTION_ORDER.indexOf(b.id));
+    (g.pos[+id].reports ||= []).push(r);
+  }
+  delete g.cur;
 }
 
 // ---------------- production ----------------
@@ -214,23 +219,26 @@ function council(g: Game) {
     if (!g.war[k]) { if (g.turn > 6 && g.turn - (g.peaceSince[k] || -99) >= 8 && Math.max(ab, ba) > 0.7) declareWar(g, ab >= ba ? a : b, ab >= ba ? b : a, `The council of ${FACTIONS[ab >= ba ? a : b].name} voted for war.`); }
     else if (g.turn - g.war[k] >= 6 && ab < -0.2 && ba < -0.2) makePeace(g, a, b);
   }
-  const P = g.pos[g.player], rows: (string | number)[][] = [];
+  for (const P of humans(g)) councilReport(g, P);
+}
+function councilReport(g: Game, P: Position) {
+  const rows: (string | number)[][] = [];
   for (let b = 1; b <= 4; b++) if (b !== P.faction) { const l = councilLean(g, P.faction, b); rows.push([FACTIONS[b].name, g.war[warKey(P.faction, b)] ? 'At war' : 'At peace', l > 0.7 ? 'set on war' : l > 0.3 ? 'leaning to war' : l > -0.2 ? 'undecided' : 'for peace', P.vote[b] === 1 ? 'War' : P.vote[b] === -1 ? 'Peace' : 'Abstain']); }
   sayE(g, P.id, 'council', { k: 'p', t: g.turn <= 6 ? `The Mourning Truce holds among the four factions until the end of turn 6. The Ashen Host keeps no truce.` : `War and peace between the factions are decided by each faction’s council. Votes are weighed by renown.` });
   sayE(g, P.id, 'council', { k: 'tbl', head: ['Faction', 'Standing', 'Your council is', 'Your vote'], rows });
-  sayE(g, P.id, 'council', { k: 'tbl', head: ['House', 'Faction', 'Regard for you', 'Renown'], rows: g.pos.filter(p => p.id > 1 && p.id !== P.id && p.alive && p.faction !== 5).map(p => [p.name, FACTIONS[p.faction].short, Math.round(p.regard[P.id] || 0), p.renown]) });
+  sayE(g, P.id, 'council', { k: 'tbl', head: ['House', 'Faction', 'Regard for you', 'Renown'], rows: g.pos.filter(p => p.id > 1 && p.id !== P.id && p.alive && p.faction !== 5).map(p => [p.name, FACTIONS[p.faction].short, p.kind === 'player' ? 'a player' : Math.round(p.regard[P.id] || 0), p.renown]) });
 }
 
 // ---------------- sighting ----------------
-export function sight(g: Game) {
-  const P = g.pos[g.player];
+export function sight(g: Game) { for (const P of humans(g)) sightFor(g, P); }
+function sightFor(g: Game, P: Position) {
   const vis = new Array(g.w * g.h).fill(0);
   const mark = (x: number, y: number, r: number) => { for (let yy = y - r; yy <= y + r; yy++) for (let xx = x - r; xx <= x + r; xx++) if (inb(g, xx, yy)) vis[yy * g.w + xx] = 1; };
   for (const Q of g.pos) {
     if (Q.id <= 1 || !Q.alive) continue;
     for (const f of ownForces(g, Q.id)) {
       const r = f.type === 'location' ? 2 + (f.loc!.guilds.some(x => x.kind === 'rangers') ? 1 : 0) : sightR(g, f);
-      if (Q.kind === 'player' || friendly(g, Q.id, P.id)) { reveal(g, P.id, f.x, f.y, r, 1); mark(f.x, f.y, r); }
+      if (friendly(g, Q.id, P.id)) { reveal(g, P.id, f.x, f.y, r, 1); mark(f.x, f.y, r); }
     }
   }
   for (const [id, s] of Object.entries(P.seen)) {
@@ -239,7 +247,7 @@ export function sight(g: Game) {
     if (vis[s.y * g.w + s.x] && (f.x !== s.x || f.y !== s.y) && !vis[f.y * g.w + f.x]) delete P.seen[+id];
     else if (f.type === 'field' && g.turn - s.turn > 6) delete P.seen[+id];
   }
-  (P as any).vis = vis;
+  P.vis = vis;
   const rows = Object.entries(P.seen).filter(([id, s]) => s.turn === g.turn && s.type === 'field' && !friendly(g, P.id, s.pos) && g.forces[+id]).map(([, s]) => [s.name, pname(g, s.pos), s.kind, s.size ? `about ${fmt(s.size)}` : 'no soldiers', coord(s.x, s.y), hostile(g, P.id, s.pos) ? 'Hostile' : 'At peace']);
   if (rows.length) sayE(g, P.id, 'sightings', { k: 'tbl', head: ['Force', 'Of', 'Kind', 'Soldiers', 'At', 'Standing'], rows });
   else sayE(g, P.id, 'sightings', { k: 'p', t: 'Your watchers and those of your allies saw no foreign force in the field this month.' });
@@ -247,29 +255,34 @@ export function sight(g: Game) {
 
 // ---------------- victory ----------------
 export function factionScore(g: Game, f: number) { return g.pos.filter(p => p.faction === f).reduce((s, p) => s + p.renown, 0) + g.seats.filter(s => fac(g, g.forces[s].pos) === f).length * 30; }
+const houseRank = (g: Game, id: number) => g.pos.filter(p => p.id > 1 && p.faction !== 5).sort((a, b) => b.renown - a.renown).findIndex(p => p.id === id) + 1;
+/** The closing words of a chronicle, as one house reads them. */
+export function verdictFor(g: Game, P: Position): string {
+  if (!g.over) return '';
+  const w = g.over.winner;
+  return `${g.over.text}${w && w === P.faction ? ' That is your faction: the Reach is yours.' : ''} ${P.name} ends the chronicle with ${P.renown} renown, ranked ${houseRank(g, P.id)} among the houses.`;
+}
 function victory(g: Game) {
   const count: Record<number, number> = {};
   for (const s of g.seats) { const f = fac(g, g.forces[s].pos); if (f > 0) count[f] = (count[f] || 0) + 1; }
   const lead = +(Object.keys(count).find(f => count[+f] >= 4) || 0);
   if (lead && lead === g.seatHold.faction) g.seatHold.turns++; else g.seatHold = { faction: lead, turns: lead ? 1 : 0 };
   if (lead && g.seatHold.turns === 1) tide(g, `${FACTIONS[lead].name} holds four of the seven Seats. If it holds them for two more months, the Reach is theirs.`);
-  const P = g.pos[g.player];
+  const hs = humans(g);
   const finish = (w: number, how: string) => {
-    const mine = w === P.faction;
-    const rank = g.pos.filter(p => p.id > 1 && p.faction !== 5).sort((a, b) => b.renown - a.renown).findIndex(p => p.id === P.id) + 1;
-    g.over = { winner: w, text: `${how} ${mine ? `Your faction has won the Reach of Ysmere.` : w === 5 ? 'The Reach has fallen to ash.' : `${FACTIONS[w].name} has won the Reach.`} ${P.name} ends the chronicle with ${P.renown} renown, ranked ${rank} among the houses.` };
-    tide(g, g.over.text);
+    g.over = { winner: w, text: `${how} ${w === 5 ? 'The Reach has fallen to ash.' : w ? `${FACTIONS[w].name} has won the Reach of Ysmere.` : 'No faction has won the Reach.'}` };
+    for (const P of hs) sayE(g, P.id, 'tidings', { k: 'p', t: verdictFor(g, P), tone: w === P.faction ? 'good' : 'info' });
   };
   if (lead && g.seatHold.turns >= 3) return finish(lead, `${FACTIONS[lead].name} has held four Seats for three months.`);
-  if (!P.alive) return finish(0, `${P.name} has been destroyed.`);
+  if (hs.length && hs.every(p => !p.alive)) return finish(0, hs.length === 1 ? `${hs[0].name} has been destroyed.` : 'Every house with a living hand at its desk has been destroyed.');
   if (g.turn >= g.maxTurns) { const w = [1, 2, 3, 4, 5].sort((a, b) => factionScore(g, b) - factionScore(g, a))[0]; return finish(w, `The last month of the chronicle has passed, and the heralds have counted renown.`); }
 }
 
 // ---------------- the overview that opens every report ----------------
-function overview(g: Game, first = false) {
-  const P = g.pos[g.player], id = P.id;
+function overview(g: Game, P: Position, first = false) {
+  const id = P.id;
   const locs = ownLocs(g, id), fields = ownForces(g, id).filter(f => f.type === 'field'), cs = ownChars(g, id);
-  const rank = g.pos.filter(p => p.id > 1 && p.faction !== 5).sort((a, b) => b.renown - a.renown).findIndex(p => p.id === id) + 1;
+  const rank = houseRank(g, id);
   sayE(g, id, 'overview', { k: 'p', t: `${P.name} of the ${FACTIONS[P.faction].name.slice(4)}. ${first ? 'The chronicle opens in' : 'This report covers'} ${dateStr(g)} (turn ${g.turn} of ${g.maxTurns}). Treasury: ${fmt(P.crowns)} crowns${first ? '' : ` (${P.income >= 0 ? '+' : ''}${fmt(P.income)} this month, of which ${fmt(P.feats.pay || 0)} went on pay)`}. Renown: ${P.renown}, ranked ${rank} among the houses.` });
   sayE(g, id, 'overview', { k: 'tbl', head: ['Holding', 'Kind', 'At', 'People', 'Prosp.', 'Unrest', 'Food', 'Made / eaten', 'Walls', 'Garrison'], rows: locs.map(L => [L.name + (L.loc!.seat ? ' (Seat)' : ''), LOCKIND[L.loc!.kind].name, coord(L.x, L.y), fmt(L.loc!.pop), Math.round(L.loc!.prosperity), Math.round(L.loc!.unrest), fmt(L.stock.food || 0), L.loc!.last ? `${fmt(L.loc!.last.food || 0)} / ${fmt(L.loc!.last.eat || 0)}` : '', L.loc!.walls - L.loc!.breach, soldiers(L)]) });
   if (fields.length) sayE(g, id, 'overview', { k: 'tbl', head: ['Force', 'Kind', 'At', 'Soldiers', 'Commander', 'Food', 'Strength'], rows: fields.map(f => [fname(f), forceKind(f), coord(f.x, f.y), soldiers(f), allChars(g).find(c => c.force === f.id && c.slot === 9 && c.state === 'ok')?.name || 'none', fmt(f.stock.food || 0), fmt(forceStr(g, f))]) });
@@ -288,20 +301,45 @@ function overview(g: Game, first = false) {
 }
 
 export function initialReport(g: Game) {
-  startReport(g);
-  const P = g.pos[g.player], home = g.forces[P.home];
-  sayE(g, P.id, 'overview', { k: 'p', t: `The High Warden is dead and the Tide Throne of Ysmere stands empty. Seven Seats keep the old law, each behind its own walls, and none of them has yet bent a knee. Four factions mourn, count their spears, and watch each other. In the east, the Ashwaste is stirring.`, tone: 'info' });
-  sayE(g, P.id, 'overview', { k: 'p', t: `You are the head of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}, and your home is ${home.name} at ${coord(home.x, home.y)}. Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes. Your own house is ranked by its renown: deeds, lairs, victories, and Seats.` });
-  sayE(g, P.id, 'overview', { k: 'p', t: `Write your orders, seal them, and the courier will carry them when the month turns. Nothing happens in the Reach until then. Take your time.` });
-  sight(g); overview(g, true);
-  const r = endReport(g); r.turn = 0;
+  startReport(g, undefined, 0);
+  const many = humans(g).length > 1;
+  for (const P of humans(g)) {
+    const home = g.forces[P.home];
+    sayE(g, P.id, 'overview', { k: 'p', t: `The High Warden is dead and the Tide Throne of Ysmere stands empty. Seven Seats keep the old law, each behind its own walls, and none of them has yet bent a knee. Four factions mourn, count their spears, and watch each other. In the east, the Ashwaste is stirring.`, tone: 'info' });
+    sayE(g, P.id, 'overview', { k: 'p', t: `You are the head of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}, and your home is ${home.name} at ${coord(home.x, home.y)}. Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes. Your own house is ranked by its renown: deeds, lairs, victories, and Seats.` });
+    sayE(g, P.id, 'overview', { k: 'p', t: many
+      ? `Write your orders and seal them before the courier leaves. The courier keeps to its hour and waits for no house: whatever lies on your desk when it rides is carried out, sealed or not. Other houses have living hands at their desks too. Write to them.`
+      : `Write your orders, seal them, and the courier will carry them when the month turns. Nothing happens in the Reach until then. Take your time.` });
+  }
+  sight(g);
+  for (const P of humans(g)) overview(g, P, true);
+  endReport(g);
+}
+
+/** A person takes the desk of a house the computer has run. They get a briefing in place of the reports they never read. */
+export function takeOver(g: Game, id: number, player = '') {
+  const P = g.pos[id];
+  if (!P || P.id <= 1 || P.faction === 5 || P.kind !== 'ai') return false;
+  P.kind = 'player'; P.player = player; P.orders = []; P.reports ||= []; P.regent = false;
+  startReport(g, [id], g.turn - 1);
+  sayE(g, id, 'overview', { k: 'p', t: `You take up the seals of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}. Its stewards have kept the house until now. What follows is how it stands. Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes.`, tone: 'info' });
+  sightFor(g, P); overview(g, P, true); councilReport(g, P);
+  endReport(g);
+  return true;
+}
+/** A person leaves their desk for good. The house goes on under its stewards. */
+export function giveUp(g: Game, id: number) {
+  const P = g.pos[id];
+  if (!P || P.kind !== 'player') return false;
+  P.kind = 'ai'; P.orders = []; P.regent = false; delete P.player;
+  return true;
 }
 
 // ---------------- the turn ----------------
-export function processTurn(g: Game): Report | null {
-  if (g.over) return null;
+export function processTurn(g: Game): boolean {
+  if (g.over) return false;
   startReport(g);
-  for (const P of g.pos) { (P as any)._c0 = P.crowns; if (P.kind === 'ai' && P.alive) { try { P.orders = aiOrders(g, P); } catch (e) { P.orders = []; } } }
+  for (const P of g.pos) { (P as any)._c0 = P.crowns; if ((P.kind === 'ai' || (P.kind === 'player' && P.regent)) && P.alive) { try { P.orders = aiOrders(g, P); } catch (e) { P.orders = []; } } }
   for (const c of allChars(g)) c.acts = c.state === 'ok' ? (c.main ? 3 : 2) : 0;
   for (const f of allForces(g)) { f.moved = false; f.milDone = false; f.mode = 'march'; f.mp = f.type === 'field' ? maxMP(g, f) : 0; if (f.mil === 'patrol' || f.mil === 'camp') f.mil = ''; if (f.loc) f.loc.waresSold = 0; }
   const order = shuffle(g, g.pos.filter(p => p.id > 1 && p.alive));
@@ -317,9 +355,10 @@ export function processTurn(g: Game): Report | null {
   for (const L of allForces(g)) if (L.type === 'location') produce(g, L);
   upkeep(g); ashen(g); cleanup(g); council(g);
   for (const P of g.pos) { P.income = P.crowns - ((P as any)._c0 ?? P.crowns); delete (P as any)._c0; P.orders = []; }
-  sight(g); victory(g); overview(g);
-  const r = endReport(g);
+  sight(g); victory(g);
+  for (const P of humans(g)) overview(g, P);
+  endReport(g);
   g.turn++; g.sealed = false;
-  return r;
+  return true;
 }
 void TERRAIN; void GUILDS; void removeForce; void forcesAt; void dist; void cname;

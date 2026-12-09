@@ -2,13 +2,13 @@ import { createGame, processTurn, ownLocs, ownForces, soldiers, allForces, FACTI
 declare const process: any;
 const seed = +(process.argv[2] || 7), turns = +(process.argv[3] || 60), verbose = process.argv.includes('-v');
 const g = createGame({ seed, name: 'sim', house: 'Testing', faction: 1, arch: 'warden', cadenceH: 0, maxTurns: turns });
-g.pos[g.player].kind = 'ai'; g.pos[g.player].persona = 'builder';
+g.pos[g.player].regent = true; g.pos[g.player].persona = 'builder';
 const t0 = Date.now();
 const land = g.map.filter(p => p.t !== 'water').length;
 console.log(`map ${g.w}x${g.h}, land ${land}, forces ${allForces(g).length}, chars ${Object.keys(g.chars).length}`);
 const terr: Record<string, number> = {}; for (const p of g.map) terr[p.t] = (terr[p.t] || 0) + 1; console.log(terr);
 while (!g.over && g.turn <= turns) {
-  const r = processTurn(g)!;
+  processTurn(g); const r = g.pos[g.player].reports[g.pos[g.player].reports.length - 1];
   const bad = JSON.stringify(g).match(/NaN|null,"n"|Infinity/);
   if (bad) { console.log('BAD VALUE', bad[0], 'turn', g.turn); break; }
   for (const f of allForces(g)) for (const t of f.slots) if (t && (!(t.n > 0) || !isFinite(t.morale))) { console.log('bad troop', f.name, t); }
@@ -20,6 +20,6 @@ while (!g.over && g.turn <= turns) {
   }
 }
 console.log(g.over?.text || 'not over', `| ${Date.now() - t0} ms, save ${Math.round(JSON.stringify(g).length / 1024)} KB`);
-if (process.argv.includes('-r')) { const r = g.reports[+(process.argv[process.argv.indexOf('-r') + 1])]; for (const s of r.sections) { console.log('\n## ' + s.title); for (const e of s.entries) console.log(e.k === 'tbl' ? [e.head.join(' | '), ...e.rows.map(x => x.join(' | '))].join('\n') : e.k === 'h' ? '### ' + e.t : e.t); } }
+if (process.argv.includes('-r')) { const r = g.pos[g.player].reports[+(process.argv[process.argv.indexOf('-r') + 1])]; for (const s of r.sections) { console.log('\n## ' + s.title); for (const e of s.entries) console.log(e.k === 'tbl' ? [e.head.join(' | '), ...e.rows.map(x => x.join(' | '))].join('\n') : e.k === 'h' ? '### ' + e.t : e.t); } }
 console.log('deeds', Object.entries(g.deeds).map(([k, v]) => `${k}:${v.length}`).join(' '));
 console.log('lairs left', allForces(g).filter(f => f.type === 'lair').length);

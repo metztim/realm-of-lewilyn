@@ -1,0 +1,352 @@
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import zlib from 'node:zlib';
+import { ARCHETYPES, SPECS, dateStr, giveUp, initialReport, newGame, processTurn, takeOver, viewFor, type Game, type Order } from '../src/engine/index';
+import { PROTOCOL, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status } from '../src/net/protocol';
+
+// The game server for shared chronicles. It keeps the full state of each chronicle, hands every desk only what its
+// house may know, collects the orders, and sends the courier at the appointed hour whether or not every desk has sealed.
+// No accounts: taking a seat returns a key, and the key is the seat.
+
+interface Seat {
+  /** sha256 of the seat key. The key itself is never stored. */
+  key: string;
+  player: string; house: string; faction: number; arch: string;
+  pos: number; host: boolean; sealed: boolean; missed: number; regent: boolean;
+  orders: Order[]; spent: Record<number, number>; budgetMin: number; seenAt: number;
+}
+interface Meta {
+  id: string; name: string; created: number;
+  status: 'lobby' | 'running' | 'over';
+  cadenceH: number; maxTurns: number; early: boolean; paused: boolean;
+  hour: number; tzOffset: number; word: string; seed: number;
+  nextAt: number; stamp: number;
+  seats: Seat[]; letters: Letter[]; nextLetter: number;
+  fault?: string;
+}
+interface Room { meta: Meta; game: Game | null }
+
+export interface ServerOpts { dir: string; dist?: string; adminKey?: string; now?: () => number; quiet?: boolean }
+
+class Refusal extends Error { constructor(public code: number, msg: string) { super(msg); } }
+const refuse = (code: number, msg: string): never => { throw new Refusal(code, msg); };
+
+const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
+const clean = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
+const houseName = (s: unknown) => clean(s, 24).replace(/^house\s+/i, '').replace(/[^\p{L}\p{N} '-]/gu, '').trim();
+const MAX_GAMES = 200, MAX_BODY = 512 * 1024, MAX_ORDERS = 400, MAX_LETTERS = 4000;
+
+/** The next time the courier leaves: the creator's hour, then every N days for the slower paces. */
+export function courierAfter(now: number, cadenceH: number, hour: number, tzOffset: number): number {
+  if (cadenceH <= 0) return 0;
+  const shift = -tzOffset * 60000;
+  const d = new Date(now + shift); d.setUTCHours(hour, 0, 0, 0);
+  let t = d.getTime() - shift;
+  if (t <= now) t += 86400000;
+  return t + (Math.max(1, Math.round(cadenceH / 24)) - 1) * 86400000;
+}
+
+function cleanOrders(x: unknown): Order[] {
+  if (!Array.isArray(x)) return [];
+  const out: Order[] = [];
+  for (const o of x.slice(0, MAX_ORDERS)) {
+    if (!o || typeof o !== 'object') continue;
+    const code = String((o as any).code || '');
+    if (!Object.prototype.hasOwnProperty.call(SPECS, code)) continue;
+    let p: any;
+    try { const s = JSON.stringify((o as any).p ?? {}); if (s.length > 4000) continue; p = JSON.parse(s); } catch { continue; }
+    if (!p || typeof p !== 'object' || Array.isArray(p)) p = {};
+    out.push({ uid: Math.floor(+(o as any).uid) || 0, code, who: Math.floor(+(o as any).who) || 0, p });
+  }
+  return out;
+}
+
+export function createServer(opts: ServerOpts) {
+  const now = opts.now ?? (() => Date.now());
+  const rooms = new Map<string, Room>();
+  const log = (...a: unknown[]) => { if (!opts.quiet) console.log(new Date().toISOString(), ...a); };
+  fs.mkdirSync(opts.dir, { recursive: true });
+
+  // ------------------------------------------------------------ keeping
+  const file = (id: string, kind: 'meta' | 'game') => path.join(opts.dir, `${id}.${kind}.json`);
+  const put = (f: string, data: unknown) => { const tmp = `${f}.${process.pid}.tmp`; fs.writeFileSync(tmp, JSON.stringify(data)); fs.renameSync(tmp, f); };
+  const saveMeta = (r: Room) => put(file(r.meta.id, 'meta'), r.meta);
+  const saveGame = (r: Room) => { if (r.game) put(file(r.meta.id, 'game'), r.game); };
+  for (const f of fs.readdirSync(opts.dir)) {
+    const m = /^([A-Z0-9]{6})\.meta\.json$/.exec(f); if (!m) continue;
+    try {
+      const meta = JSON.parse(fs.readFileSync(path.join(opts.dir, f), 'utf8')) as Meta;
+      const gf = file(meta.id, 'game');
+      rooms.set(meta.id, { meta, game: fs.existsSync(gf) ? JSON.parse(fs.readFileSync(gf, 'utf8')) : null });
+    } catch (e) { log('could not read', f, String(e)); }
+  }
+
+  // ------------------------------------------------------------ what a desk is told
+  const info = (r: Room): GameInfo => {
+    const m = r.meta, g = r.game;
+    return {
+      id: m.id, name: m.name, status: m.status, turn: g ? g.turn : 0, maxTurns: m.maxTurns, date: g ? dateStr(g) : '',
+      cadenceH: m.cadenceH, nextAt: m.nextAt, early: m.early, paused: m.paused, locked: !!m.word,
+      seats: m.seats.map(s => ({
+        pos: s.pos, player: s.player, house: g && s.pos ? g.pos[s.pos].name : `House ${s.house}`, faction: s.faction, arch: s.arch,
+        host: s.host, sealed: s.sealed, missed: s.missed, alive: g && s.pos ? g.pos[s.pos].alive : true,
+      })),
+      open: g && m.status === 'running'
+        ? g.pos.filter(p => p.kind === 'ai' && p.alive && p.faction >= 1 && p.faction <= 4).map(p => ({ pos: p.id, name: p.name, faction: p.faction, arch: p.arch, renown: p.renown }))
+        : [],
+    };
+  };
+  const mailFor = (r: Room, s: Seat): Letter[] => {
+    const g = r.game; if (!g || !s.pos) return [];
+    const mine = g.pos[s.pos].faction;
+    return r.meta.letters.filter(l => l.from === s.pos || l.scope === 'all' || (l.scope === 'faction' && g.pos[l.from]?.faction === mine) || (l.scope === 'house' && l.to.includes(s.pos)));
+  };
+  const status = (r: Room, s: Seat): Status => ({ info: info(r), stamp: r.meta.stamp, letters: mailFor(r, s).length, you: s.pos });
+  const deskOf = (r: Room, s: Seat): Desk => ({ turn: r.game ? r.game.turn : 0, orders: s.orders, sealed: s.sealed, spent: s.spent, budgetMin: s.budgetMin, regent: s.regent });
+  const full = (r: Room, s: Seat): Full => {
+    let view: Game | null = null;
+    if (r.game && s.pos) {
+      view = viewFor(r.game, s.pos);
+      view.pos = view.pos.slice(); view.pos[s.pos] = { ...view.pos[s.pos], orders: s.orders };
+      view.nextAt = r.meta.nextAt; view.cadenceH = r.meta.cadenceH; view.sealed = s.sealed; view.spent = s.spent; view.budgetMin = s.budgetMin;
+    }
+    return { ...status(r, s), view, desk: deskOf(r, s), mail: mailFor(r, s) };
+  };
+
+  // ------------------------------------------------------------ the courier
+  const desks = (r: Room) => r.meta.seats.filter(s => s.pos && r.game!.pos[s.pos].kind === 'player' && r.game!.pos[s.pos].alive);
+  function ride(r: Room, why: string) {
+    const m = r.meta, g = r.game!;
+    for (const s of m.seats) {
+      const P = g.pos[s.pos]; if (!P || P.kind !== 'player') continue;
+      const wrote = s.orders.length > 0 || s.sealed;
+      s.missed = wrote ? 0 : s.missed + 1;
+      P.orders = s.orders;
+      P.regent = !wrote && (s.regent || s.missed >= 3);
+    }
+    try {
+      processTurn(g);
+    } catch (e: any) {
+      // A turn that breaks half way must not be kept. Go back to the month as it was saved and stop the clock.
+      m.fault = String(e?.stack || e); m.paused = true; m.stamp++;
+      r.game = JSON.parse(fs.readFileSync(file(m.id, 'game'), 'utf8'));
+      saveMeta(r); log('TURN FAILED', m.id, m.fault);
+      return;
+    }
+    for (const P of g.pos) P.regent = false;
+    for (const s of m.seats) { s.orders = []; s.sealed = false; }
+    m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset);
+    if (g.over) m.status = 'over';
+    m.stamp++;
+    saveGame(r); saveMeta(r);
+    log('courier', m.id, `turn ${g.turn - 1}`, why, g.over ? 'CLOSED' : '');
+  }
+  function due(r: Room): string {
+    const m = r.meta;
+    if (m.status !== 'running' || m.paused || !r.game || r.game.over) return '';
+    if (m.cadenceH > 0 && now() >= m.nextAt) return 'the hour';
+    const d = desks(r);
+    if ((m.early || m.cadenceH <= 0) && d.length > 0 && d.every(s => s.sealed)) return 'all sealed';
+    return '';
+  }
+  function tick() { for (const r of rooms.values()) { const why = due(r); if (why) ride(r, why); } }
+
+  // ------------------------------------------------------------ what a desk may ask
+  function newId(): string {
+    const abc = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for (;;) { const id = Array.from(crypto.randomBytes(6), b => abc[b % abc.length]).join(''); if (!rooms.has(id)) return id; }
+  }
+  function seatFor(r: Room, body: { player: unknown; house?: unknown; faction?: unknown; arch?: unknown }, host: boolean): { seat: Seat; token: string } {
+    const player = clean(body.player, 30) || refuse(400, 'Give your name.');
+    const token = crypto.randomBytes(18).toString('base64url');
+    const seat: Seat = { key: sha(token), player, house: '', faction: 0, arch: '', pos: 0, host, sealed: false, missed: 0, regent: false, orders: [], spent: {}, budgetMin: 0, seenAt: now() };
+    return { seat, token };
+  }
+  function lobbySeat(r: Room, seat: Seat, body: JoinLobby) {
+    const house = houseName(body.house) || refuse(400, 'Name your house.');
+    const faction = Math.floor(+body.faction), arch = String(body.arch);
+    if (!(faction >= 1 && faction <= 4)) refuse(400, 'Choose one of the four factions.');
+    if (!Object.prototype.hasOwnProperty.call(ARCHETYPES, arch)) refuse(400, 'Choose a kind of house.');
+    if (r.meta.seats.some(s => s.house.toLowerCase() === house.toLowerCase())) refuse(409, `There is already a House ${house} in this chronicle.`);
+    if (r.meta.seats.filter(s => s.faction === faction).length >= 3) refuse(409, 'That faction already has three houses with a player.');
+    seat.house = house; seat.faction = faction; seat.arch = arch;
+  }
+  function open(r: Room) {
+    const m = r.meta;
+    const g = newGame({ seed: m.seed, name: m.name, house: '', faction: 1, arch: 'warden', cadenceH: m.cadenceH, maxTurns: m.maxTurns, humans: m.seats.map(s => ({ house: s.house, faction: s.faction, arch: s.arch, player: s.player })) });
+    initialReport(g);
+    for (const s of m.seats) s.pos = g.pos.find(p => p.kind === 'player' && p.name === `House ${s.house}`)!.id;
+    r.game = g; m.status = 'running'; m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset); m.stamp++;
+    saveGame(r); saveMeta(r);
+    log('opened', m.id, m.name, `${m.seats.length} desks`);
+  }
+
+  type Req = { method: string; parts: string[]; body: any; token: string };
+  function api(q: Req): unknown {
+    const [, , id, verb] = q.parts;               // api / games / :id / :verb
+    if (q.parts.length === 1) return { name: 'Sealed Orders', version: PROTOCOL, needsKey: !!opts.adminKey, games: rooms.size } satisfies ServerInfo;
+    if (q.parts[1] !== 'games') refuse(404, 'No such thing here.');
+
+    if (!id) {
+      if (q.method === 'GET') return [...rooms.values()].map(info).sort((a, b) => a.name.localeCompare(b.name));
+      if (q.method !== 'POST') refuse(405, 'Not that way.');
+      const b = q.body as NewGame;
+      if (opts.adminKey && b.adminKey !== opts.adminKey) refuse(403, 'This server needs its key to open a new chronicle.');
+      if (rooms.size >= MAX_GAMES) refuse(503, 'This server holds as many chronicles as it can.');
+      const cadenceH = [0, 24, 72, 168].includes(+b.cadenceH) ? +b.cadenceH : 24;
+      const maxTurns = [24, 36, 60].includes(+b.maxTurns) ? +b.maxTurns : 36;
+      const meta: Meta = {
+        id: newId(), name: clean(b.name, 50) || 'A chronicle of the Reach', created: now(), status: 'lobby',
+        cadenceH, maxTurns, early: !!b.early, paused: false,
+        hour: Math.min(23, Math.max(0, Math.floor(+b.hour) || 0)), tzOffset: Math.min(840, Math.max(-840, Math.floor(+b.tzOffset) || 0)),
+        word: b.word ? sha(clean(b.word, 60)) : '', seed: (Math.floor(+b.seed!) || crypto.randomInt(1, 2 ** 31 - 1)) | 0,
+        nextAt: 0, stamp: 1, seats: [], letters: [], nextLetter: 1,
+      };
+      const r: Room = { meta, game: null };
+      const { seat, token } = seatFor(r, b, true);
+      lobbySeat(r, seat, b);
+      meta.seats.push(seat); rooms.set(meta.id, r); saveMeta(r);
+      log('created', meta.id, meta.name);
+      return { id: meta.id, token } satisfies Joined;
+    }
+
+    const r = rooms.get(String(id).toUpperCase()) ?? refuse(404, 'There is no such chronicle on this server.');
+    const m = r.meta;
+    if (!verb) return q.method === 'GET' ? info(r) : refuse(405, 'Not that way.');
+
+    if (verb === 'join' && q.method === 'POST') {
+      if (m.word && sha(clean(q.body.word, 60)) !== m.word) refuse(403, 'That is not the word for this chronicle.');
+      if (m.status === 'over') refuse(409, 'This chronicle has closed.');
+      const { seat, token } = seatFor(r, q.body, false);
+      if (m.status === 'lobby') {
+        if (m.seats.length >= 12) refuse(409, 'Every house is taken.');
+        lobbySeat(r, seat, q.body as JoinLobby);
+      } else {
+        const b = q.body as JoinRunning, g = r.game!, P = g.pos[Math.floor(+b.pos)];
+        if (!P || P.kind !== 'ai' || !P.alive || P.faction < 1 || P.faction > 4) refuse(409, 'That house is not free to take.');
+        takeOver(g, P.id, seat.player);
+        seat.pos = P.id; seat.house = P.name.replace(/^House /, ''); seat.faction = P.faction; seat.arch = P.arch;
+        saveGame(r);
+        log('took over', m.id, P.name, seat.player);
+      }
+      m.seats.push(seat); m.stamp++; saveMeta(r);
+      return { id: m.id, token } satisfies Joined;
+    }
+
+    const key = q.token ? sha(q.token) : '';
+    const s = m.seats.find(x => x.key === key) ?? refuse(401, 'This desk has no seat in that chronicle. The key may be wrong, or the seat was given up.');
+    s.seenAt = now();
+    const g = r.game;
+
+    if (verb === 'status' && q.method === 'GET') return status(r, s);
+    if (verb === 'full' && q.method === 'GET') return full(r, s);
+    if (verb === 'mail' && q.method === 'GET') return mailFor(r, s);
+
+    if (verb === 'desk' && q.method === 'PUT') {
+      if (!g || m.status !== 'running') refuse(409, 'The chronicle is not open for orders.');
+      const b = q.body as Partial<Desk>;
+      if (b.turn !== g!.turn) refuse(409, 'The courier has already ridden. Read the new report first.');
+      if (b.orders !== undefined) s.orders = cleanOrders(b.orders);
+      if (b.sealed !== undefined) s.sealed = !!b.sealed;
+      if (b.regent !== undefined) s.regent = !!b.regent;
+      if (b.budgetMin !== undefined) s.budgetMin = Math.min(600, Math.max(0, Math.floor(+b.budgetMin) || 0));
+      if (b.spent && typeof b.spent === 'object') { const n = Math.floor(+(b.spent as any)[g!.turn]) || 0; if (n > 0 && n < 1e7) s.spent = { ...s.spent, [g!.turn]: Math.max(s.spent[g!.turn] || 0, n) }; }
+      saveMeta(r);
+      const why = due(r); if (why) ride(r, why);
+      return status(r, s);
+    }
+
+    if (verb === 'mail' && q.method === 'POST') {
+      if (!g || !s.pos) refuse(409, 'Letters travel once the chronicle has opened.');
+      const text = String(q.body.text ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 4000) || refuse(400, 'The letter is empty.');
+      const scope = ['all', 'faction', 'house'].includes(q.body.scope) ? q.body.scope as Letter['scope'] : 'house';
+      const to = scope === 'house' ? [...new Set((Array.isArray(q.body.to) ? q.body.to : []).map((x: unknown) => Math.floor(+(x as number))))].filter(p => p !== s.pos && g!.pos[p as number]?.kind === 'player') as number[] : [];
+      if (scope === 'house' && !to.length) refuse(400, 'Choose a house with a player at its desk to write to.');
+      if (m.letters.length >= MAX_LETTERS) m.letters.splice(0, m.letters.length - MAX_LETTERS + 1);
+      m.letters.push({ id: m.nextLetter++, at: now(), turn: g!.turn, from: s.pos, scope, to, text });
+      m.stamp++; saveMeta(r);
+      return status(r, s);
+    }
+
+    if (verb === 'leave' && q.method === 'POST') {
+      if (s.host && m.status === 'lobby') {
+        rooms.delete(m.id); fs.rmSync(file(m.id, 'meta'), { force: true });
+        log('withdrawn', m.id); return { ok: true };
+      }
+      if (g && s.pos) { giveUp(g, s.pos); saveGame(r); }
+      m.seats = m.seats.filter(x => x !== s);
+      if (s.host && m.seats.length) m.seats[0].host = true;
+      m.stamp++; saveMeta(r);
+      log('left', m.id, s.player);
+      return { ok: true };
+    }
+
+    if (verb === 'host' && q.method === 'POST') {
+      if (!s.host) refuse(403, 'Only the host of the chronicle can do that.');
+      const act = String(q.body.action);
+      if (act === 'start') { if (m.status !== 'lobby') refuse(409, 'The chronicle is already open.'); open(r); }
+      else if (m.status !== 'running' || !g) refuse(409, 'The chronicle is not running.');
+      else if (act === 'ride') ride(r, 'host');
+      else if (act === 'pause') { m.paused = true; m.stamp++; saveMeta(r); }
+      else if (act === 'resume') { m.paused = false; delete m.fault; if (m.cadenceH > 0 && m.nextAt <= now()) m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset); m.stamp++; saveMeta(r); }
+      else if (act === 'delay') { if (m.cadenceH > 0) { m.nextAt += 86400000; m.stamp++; saveMeta(r); } }
+      else if (act === 'remove') {
+        const x = m.seats.find(x => x.pos === Math.floor(+q.body.pos) && !x.host) ?? refuse(404, 'No such desk.');
+        giveUp(g, x.pos); m.seats = m.seats.filter(y => y !== x); m.stamp++; saveGame(r); saveMeta(r);
+        log('removed', m.id, x.player);
+      } else refuse(400, 'No such action.');
+      return status(r, s);
+    }
+    return refuse(404, 'No such thing here.');
+  }
+
+  // ------------------------------------------------------------ http
+  const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
+  const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '86400' };
+  function send(req: http.IncomingMessage, res: http.ServerResponse, code: number, type: string, body: Buffer | string, extra: Record<string, string> = {}) {
+    let buf = typeof body === 'string' ? Buffer.from(body) : body;
+    const head: Record<string, string> = { 'content-type': type, 'x-content-type-options': 'nosniff', ...extra };
+    if (buf.length > 1400 && /\bgzip\b/.test(String(req.headers['accept-encoding'] || ''))) { buf = zlib.gzipSync(buf); head['content-encoding'] = 'gzip'; head.vary = 'accept-encoding'; }
+    head['content-length'] = String(buf.length);
+    res.writeHead(code, head); res.end(buf);
+  }
+  function serveFile(req: http.IncomingMessage, res: http.ServerResponse, url: string) {
+    if (!opts.dist) return send(req, res, 404, 'text/plain; charset=utf-8', 'This server answers desks only. It has no pages of its own.');
+    const rel = decodeURIComponent(url.split('?')[0]);
+    const f = path.resolve(opts.dist, '.' + (rel === '/' ? '/index.html' : rel));
+    if (!f.startsWith(path.resolve(opts.dist) + path.sep) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return send(req, res, 404, 'text/plain; charset=utf-8', 'Not found.');
+    send(req, res, 200, TYPES[path.extname(f)] || 'application/octet-stream', fs.readFileSync(f), { 'cache-control': f.includes(`${path.sep}assets${path.sep}`) ? 'public, max-age=31536000, immutable' : 'no-cache' });
+  }
+  const server = http.createServer((req, res) => {
+    const url = req.url || '/', method = req.method || 'GET';
+    if (!url.startsWith('/api')) { if (method !== 'GET' && method !== 'HEAD') return send(req, res, 405, 'text/plain', ''); return serveFile(req, res, url); }
+    if (method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
+    const chunks: Buffer[] = []; let size = 0, tooBig = false;
+    req.on('data', (c: Buffer) => { size += c.length; if (size > MAX_BODY) tooBig = true; else chunks.push(c); });
+    req.on('end', () => {
+      const reply = (code: number, data: unknown) => send(req, res, code, 'application/json; charset=utf-8', JSON.stringify(data), { ...CORS, 'cache-control': 'no-store' });
+      try {
+        if (tooBig) refuse(413, 'That is more than a courier can carry.');
+        let body: any = {};
+        if (chunks.length) { try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { refuse(400, 'The message could not be read.'); } }
+        if (!body || typeof body !== 'object') body = {};
+        const parts = url.split('?')[0].split('/').filter(Boolean);
+        const token = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''))?.[1] || '';
+        tick();
+        reply(200, api({ method, parts, body, token }));
+      } catch (e: any) {
+        if (e instanceof Refusal) reply(e.code, { error: e.message });
+        else { log('ERROR', method, url, e?.stack || e); reply(500, { error: 'The server stumbled. Nothing was changed.' }); }
+      }
+    });
+  });
+  const timer = setInterval(tick, 15000); timer.unref();
+
+  return {
+    server, tick, rooms,
+    listen: (port: number, host: string) => new Promise<number>(ok => server.listen(port, host, () => ok((server.address() as any).port))),
+    close: () => new Promise<void>(ok => { clearInterval(timer); server.close(() => ok()); }),
+  };
+}
