@@ -38,7 +38,7 @@ export function OrdersTab() {
         ? <div class="note">{g.over ? 'The chronicle is closed. No more orders can be written.' : ui.net && !P.alive ? 'Your house has fallen. You can still read the reports and write letters.' : 'Your orders are sealed and wait for the courier. Break the seal in the top bar to change them.'}</div>
         : <Composer />}
       <Sheet />
-      {!ui.locked && P.orders.length === 0 && <p class="muted">Nothing is written yet. Pick who gives an order above, or use an Orders button on the map or in the Realm tab. Holdings keep their production settings from month to month, and forces keep their encounter orders, so you only write what should change.</p>}
+      {!ui.locked && P.orders.length === 0 && <p class="muted">Nothing is written yet. Pick who gives an order above, or use an Orders button on the map or in the Holdings tab. Holdings keep their production settings from month to month, and forces keep their encounter orders, so you only write what should change.</p>}
     </div>
   );
 }

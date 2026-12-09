@@ -3,17 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>The Realm of Lewilyn</title>
+<title>The Realm of Lewilyn: a slow strategy game in a world that never ends</title>
 <meta name="description" content="A slow fantasy strategy game played in monthly turns. Head a house in a realm whose throne stands empty, in a living world that never ends. Free and open source.">
 <meta property="og:title" content="The Realm of Lewilyn">
 <meta property="og:description" content="A slow fantasy strategy game played in monthly turns, in a living world that never ends.">
 <meta property="og:type" content="website">
-<meta property="og:image" content="https://timmetz.nl/realm-of-lewilyn/desk.png">
+<meta property="og:image" content="https://timmetz.nl/realm-of-lewilyn/img/desk.jpg">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M5 4h22v12c0 7-5 10.500-11 13C10 26.500 5 23 5 16z' fill='%238c2f23'/%3E%3Cpath d='M16 9v13M10.500 14.500h11' stroke='%23f4eee0' stroke-width='3'/%3E%3C/svg%3E">
 <style>
 :root {
-  --paper: #f4eee0; --paper2: #ebe3d1; --desk: #e2d8c2; --line: #cfc3a8; --ink: #2c2620; --soft: #6f6558;
-  --wax: #8c2f23; --wax2: #6f2219; --good: #3f6b3a; --gold: #b8862b;
+  --paper: #f4eee0; --paper2: #ebe3d1; --desk: #e2d8c2; --line: #cfc3a8; --ink: #2c2620; --soft: #6f6558; --body: #4b4336;
+  --wax: #8c2f23; --wax2: #6f2219; --good: #3f6b3a; --gold: #b8862b; --night: #241f1a;
   --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
 }
@@ -23,12 +23,13 @@ body { margin: 0; background: var(--desk); color: var(--ink); font: 16px/1.6 var
 a { color: var(--wax); }
 h1, h2, h3 { font-family: var(--serif); font-weight: 600; margin: 0; }
 p { margin: 0 0 14px; }
-.wrap { max-width: 980px; margin: 0 auto; padding: 0 24px; }
+img { max-width: 100%; height: auto; display: block; }
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
 .muted { color: var(--soft); }
 
 /* buttons and pills: the label is trimmed to cap height and centered in a fixed-height shape */
-.btn { height: 44px; padding: 0 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: 600 15px/1 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; }
-.btn > span, .pill > span { display: block; text-box: trim-both cap alphabetic; }
+.btn { height: 46px; padding: 0 22px; display: inline-flex; align-items: center; justify-content: center; border-radius: 7px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); font: 600 15px/1 var(--sans); text-decoration: none; white-space: nowrap; cursor: pointer; }
+.btn > span, .pill > span, nav.bar a > span { display: block; text-box: trim-both cap alphabetic; }
 .btn:hover { background: #fffaf0; border-color: #b9ab8c; }
 .btn.seal { background: var(--wax); border-color: var(--wax2); color: #fff6ea; }
 .btn.seal:hover { background: var(--wax2); border-color: var(--wax2); }
@@ -37,21 +38,64 @@ p { margin: 0 0 14px; }
 .pill.gold { color: #7a5a17; border-color: #dcc48f; background: #f3e6c2; }
 .pill.good { color: var(--good); border-color: #a9c2a4; background: #e6eedd; }
 
-header.top { padding: 72px 0 36px; }
-.crest { display: block; width: 44px; height: 44px; margin-bottom: 22px; }
-h1 { font-size: 64px; line-height: 1.05; letter-spacing: -0.5px; }
-.lede { font: 22px/1.5 var(--serif); color: #4b4336; max-width: 720px; margin: 18px 0 28px; }
-.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
-figure { margin: 0; }
-.shot { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 18px 40px rgba(60, 45, 20, 0.18); }
-figcaption { font-size: 13px; color: var(--soft); margin-top: 10px; }
+nav.bar { display: flex; align-items: center; gap: 6px; padding: 18px 0; }
+nav.bar .name { display: flex; align-items: center; gap: 10px; font: 600 18px/1 var(--serif); color: var(--ink); text-decoration: none; margin-right: auto; }
+nav.bar .name svg { width: 22px; height: 22px; display: block; }
+nav.bar .name span { display: block; text-box: trim-both cap alphabetic; }
+nav.bar a.link { height: 34px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 6px; color: var(--body); font: 600 14px/1 var(--sans); text-decoration: none; }
+nav.bar a.link:hover { background: var(--paper2); }
 
-section { padding: 44px 0 8px; }
-h2 { font-size: 30px; padding-bottom: 8px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
-.points { display: grid; grid-template-columns: repeat(2, 1fr); gap: 16px; }
-.point { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
-.point h3 { font-size: 20px; margin-bottom: 6px; }
-.point p { margin: 0; color: #4b4336; font-size: 15px; }
+header.hero { padding: 56px 0 40px; text-align: center; }
+.kicker { font: 600 12px/1 var(--sans); letter-spacing: 2.4px; text-transform: uppercase; color: var(--wax); margin-bottom: 22px; }
+h1 { font-size: 76px; line-height: 1.02; letter-spacing: -0.8px; }
+.lede { font: 23px/1.5 var(--serif); color: var(--body); max-width: 760px; margin: 22px auto 30px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; }
+.cta-note { font-size: 14px; color: var(--soft); margin: 16px 0 0; }
+.shot { border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 22px 50px rgba(60, 45, 20, 0.2); width: 100%; }
+figure { margin: 0; }
+figcaption { font-size: 13px; color: var(--soft); margin-top: 12px; text-align: center; }
+
+section { padding: 72px 0 0; }
+.eyebrow { font: 600 12px/1 var(--sans); letter-spacing: 2.2px; text-transform: uppercase; color: var(--wax); margin-bottom: 14px; }
+h2 { font-size: 40px; line-height: 1.12; letter-spacing: -0.3px; }
+.sub { font: 19px/1.55 var(--serif); color: var(--body); max-width: 720px; margin: 14px 0 0; }
+.center { text-align: center; }
+.center .sub { margin-left: auto; margin-right: auto; }
+
+/* the premise: a dark band with the five powers */
+.band { background: var(--night); color: #efe6d3; margin-top: 72px; padding: 72px 0; }
+.band section { padding: 0; }
+.band .eyebrow { color: #d9a85a; }
+.band .sub { color: #cfc3ab; }
+.powers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin-top: 36px; }
+.power { background: #2f2923; border: 1px solid #45392d; border-radius: 10px; padding: 20px 16px; text-align: center; }
+.power svg { width: 46px; height: 52px; display: block; margin: 0 auto 14px; }
+.power h3 { font-size: 18px; color: #f6eedd; margin-bottom: 6px; }
+.power p { font-size: 14px; line-height: 1.5; color: #bfb39b; margin: 0; }
+
+/* feature rows: text beside an image */
+.row { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: center; margin-top: 56px; }
+.row.flip .text { order: 2; }
+.row h3 { font-size: 28px; line-height: 1.2; margin-bottom: 10px; }
+.row p { color: var(--body); font-size: 17px; }
+.row ul { margin: 0; padding-left: 20px; color: var(--body); }
+.row li { margin-bottom: 6px; }
+.step { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 50%; background: var(--wax); color: #fff6ea; font: 600 16px/1 var(--serif); margin-bottom: 14px; }
+.step > span { display: block; text-box: trim-both cap alphabetic; }
+.frame { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; box-shadow: 0 16px 36px rgba(60, 45, 20, 0.16); background: var(--paper); }
+.frame.tall { max-height: 520px; }
+.frame img { width: 100%; }
+
+.cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 36px; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 20px; }
+.card h3 { font-size: 21px; margin-bottom: 6px; }
+.card p { margin: 0; color: var(--body); font-size: 15px; }
+.card .tag { font: 600 11px/1 var(--sans); letter-spacing: 1.4px; text-transform: uppercase; color: var(--soft); margin-bottom: 12px; }
+.cards.three { grid-template-columns: repeat(3, 1fr); }
+
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 36px; text-align: center; }
+.fact b { display: block; font: 600 40px/1.1 var(--serif); color: var(--wax); }
+.fact span { font-size: 14px; color: var(--soft); }
 
 .server { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 20px; margin-bottom: 16px; }
 .server-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
@@ -64,73 +108,244 @@ h2 { font-size: 30px; padding-bottom: 8px; border-bottom: 1px solid var(--line);
 .world .line { font-size: 14px; color: var(--soft); margin: 2px 0 0; }
 .world .line strong { color: var(--ink); font-weight: 600; }
 .quiet { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; font-size: 14px; color: var(--soft); }
+#servers { margin-top: 28px; }
 
-ol.steps { padding-left: 22px; margin: 0 0 14px; }
+.host { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 32px; align-items: start; }
+ol.steps { padding-left: 22px; margin: 0; color: var(--body); }
 ol.steps li { margin-bottom: 12px; }
-pre { background: #2c2620; color: #f4eee0; border-radius: 8px; padding: 12px 14px; overflow-x: auto; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 8px 0 0; }
+pre { background: var(--night); color: #f4eee0; border-radius: 10px; padding: 18px 20px; overflow-x: auto; font: 14px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; margin: 0; }
 code { font: 0.92em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--paper2); border-radius: 4px; padding: 1px 5px; }
 pre code { background: none; padding: 0; font-size: inherit; }
-footer { padding: 40px 0 56px; font-size: 14px; color: var(--soft); }
+
+.qa { max-width: 760px; margin: 32px auto 0; }
+.qa details { border-bottom: 1px solid var(--line); padding: 16px 0; }
+.qa summary { font: 600 19px/1.35 var(--serif); cursor: pointer; }
+.qa details p { margin: 10px 0 0; color: var(--body); }
+
+.closing { text-align: center; padding: 88px 0 24px; }
+.closing h2 { font-size: 46px; }
+.closing .cta { margin-top: 28px; }
+footer { padding: 48px 0 56px; font-size: 14px; color: var(--soft); text-align: center; }
 footer p { margin: 0 0 6px; }
 
+@media (max-width: 900px) {
+  .powers { grid-template-columns: repeat(2, 1fr); }
+  .cards, .cards.three { grid-template-columns: repeat(2, 1fr); }
+  .row, .host { grid-template-columns: 1fr; gap: 24px; }
+  .row.flip .text { order: 0; }
+  .facts { grid-template-columns: repeat(2, 1fr); row-gap: 28px; }
+}
 @media (max-width: 720px) {
-  header.top { padding: 44px 0 28px; }
-  h1 { font-size: 42px; }
+  nav.bar a.link.opt { display: none; }
+  header.hero { padding: 32px 0 28px; }
+  h1 { font-size: 46px; }
   .lede { font-size: 19px; }
-  h2 { font-size: 25px; }
-  .points { grid-template-columns: 1fr; }
+  h2 { font-size: 30px; }
+  .closing h2 { font-size: 34px; }
+  .sub { font-size: 17px; }
+  section { padding-top: 52px; }
+  .band { margin-top: 52px; padding: 52px 0; }
+  .cards, .cards.three, .powers { grid-template-columns: 1fr; }
+  .row { margin-top: 40px; }
   .world .btn { width: 100%; }
 }
 </style>
 </head>
 <body>
 <div class="wrap">
-  <header class="top">
-    <svg class="crest" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4h22v12c0 7-5 10.500-11 13C10 26.500 5 23 5 16z" fill="#8c2f23"/><path d="M16 9v13M10.500 14.500h11" stroke="#f4eee0" stroke-width="3"/></svg>
+  <nav class="bar">
+    <a class="name" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 4h22v12c0 7-5 10.500-11 13C10 26.500 5 23 5 16z" fill="#8c2f23"/><path d="M16 9v13M10.500 14.500h11" stroke="#f4eee0" stroke-width="3"/></svg><span>Lewilyn</span></a>
+    <a class="link opt" href="#turn"><span>How it plays</span></a>
+    <a class="link opt" href="#world"><span>The living world</span></a>
+    <a class="link opt" href="#host"><span>Host a world</span></a>
+    <a class="btn seal small" href="#worlds"><span>Play</span></a>
+  </nav>
+
+  <header class="hero" id="top">
+    <div class="kicker">A strategy game played by courier</div>
     <h1>The Realm of Lewilyn</h1>
-    <p class="lede">A slow strategy game played in monthly turns. The High Warden is dead, the Tide Throne stands empty, and you head one of the houses left to settle what comes next. Write your orders, seal them, and read what came of them when the courier returns.</p>
+    <p class="lede">The High Warden is dead and the Tide Throne stands empty. You head one of the houses left to settle what comes next. Write a month of orders, seal them, and read what came of them when the courier returns.</p>
     <div class="cta">
       <a class="btn seal" href="#worlds"><span>Join a running world</span></a>
       <a class="btn" href="https://github.com/metztim/realm-of-lewilyn"><span>Get the game on GitHub</span></a>
     </div>
+    <p class="cta-note">Free and open source. Plays in a browser. Two turns a week.</p>
   </header>
 
   <figure>
-    <img class="shot" src="desk.png" width="1440" height="900" alt="The game's desk: a painted map of explored land on the left, and the month's written report for House Corvane on the right.">
-    <figcaption>The desk: the map as your house knows it, and the report the courier brought back.</figcaption>
+    <img class="shot" src="img/desk.jpg" width="1440" height="900" alt="The game's desk after two years of play: a painted map of mountains, hills, and marsh with six holdings on the left, and the turn report with the yearly reckoning on the right.">
+    <figcaption>The desk, two years in: the land as your house knows it, and the report the courier brought back.</figcaption>
   </figure>
 
+  <section class="center">
+    <div class="eyebrow">Why it exists</div>
+    <h2>A deep game for people with little time</h2>
+    <p class="sub">Most strategy games want your evening. This one wants one sitting, twice a week. In between, the world moves on its own, your rivals write their own orders, and you have something to think about on a walk.</p>
+    <div class="facts">
+      <div class="fact"><b>66</b><span>orders a house can give</span></div>
+      <div class="fact"><b>2</b><span>turns a week on a server</span></div>
+      <div class="fact"><b>4</b><span>kinds of house to play</span></div>
+      <div class="fact"><b>0</b><span>last turns in a living world</span></div>
+    </div>
+  </section>
+</div>
+
+<div class="band">
+  <div class="wrap">
+    <section class="center">
+      <div class="eyebrow">The realm</div>
+      <h2>Four factions, one empty throne, and a host out of the waste</h2>
+      <p class="sub">Every region keeps a walled Seat that bends its knee to no one yet. Your house is sworn to one of four factions. A fifth power is at war with all of them.</p>
+      <div class="powers">
+        <div class="power"><svg viewBox="0 0 46 52" aria-hidden="true"><path d="M3 3h40v24c0 12-9 18-20 22C12 45 3 39 3 27z" fill="#b8862b" stroke="#f1dfb5" stroke-width="2"/><circle cx="23" cy="22" r="7" fill="#f6ecd2"/><path d="M23 9v4M23 31v4M10 22h4M32 22h4" stroke="#f6ecd2" stroke-width="2.500" stroke-linecap="round"/></svg><h3>The Lantern Court</h3><p>Heirs of the old stewards, keepers of law and granary in the open marches.</p></div>
+        <div class="power"><svg viewBox="0 0 46 52" aria-hidden="true"><path d="M3 3h40v24c0 12-9 18-20 22C12 45 3 39 3 27z" fill="#8f4a3c" stroke="#e3bdb2" stroke-width="2"/><path d="M12 30l11-17 11 17z" fill="#f1ddd6"/><path d="M19 30l4-6 4 6z" fill="#8f4a3c"/></svg><h3>The Deepforge Oath</h3><p>Sworn hill clans whose smiths arm half the realm and trust none of it.</p></div>
+        <div class="power"><svg viewBox="0 0 46 52" aria-hidden="true"><path d="M3 3h40v24c0 12-9 18-20 22C12 45 3 39 3 27z" fill="#4f7a4a" stroke="#c2d9bd" stroke-width="2"/><path d="M23 10l9 13h-5l6 9H13l6-9h-5z" fill="#e4f0de"/><path d="M23 32v6" stroke="#e4f0de" stroke-width="3"/></svg><h3>The Greenwake Kindred</h3><p>Forest houses bound by kinship, patient hunters with long memories.</p></div>
+        <div class="power"><svg viewBox="0 0 46 52" aria-hidden="true"><path d="M3 3h40v24c0 12-9 18-20 22C12 45 3 39 3 27z" fill="#3f6f8f" stroke="#bcd6e6" stroke-width="2"/><path d="M10 18c4-4 8-4 13 0s9 4 13 0M10 26c4-4 8-4 13 0s9 4 13 0M13 34c3-3 6-3 10 0s7 3 10 0" fill="none" stroke="#e2eff7" stroke-width="2.500" stroke-linecap="round"/></svg><h3>The Tidewater League</h3><p>Merchant towns of fen and river. They would rather buy a wall than storm it.</p></div>
+        <div class="power"><svg viewBox="0 0 46 52" aria-hidden="true"><path d="M3 3h40v24c0 12-9 18-20 22C12 45 3 39 3 27z" fill="#5b4a5e" stroke="#cdbfd0" stroke-width="2"/><path d="M23 10c5 6 8 10 8 15a8 8 0 0 1-16 0c0-3 2-5 3-8 1 3 2 4 3 4 0-4 0-7 2-11z" fill="#eadfec"/></svg><h3>The Ashen Host</h3><p>Raiders of the Ashwaste, at war with everyone and growing every season.</p></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<div class="wrap">
+  <section id="turn">
+    <div class="center">
+      <div class="eyebrow">A turn</div>
+      <h2>Read, write, seal, and watch</h2>
+      <p class="sub">A turn is one month in the realm and one sitting for you.</p>
+    </div>
+
+    <div class="row">
+      <div class="text">
+        <div class="step"><span>1</span></div>
+        <h3>Read what the courier brought</h3>
+        <p>Every month your house gets its own written report: the treasury, each holding, each force, battles round by round, what your scouts sighted, what your faction's council decided, and the tidings of the realm.</p>
+        <p>It tells you only what your house could know. The rest you learn by scouting, rumor, and letters.</p>
+      </div>
+      <div class="frame tall"><img src="img/report.png" width="604" height="850" loading="lazy" alt="A turn report for House Corvane, opening with the reckoning of the year: the first three houses by realm, arms, deeds, and trade."></div>
+    </div>
+
+    <div class="row flip">
+      <div class="text">
+        <div class="step"><span>2</span></div>
+        <h3>Give your house its orders</h3>
+        <p>Set what your towns grow and forge, raise walls, muster and drill soldiers, send characters to study, parley, spy, or cast, trade at market, and plot marches across the map.</p>
+        <p>An order that cannot be carried out is not refused at the desk. It fails in the field, and the next report says why.</p>
+      </div>
+      <div class="frame tall"><img src="img/holdings.png" width="604" height="850" loading="lazy" alt="The holdings of a house: the town of Ashmouth with its people, prosperity, workshops, stores, market prices, and garrison of militia, swordsmen, riders, and archers."></div>
+    </div>
+
+    <div class="row">
+      <div class="text">
+        <div class="step"><span>3</span></div>
+        <h3>Seal them, and watch the month</h3>
+        <p>The courier rides at its hour and waits for no house. When it returns, the month plays back on the map: the marches your house made or witnessed, then each battle, capture, and cleared lair in turn.</p>
+        <p>Prefer paper? Print the turn packet, with the map, your forces, and an order sheet, and plan away from the screen.</p>
+      </div>
+      <div class="frame"><img src="img/play.jpg" width="836" height="850" loading="lazy" alt="The painted map: mountains to the north, hills and marsh around the town of Ashmouth, and the arms of House Corvane on its holdings."></div>
+    </div>
+  </section>
+
+  <section id="world">
+    <div class="center">
+      <div class="eyebrow">The living world</div>
+      <h2>A game with no last turn</h2>
+      <p class="sub">A living world keeps running on its server. Anyone can join at any time, and nobody wins it.</p>
+    </div>
+    <div class="row flip">
+      <div class="text">
+        <h3>The map grows with its people</h3>
+        <p>Each house that settles brings a new region with it, stitched onto the frontier: a Seat, free settlements, lairs, a ruin, and relics made for that world alone. A newcomer starts far from the old powers, and there is always unknown country past the edge of your map.</p>
+        <h3>Every year is reckoned</h3>
+        <p>At the year's end the heralds count every house four ways (realm, arms, deeds, and trade), name the first in each, and write the year into the annals. Then the count begins again.</p>
+      </div>
+      <div class="frame"><img src="img/map.jpg" width="836" height="850" loading="lazy" alt="A house's known world: its own region of Thornwold drawn in full, and blank parchment where nobody of the house has been."></div>
+    </div>
+    <div class="row">
+      <div class="text">
+        <h3>Contests are the games inside it</h3>
+        <p>The heralds proclaim hunts, crusades against the Ashen Host, fairs, tourneys, and wagers. Each one opens, runs a few months, and ends with a victor and a purse. Pledge to the ones you like, ignore the rest, or proclaim one of your own.</p>
+        <p>So an endless game still gives you something to win this season.</p>
+      </div>
+      <div class="frame tall"><img src="img/heralds.png" width="604" height="850" loading="lazy" alt="The heralds' page: an open crusade at Marrowgate with its purse and pledging terms, and a list of contests that lately ended."></div>
+    </div>
+  </section>
+
   <section>
-    <h2>How it plays</h2>
-    <div class="points">
-      <div class="point"><h3>One sitting a turn</h3><p>A turn is one month in the realm. You read a long written report, give your house its orders, and seal them. The courier rides twice a week, so the game fits around a life.</p></div>
-      <div class="point"><h3>A world that never ends</h3><p>A living world has no last turn and no winner. Each year the heralds count every house by realm, arms, deeds, and trade, write the year into the annals, and begin again.</p></div>
-      <div class="point"><h3>The map grows with its people</h3><p>Every house that settles brings a new region with it, stitched onto the frontier. There is always unknown country past the edge of your map.</p></div>
-      <div class="point"><h3>Four ways to play a house</h3><p>Rule a walled town as a warden, lead a company from a castle as a captain, keep a hall of gifted characters, or wander as a hero band with no land at all.</p></div>
-      <div class="point"><h3>Contests inside the endless game</h3><p>Hunts, crusades, fairs, tourneys, and wagers open for a few months and end with a victor and a purse. Pledge to the ones you like and ignore the rest.</p></div>
-      <div class="point"><h3>Free and open source</h3><p>The game is MIT licensed. Play in a browser on someone's server, run it alone on your own computer, or host a world for your friends.</p></div>
+    <div class="center">
+      <div class="eyebrow">Your house</div>
+      <h2>Four ways to play</h2>
+      <p class="sub">Pick how much there is to run. You can always found another house in another world.</p>
+    </div>
+    <div class="cards">
+      <div class="card"><div class="tag">The most to do</div><h3>Warden</h3><p>A walled town with a large population and a levy. Modest characters and a real economy to run.</p></div>
+      <div class="card"><div class="tag">Strong in the field</div><h3>Captain</h3><p>A small castle and a trained company of soldiers. A strong commander and a thin purse.</p></div>
+      <div class="card"><div class="tag">Lairs and deeds</div><h3>Company</h3><p>Seven gifted characters and a hamlet to winter in. You live by lairs, deeds, and covert work.</p></div>
+      <div class="card"><div class="tag">No hall, no land</div><h3>Hero</h3><p>One great fighter and three companions. Ride far, take bounties, fight in the lists, and hire out your swords.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="center">
+      <div class="eyebrow">Also in the box</div>
+      <h2>Play it your way</h2>
+    </div>
+    <div class="cards three">
+      <div class="card"><h3>Alone, at your own pace</h3><p>Play a closed chronicle of twelve houses against the computer, with a last turn and a winner. The courier waits for you.</p></div>
+      <div class="card"><h3>With a table of friends</h3><p>Up to twelve people on one server, each at their own desk, with letters between houses and stewards for anyone who misses a month.</p></div>
+      <div class="card"><h3>In a world with strangers</h3><p>Settle in a living world someone hosts. Found a new house at the frontier, or take over one its stewards have kept.</p></div>
     </div>
   </section>
 
   <section id="worlds">
-    <h2>Worlds you can join</h2>
-    <p class="muted">These are the game servers people have listed. The list below asks each one for its worlds as you load this page. Joining takes a name for yourself and a name for your house.</p>
-    <div id="servers"><p class="muted">Asking the servers for their worlds.</p></div>
+    <div class="center">
+      <div class="eyebrow">Play now</div>
+      <h2>Worlds you can join</h2>
+      <p class="sub">These are the servers people have listed. This page asks each one for its worlds as it loads. Joining takes a name for yourself and a name for your house.</p>
+    </div>
+    <div id="servers"><p class="muted center">Asking the servers for their worlds.</p></div>
+  </section>
+
+  <section id="host">
+    <div class="eyebrow">Open source</div>
+    <h2>Host your own world</h2>
+    <p class="sub">Anyone can run a server. It is plain Node with no database: every world is two JSON files in a folder.</p>
+    <div class="host">
+      <ol class="steps">
+        <li>Get the code and start the server. It builds the game and serves it to browsers on port 5184.</li>
+        <li>Open <code>http://localhost:5184</code>, choose "With others" and "A living world", and found the first house. For play over the internet, put the server behind a reverse proxy or tunnel that serves HTTPS.</li>
+        <li>List it here. Add your server to <a href="https://github.com/metztim/realm-of-lewilyn/blob/master/servers.json"><code>servers.json</code></a> with a pull request, or fill in the <a href="https://github.com/metztim/realm-of-lewilyn/issues/new?template=list-a-server.yml">listing form</a>. Once it is merged, your worlds show up on this page.</li>
+        <li>Keep it current. One script updates a server to the newest version of the game without ending its worlds. The <a href="https://github.com/metztim/realm-of-lewilyn#playing-with-others">README</a> has the details.</li>
+      </ol>
+      <pre><code>git clone https://github.com/metztim/realm-of-lewilyn.git
+cd realm-of-lewilyn
+npm install
+npm run server</code></pre>
+    </div>
   </section>
 
   <section>
-    <h2>Host your own world</h2>
-    <p>Anyone can run a server. It is plain Node with no database: every world is two JSON files in a folder.</p>
-    <ol class="steps">
-      <li>Get the code and start the server. It builds the game and serves it to browsers on port 5184.
-        <pre><code>git clone https://github.com/metztim/realm-of-lewilyn.git
-cd realm-of-lewilyn
-npm install
-npm run server</code></pre></li>
-      <li>Open <code>http://localhost:5184</code>, choose "With others" and "A living world", and found the first house. For play over the internet, put the server behind a reverse proxy or tunnel that serves HTTPS. The <a href="https://github.com/metztim/realm-of-lewilyn#playing-with-others">README</a> covers the settings, keeping the server running, and updating a world that is already going.</li>
-      <li>List it here. Add your server to <a href="https://github.com/metztim/realm-of-lewilyn/blob/master/servers.json"><code>servers.json</code></a> with a pull request, or fill in the <a href="https://github.com/metztim/realm-of-lewilyn/issues/new?template=list-a-server.yml">listing form</a>. Once it is merged, your worlds show up on this page.</li>
-    </ol>
+    <div class="center">
+      <div class="eyebrow">Questions</div>
+      <h2>Before you settle</h2>
+    </div>
+    <div class="qa">
+      <details><summary>What does it cost?</summary><p>Nothing. The game is free and MIT licensed, and there is nothing to buy inside it.</p></details>
+      <details><summary>How much time does a turn take?</summary><p>One sitting. A new house has a short report and few orders to give; an old house with many holdings has more. You can set yourself a time limit per turn, and the desk counts the minutes.</p></details>
+      <details><summary>What if I miss a turn?</summary><p>Your house holds its ground for that month. You can ask your steward to write the orders whenever your desk is empty, and after three silent months the steward takes over until you write again.</p></details>
+      <details><summary>Do I need to install anything?</summary><p>No. A world on a server plays in a browser. There is also a desktop app for the Mac that you build from the source.</p></details>
+      <details><summary>Does it work on a phone?</summary><p>A phone suits reading the report, watching the month, letters, contests, and small changes to orders. Writing a full turn is easier on a computer or tablet.</p></details>
+      <details><summary>Can the game change while a world is running?</summary><p>Yes. A world is never restarted for a new version. The server reads each world again when it is updated, and new rules apply from the next month on.</p></details>
+    </div>
   </section>
+
+  <div class="closing">
+    <h2>The throne is empty. Found a house.</h2>
+    <div class="cta">
+      <a class="btn seal" href="#worlds"><span>Join a running world</span></a>
+      <a class="btn" href="https://github.com/metztim/realm-of-lewilyn"><span>Get the game on GitHub</span></a>
+    </div>
+  </div>
 
   <footer>
     <p>The Realm of Lewilyn is an original design in the play-by-mail tradition, made by <a href="https://timmetz.nl">Tim Metz</a> with Claude.</p>
