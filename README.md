@@ -112,7 +112,7 @@ The game's site shows the servers in [`servers.json`](servers.json) and asks eac
 
 Open the address the host gave you in a browser, or start the desktop app and type the address under "Join a shared chronicle". Pick the chronicle, name your house, and choose a faction and a kind of house. At most three houses in a faction can have a player.
 
-- **Seat key:** taking a seat gives you a seat key, shown in the lobby and under Letters. The key is your seat. Paste it into the game on another computer to sit down there, and keep it to yourself.
+- **Return link:** taking a seat gives you a personal return link, shown when you sit down and under Letters. The link is your seat. Open it in any browser, on any device, to sit down there again, and keep it to yourself. If you lose it, the host can issue a new one, and the old link stops working.
 - **Late arrivals:** the host opens the chronicle when the table is ready. Houses nobody took are run by their stewards, and a newcomer can take one over at any point. They get a briefing on the house in place of the reports they never read.
 - **Leaving:** a player who leaves hands the house back to its stewards.
 
@@ -195,7 +195,7 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 
 ## Known limits
 
-- Shared play has no accounts. The seat key is the seat, so anyone who has a player's key can write that player's orders.
+- Shared play has no accounts. The return link is the seat, so anyone who has a player's link can write that player's orders.
 - The server has no rate limiting and speaks plain HTTP. It needs a reverse proxy or tunnel in front of it for HTTPS. See the note under Hosting before you put it on the internet.
 - The courier's hour is fixed to the host's clock offset on the day the chronicle was made. When daylight saving time changes, the hour shifts by one.
 - Stewards do not read letters, and their regard for other houses means nothing between two houses that both have a player.

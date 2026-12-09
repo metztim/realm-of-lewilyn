@@ -321,6 +321,16 @@ export function createServer(opts: ServerOpts) {
       return { ok: true };
     }
 
+    // A new token for a seat: the old link stops working at once. A player asks for their own; the host can ask for anyone's.
+    if (verb === 'rekey' && q.method === 'POST') {
+      const pos = q.body.pos === undefined ? 0 : Math.floor(+q.body.pos);
+      const x = pos <= 0 || pos === s.pos ? s : (s.host ? m.seats.find(y => y.pos === pos) : undefined) ?? refuse(403, 'Only the host can issue a new link for another desk.');
+      const token = crypto.randomBytes(18).toString('base64url');
+      x.key = sha(token); m.stamp++; saveMeta(r);
+      log('rekeyed', m.id, x.player);
+      return { id: m.id, token } satisfies Joined;
+    }
+
     if (verb === 'host' && q.method === 'POST') {
       if (!s.host) refuse(403, 'Only the host of the chronicle can do that.');
       const act = String(q.body.action);

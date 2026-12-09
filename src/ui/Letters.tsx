@@ -3,7 +3,8 @@ import { FACTIONS, type Game } from '../engine';
 import type { Letter, SeatInfo } from '../net/protocol';
 import { glassOf } from './art';
 import { Btn, Pill, useUI } from './ctx';
-import { seatKey } from './remote';
+import { api, seatLink } from './remote';
+import { ReturnLink } from './Guide';
 import { fmtWhen } from './store';
 
 /** How a desk stands this month, as the other houses see it. */
@@ -39,7 +40,7 @@ export function LettersTab() {
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [copied, setCopied] = useState(false);
+  const [fresh, setFresh] = useState<{ who: string; link: string } | null>(null);
   useEffect(() => { net.markRead(); }, [net.mail.length]);
 
   const send = async () => {
@@ -72,9 +73,10 @@ export function LettersTab() {
             <td><span class="dot" style={{ background: glassOf(s.faction) }} /> {FACTIONS[s.faction].short}</td>
             <td>{s.player}{s.host ? ' (host)' : ''}</td>
             <td><DeskPill s={s} running /></td>
-            {mine?.host && <td>{s.pos !== me && <Twice label="Remove" sure="Give the house to its stewards" onDo={run(() => net.host('remove', s.pos))} />}</td>}
+            {mine?.host && <td>{s.pos !== me && <span class="actions wrap"><Twice label="New link" sure="Issue it: the old link stops working" onDo={run(async () => { const j = await api.rekey(net.seat, s.pos); setFresh({ who: s.player, link: seatLink({ server: net.seat.server, id: j.id, token: j.token }) }); })} /><Twice label="Remove" sure="Give the house to its stewards" onDo={run(() => net.host('remove', s.pos))} /></span>}</td>}
           </tr>))}</tbody>
       </table></div>
+      {fresh && <div class="note"><p>A new return link for {fresh.who}. Send it to them yourself; the old one no longer works.</p><div class="row"><input type="text" readOnly value={fresh.link} onFocus={e => (e.target as HTMLInputElement).select()} /><Btn small kind="quiet" onClick={() => setFresh(null)}>Done</Btn></div></div>}
       <p class="muted small">{info.open.length} other {info.open.length === 1 ? 'house is' : 'houses are'} run by stewards. A newcomer can take one over at any time: give them the server’s address and the chronicle’s code, <b>{info.id}</b>{info.locked ? ', and the word' : ''}.</p>
 
       <h3>Write a letter</h3>
@@ -107,12 +109,8 @@ export function LettersTab() {
           {[15, 20, 30, 45, 60, 90].map(m => <option key={m} value={m}>{m} minutes a turn</option>)}
         </select>
       </div>
-      <div class="row">
-        <span class="lbl">Seat key</span>
-        <input type="text" readOnly value={seatKey(net.seat)} onFocus={e => (e.target as HTMLInputElement).select()} />
-        <Btn small onClick={async () => { try { await navigator.clipboard.writeText(seatKey(net.seat)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setErr('Select the key and copy it by hand.'); } }}>{copied ? 'Copied' : 'Copy'}</Btn>
-      </div>
-      <p class="muted small">The key is your seat. Paste it into The Realm of Lewilyn on another computer to sit down there. Anyone who has it can write your orders, so keep it to yourself.</p>
+      <ReturnLink seat={net.seat} onErr={setErr} />
+      <p class="muted small">The link is your seat. Open it in any browser, on any device, to sit down there. Anyone who has it can write your orders, so keep it to yourself. If you lose it, ask the host for a new one.</p>
       <div class="actions">
         <Twice label="Leave this chronicle" sure="Leave for good: stewards take the house" onDo={run(net.leave)} />
       </div>

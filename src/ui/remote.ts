@@ -40,6 +40,7 @@ export const api = {
   desk: (s: SeatRef, d: Partial<Desk>) => ask<Status>(s.server, 'PUT', `/api/games/${s.id}/desk`, s.token, d),
   write: (s: SeatRef, l: { scope: Letter['scope']; to: number[]; text: string }) => ask<Status>(s.server, 'POST', `/api/games/${s.id}/mail`, s.token, l),
   leave: (s: SeatRef) => ask<{ ok: boolean }>(s.server, 'POST', `/api/games/${s.id}/leave`, s.token, {}),
+  rekey: (s: SeatRef, pos?: number) => ask<Joined>(s.server, 'POST', `/api/games/${s.id}/rekey`, s.token, pos === undefined ? {} : { pos }),
   host: (s: SeatRef, action: string, pos?: number) => ask<Status>(s.server, 'POST', `/api/games/${s.id}/host`, s.token, { action, pos }),
 };
 
@@ -56,8 +57,11 @@ export const myName = { get: () => read<string>(NAME, ''), set: (s: string) => l
 
 /** A seat written as one line, to carry to another computer. */
 export const seatKey = (s: SeatRef) => `${s.server}#${s.id}.${s.token}`;
+/** The same seat as a link: opened in any browser, it sits you down at once. It only works where the server also hands out the game. */
+export const seatLink = (s: { server: string; id: string; token: string }) => `${s.server}/#seat=${s.id}.${s.token}`;
+/** Reads a return link or the older seat key. */
 export function parseSeatKey(k: string): { server: string; id: string; token: string } | null {
-  const m = /^(.+)#([A-Za-z0-9]{6})\.([A-Za-z0-9_-]{10,})$/.exec(k.trim());
+  const m = /^(.+?)\/?#(?:seat=)?([A-Za-z0-9]{6})\.([A-Za-z0-9_-]{10,})$/.exec(k.trim());
   return m ? { server: cleanServer(m[1]), id: m[2].toUpperCase(), token: m[3] } : null;
 }
 
@@ -67,6 +71,23 @@ export const unsent = {
   get: (s: SeatRef) => read<Partial<Desk> | null>(draftKey(s), null),
   set: (s: SeatRef, d: Partial<Desk>) => localStorage.setItem(draftKey(s), JSON.stringify(d)),
   clear: (s: SeatRef) => localStorage.removeItem(draftKey(s)),
+};
+
+/** A return link that opened this page: the seat it names, taken out of the address bar. */
+export function seatFromAddress(): SeatRef | null {
+  if (!/^https?:$/.test(location.protocol)) return null;
+  const m = /^#seat=([A-Za-z0-9]{6})\.([A-Za-z0-9_-]{10,})$/.exec(location.hash);
+  if (!m) return null;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch { /* the address stays */ }
+  const old = seats.list().find(s => s.server === location.origin && s.id === m[1].toUpperCase());
+  const seat: SeatRef = { server: location.origin, id: m[1].toUpperCase(), token: m[2], name: old?.name || '', house: old?.house || '', player: old?.player || '' };
+  seats.keep(seat); saved.set(seat);
+  return seat;
+}
+/** Whether the player has been shown, and has put away, the link back to a seat. */
+export const saved = {
+  has: (s: SeatRef) => { try { return localStorage.getItem(`lewilyn-saved:${s.server}#${s.id}`) === '1'; } catch { return true; } },
+  set: (s: SeatRef) => { try { localStorage.setItem(`lewilyn-saved:${s.server}#${s.id}`, '1'); } catch { /* no storage */ } },
 };
 
 /** The address of the server this page came from, if it came from one. */

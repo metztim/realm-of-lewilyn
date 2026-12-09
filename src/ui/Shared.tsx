@@ -5,7 +5,8 @@ import { glassOf } from './art';
 import { Btn, type Net } from './ctx';
 import { GameScreen } from './Game';
 import { DeskPill, Twice } from './Letters';
-import { Refused, api, seatKey, seats, unsent, type SeatRef } from './remote';
+import { Refused, api, saved, seats, unsent, type SeatRef } from './remote';
+import { ReturnLink, SaveLink } from './Guide';
 import { cadenceName, fmtWhen } from './store';
 
 const readKey = (s: SeatRef) => `lewilyn-read:${s.server}#${s.id}`;
@@ -19,6 +20,7 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
   const [stale, setStale] = useState(false);
   const build = useRef('');
   const [regent, setRegentState] = useState(false);
+  const [nudge, setNudge] = useState(() => !saved.has(seat));
   const [read, setRead] = useState(() => +(localStorage.getItem(readKey(seat)) || 0));
   const cur = useRef<Full | null>(null); cur.current = full;
   const reg = useRef(false);
@@ -119,15 +121,15 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
       <div class="actions"><Btn kind="quiet" onClick={p.onClose}>Back</Btn></div>
     </div></div>
   );
-  if (!full.view) return <Lobby net={net} seat={full.seat} onClose={p.onClose} />;
-  return <GameScreen key={seat.id} g={full.view} net={net} onClose={p.onClose} />;
+  const keep = nudge && <SaveLink seat={{ ...seat, name: full.info.name }} onDone={() => setNudge(false)} />;
+  if (!full.view) return <><Lobby net={net} seat={full.seat} onClose={p.onClose} />{keep}</>;
+  return <><GameScreen key={seat.id} g={full.view} net={net} onClose={p.onClose} hold={!!keep} />{keep}</>;
 }
 
 /** Before the chronicle opens: who has sat down, and the host's button to begin. */
 function Lobby(p: { net: Net; seat: number; onClose: () => void }) {
   const { net } = p, info = net.info;
   const [err, setErr] = useState('');
-  const [copied, setCopied] = useState(false);
   const mine = info.seats[p.seat] || info.seats[0];
   const host = info.seats.find(s => s.host);
   const isHost = !!host && host === mine;
@@ -161,10 +163,9 @@ function Lobby(p: { net: Net; seat: number; onClose: () => void }) {
         <div class="form">
           <div class="row"><span class="lbl">Server</span><input type="text" readOnly value={net.seat.server} onFocus={e => (e.target as HTMLInputElement).select()} /></div>
           <div class="row"><span class="lbl">Chronicle code</span><input type="text" readOnly value={info.id} onFocus={e => (e.target as HTMLInputElement).select()} /></div>
-          <div class="row"><span class="lbl">Your seat key</span><input type="text" readOnly value={seatKey(net.seat)} onFocus={e => (e.target as HTMLInputElement).select()} />
-            <Btn small onClick={async () => { try { await navigator.clipboard.writeText(seatKey(net.seat)); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setErr('Select the key and copy it by hand.'); } }}>{copied ? 'Copied' : 'Copy'}</Btn></div>
+          <ReturnLink seat={net.seat} onErr={setErr} />
         </div>
-        <p class="muted small">The seat key is yours alone. It lets you sit down at this seat from another computer.</p>
+        <p class="muted small">The return link is yours alone, not for the others. It lets you sit down at this seat from any browser or device.</p>
       </section>
       <div class="actions">
         {isHost && <Btn kind="seal" onClick={run(() => net.host('start'))}>Open the chronicle with {info.seats.length} {info.seats.length === 1 ? 'desk' : 'desks'}</Btn>}

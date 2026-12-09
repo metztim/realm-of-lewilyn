@@ -145,6 +145,17 @@ async function main() {
   ok((await call<Status>('GET', `/api/games/${id}/status`, a.token)).data.info.turn === 6, 'a paused chronicle does not move');
   await call('POST', `/api/games/${id}/host`, a.token, { action: 'resume' });
   ok(srv.rooms.get(id)!.meta.nextAt > clock, 'resuming sets a fresh hour');
+  {
+    // A new return link: the old token dies, the new one sits at the same desk, and only the host may ask for another's.
+    const nb = await call<{ token: string }>('POST', `/api/games/${id}/rekey`, a.token, { pos: fb.you });
+    ok(nb.code === 200 && nb.data.token.length > 10 && nb.data.token !== b.token, 'the host can issue a new link for another desk');
+    ok((await call('GET', `/api/games/${id}/status`, b.token)).code === 401, 'the old link stops working');
+    ok((await call<Status>('GET', `/api/games/${id}/status`, nb.data.token)).data?.you === fb.you, 'the new link sits at the same desk');
+    const self = await call<{ token: string }>('POST', `/api/games/${id}/rekey`, nb.data.token, {});
+    ok(self.code === 200 && (await call('GET', `/api/games/${id}/status`, self.data.token)).code === 200, 'a player can renew their own link');
+    ok((await call('POST', `/api/games/${id}/rekey`, self.data.token, { pos: 1 })).code === 403 || fb.you === 1, 'a player cannot renew another desk');
+    ok((await call('GET', `/api/games/${id}/status`, a.token)).code === 200, 'the host keeps their own seat');
+  }
   ok((await call<Status>('POST', `/api/games/${id}/host`, a.token, { action: 'remove', pos: fb.you })).data.info.seats.length === 2, 'the host can give an absent house back to its stewards');
 
   await srv.close();
