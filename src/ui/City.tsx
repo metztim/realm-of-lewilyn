@@ -7,6 +7,7 @@ import { Btn, Pill, useUI } from './ctx';
 import { Seal } from './art';
 import { Actions, Given, Icon, Stepper } from './Act';
 import { actsOf, plannedActs } from './counsel';
+import { Ask } from './Seats';
 import { Formation } from './Army';
 import { GUILD_ICON, Picture, TRADE_ICON, TRADE_PLACE, standing, word } from './Town';
 
@@ -208,6 +209,7 @@ function Summary(p: { f: Force; onPart: (k: string) => void }) {
     <>
       <div class="plaque-head"><div><h3>{f.name}{L.seat && <> <Pill tone="gold">Seat</Pill></>}</h3><span class="muted">{LOCKIND[L.kind].name} of the {RACES[L.race].folk} · {TERRAIN[g.map[f.y * g.w + f.x].t].name.toLowerCase()}</span></div></div>
       {L.siege > 0 && <div class="note warn">Under siege. The fields lie untended and the market is shut.</div>}
+      <Ask unit={f.id} />
       <Meter label="People" value={L.pop} max={LOCKIND[L.kind].cap} text={`${fmt(L.pop)} of ${fmt(LOCKIND[L.kind].cap)}`} />
       <Meter label="Prosperity" value={L.prosperity} max={150} text={String(Math.round(L.prosperity))} tone="good" />
       <Meter label="Unrest" value={L.unrest} max={100} text={String(Math.round(L.unrest))} tone={L.unrest >= 40 ? 'bad' : ''} />
@@ -248,6 +250,7 @@ export function CityScene(p: { id: number; part?: string }) {
       </div>
       <aside class="plaque">
         {part && <button type="button" class="backlink" onClick={() => setPart(part)}><Icon name="march" flat size={14} /><span>All of {f.name}</span></button>}
+        {part && <Ask unit={f.id} quiet fams={(JOBLIST as string[]).includes(part) ? ['work'] : part === 'keep' ? ['levy'] : part === 'market' ? ['market', 'build'] : part === 'barracks' ? ['soldiers', 'supply'] : ['build']} />}
         {!part && <Summary f={f} onPart={setPart} />}
         {(JOBLIST as string[]).includes(part) && <Trade f={f} job={part as Job} onPart={setPart} />}
         {part === 'keep' && <Keep f={f} />}

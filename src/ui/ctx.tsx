@@ -1,8 +1,9 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
-import { DIRS, SPECS, type Ev, type Force, type Game, type Order, type Position } from '../engine';
+import { DIRS, SPECS, type Character, type Ev, type Force, type Game, type Order, type Position } from '../engine';
 import type { GameInfo, Letter } from '../net/protocol';
 import type { SeatRef } from './remote';
+import type { Matter, Plan, Seat } from './advisors';
 
 export type Tab = 'council' | 'report' | 'orders' | 'reach' | 'heralds' | 'letters' | 'almanac';
 /** What fills the stage: the map, or a closer look at one thing on it. */
@@ -52,6 +53,16 @@ export interface UI {
   strike: (uid: number) => void;
   say: (text: string, undo?: () => void) => void;
   net?: Net;
+  /** What the player has told the council: the course of the house and its goals. */
+  plan: Plan; setPlan: (p: Plan) => void;
+  /** Who of the house speaks for the land, the host, the purse, and the name. */
+  seats: Record<Seat, Character | undefined>;
+  /** Every decision open this month, with the council's choices. Empty once the orders are sealed. */
+  ms: Matter[];
+  /** The stop of the inspection the player is at, or null when no inspection is under way. */
+  round: number | null; walk: (i: number | null) => void;
+  /** Asks whether to end the month. */
+  seal: () => void;
   /** Plays a month's events back on the map. */
   play: (evs: Ev[]) => void;
   playing: { evs: Ev[]; n: number } | null;

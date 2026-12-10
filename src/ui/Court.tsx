@@ -1,14 +1,16 @@
 import {
-  ATTRS, FACTIONS, ITEMS, RACES, SKILLS, SPELLS, fmt, forcesAt, ownChars, ownForces, soldiers, stat, warKey,
+  ATTRS, FACTIONS, ITEMS, RACES, SKILLS, SPELLS, STATNAME, fmt, forcesAt, ownChars, ownForces, soldiers, stat, warKey,
   type Character, type Game, type Skill,
 } from '../engine';
 import { Btn, Pill, useNarrow, useUI } from './ctx';
-import { GLASS, Seal, Shield, glassOf, glyphFor } from './art';
+import { GLASS, Seal, Shield, glassOf, glyphFor, lookOf } from './art';
 import { INK, V, hash, makeIso, tone, type Kids, type P3 } from './iso';
-import { person, type Look } from './figure';
+import { person } from './figure';
 import { Gauge, Gone } from './Army';
 import { Actions, Given, Icon } from './Act';
 import { actsOf, plannedActs } from './counsel';
+import { Ask } from './Seats';
+import { SEATS, SEAT_LIST } from './advisors';
 
 // A character and the house itself as places to look into: a person standing in the hall of the holding they
 // are in, in camp with the host they march with, or in a cell when they are held; and the house's great hall,
@@ -16,7 +18,8 @@ import { actsOf, plannedActs } from './counsel';
 
 type Iso = ReturnType<typeof makeIso>;
 const f1 = (n: number) => n.toFixed(1);
-const lookOf = (g: Game, c: Character): Look => { const [a, b] = GLASS[g.pos[c.pos]?.faction ?? 0] || GLASS[0]; return { kind: glyphFor(c), glass: a, glass2: b, race: c.race, wounds: c.wounds, name: c.name, captive: c.state !== 'ok' }; };
+/** A role as the start of a sentence: "A marshal", "An elder". */
+const first1 = (role: string) => `${/^[aeiou]/i.test(role) ? 'An' : 'A'} ${role.toLowerCase()}`;
 /** A point on one of the two walls of a room: `r` runs back to the right and is lit, `l` runs back to the left. */
 const on = (side: 'l' | 'r', u: number, z: number): P3 => side === 'r' ? [u, 0, z] : [0, u, z];
 
@@ -148,10 +151,37 @@ function Portrait(p: { c: Character; free: number; all: number }) {
   );
 }
 
-function Dial(p: { name: string; v: number; max?: number }) {
+function Dial(p: { name: string; v: number; max?: number; note?: string }) {
   const max = p.max ?? 10;
-  return <div class="dial"><span class="dial-l">{p.name}</span><span class="pips">{Array.from({ length: max }, (_, i) => <i key={i} class={i < p.v ? 'on' : ''} />)}</span><b class="dial-n">{p.v}</b></div>;
+  return <><div class="dial"><span class="dial-l">{p.name}</span><span class="pips">{Array.from({ length: max }, (_, i) => <i key={i} class={i < p.v ? 'on' : ''} />)}</span><b class="dial-n">{p.v}</b></div>{p.note && <p class="dial-note">{p.note}</p>}</>;
 }
+
+/** What each attribute and skill is good for, as the rules have it. */
+const STAT_NOTE: Record<string, string> = {
+  cmb: 'Their own strength in a fight, and what decides a duel.',
+  tac: 'In command, each point adds 2% to the strength of the whole force. It also sets how many soldiers they muster in one action and how far they can drill them.',
+  inf: 'Sways elders, wins over other houses and wanderers. A steward’s Influence keeps unrest down.',
+  steward: 'As steward, each point adds 2% to everything the holding makes. It also adds to what their public works do.',
+  arcana: 'Mana for spells: a point more each month for every point, and three times this held at most.',
+  faith: 'Favour for prayers, gained by praying at a shrine.',
+  shadow: 'Each point adds six in a hundred to spying, theft, sabotage, and rescue.',
+  wood: 'At 4, a force they are in sees a province farther, and a force they command marches farther. At 3, they brew healing draughts.',
+  commerce: 'Wares sold from their force fetch 4% more for each point, up to 40%.',
+  engineer: 'As steward, each point speeds building by 3%. Helps to breach walls and to survey the land.',
+  lore: 'Finds legends, and adds to swaying elders and to sowing unrest.',
+};
+/** What a character is, by the sign they are drawn with, and what that is good for. */
+const KIND: Record<string, [string, string]> = {
+  crown: ['the head of the house', 'The head has three actions a month where the others have two, and can do anything they can.'],
+  sword: ['a fighter and a leader of soldiers', 'Does most in command of a force or at the head of one of its companies, where Tactics adds to the soldiers’ strength. At a holding, musters and drills.'],
+  staff: ['a mage', 'Learns spells at a Mages’ lodge, readies one for battle, and casts the others by order. Spells are paid in mana.'],
+  sun: ['a priest', 'Prays at a shrine for favour, learns prayers there, and readies one for battle. Prayers are paid in favour.'],
+  dagger: ['one who works in the shadows', 'Spies, breaches walls, sows unrest, steals, and breaks captives out, in the province where they stand. Guarded holdings are hard marks.'],
+  bow: ['a ranger', 'With Woodcraft 4, a force they are in sees a province farther, and one they command marches farther. Surveys the land and brews healing draughts.'],
+  coin: ['a trader', 'Wares sold from a force they travel with fetch more at market.'],
+  hammer: ['a builder', 'As steward of a holding, speeds every work in the builders’ yard.'],
+  quill: ['a steward or a scholar', 'Keeps a holding as its steward, pays for public works, sways elders, and listens for legends.'],
+};
 
 export function CharScene(p: { id: number }) {
   const ui = useUI(), { g, P } = ui, c = g.chars[p.id];
@@ -159,6 +189,11 @@ export function CharScene(p: { id: number }) {
   const f = g.forces[c.force], used = plannedActs(P, c), all = actsOf(c), skills = (Object.keys(SKILLS) as Skill[]).filter(k => stat(c, k) > 0);
   const slot = (() => { const o = P.orders.find(x => x.code === 'B1' && x.who === c.id); return o ? +o.p.slot : c.slot; })();
   const mates = f ? forcesAt(g, f.x, f.y).filter(x => x.pos === P.id) : [], free = c.state === 'ok' ? all - used : 0;
+  // who they are, in a few plain lines
+  const kind = KIND[glyphFor(c)] || KIND.sword, an = (w: string) => (/^[aeiou]/i.test(w) ? 'an' : 'a'), role = c.role.toLowerCase();
+  const best = [...Object.keys(ATTRS), ...Object.keys(SKILLS)].filter(k => stat(c, k) > 0).sort((a, b) => stat(c, b) - stat(c, a)).slice(0, 2).map(k => `${STATNAME[k]} (${stat(c, k)})`);
+  const post = c.state !== 'ok' ? '' : f?.loc && f.loc.steward === c.id ? `Steward of ${f.name}.` : slot === 9 ? `Commands ${f?.name}.` : slot ? `Leads the company in slot ${slot} of ${f?.name}.` : '';
+  const seat = SEAT_LIST.find(s => ui.seats[s]?.id === c.id);
   return (
     <div class="scene sheet">
       <div class="scene-stage court side">
@@ -172,9 +207,9 @@ export function CharScene(p: { id: number }) {
         </div>
         <div class="court-sheet">
           <div class="court-acts"><div class="candles" title={`${all - used} of ${all} actions free this month`}>{Array.from({ length: all }, (_, i) => <i key={i} class={i < used ? 'spent' : ''} />)}</div><span class="muted">{c.state !== 'ok' ? 'Held captive' : `${all - used} of ${all} actions free`}</span></div>
-          {(Object.keys(ATTRS) as (keyof typeof ATTRS)[]).map(k => <Dial key={k} name={ATTRS[k]} v={stat(c, k)} />)}
+          {(Object.keys(ATTRS) as (keyof typeof ATTRS)[]).map(k => <Dial key={k} name={ATTRS[k]} v={stat(c, k)} note={STAT_NOTE[k]} />)}
           {skills.length > 0 && <h4>Skills</h4>}
-          {skills.map(k => <Dial key={k} name={SKILLS[k]} v={stat(c, k)} />)}
+          {skills.map(k => <Dial key={k} name={SKILLS[k]} v={stat(c, k)} note={STAT_NOTE[k]} />)}
           <h4>Condition</h4>
           <Gauge label="Wounds" value={c.wounds} max={100} text={c.wounds > 0 ? `${Math.round(c.wounds)} in a hundred` : 'none'} tone={c.wounds >= 50 ? 'bad' : c.wounds > 0 ? '' : 'good'} />
           {stat(c, 'arcana') > 0 && <Gauge label="Mana" value={c.mana} max={Math.max(c.mana, stat(c, 'arcana') * 10)} text={String(Math.round(c.mana))} tone="blue" />}
@@ -194,6 +229,11 @@ export function CharScene(p: { id: number }) {
             {mates.map(x => <button type="button" key={x.id} class="person" onClick={() => ui.open(x.type === 'location' ? { k: 'city', id: x.id } : { k: 'army', id: x.id })}><Icon name={x.type === 'location' ? 'tower' : 'flag'} size={30} tone={x.type === 'location' ? '' : 'ruby'} /><span><b>{x.name}</b><i>{x.id === f.id ? 'where they are' : 'in the same province'}</i></span></button>)}
           </div>
         )}
+        <div class="whois">
+          <p><b>Who.</b> {c.name} is {c.main ? `the head of ${P.name}` : `${an(role)} ${role} of ${P.name}`}, of the {RACES[c.race].folk}.{best.length ? ` Best at ${best.join(' and ')}.` : ''}{post ? ` ${post}` : ''}{seat ? ` Speaks ${SEATS[seat].title} on your council.` : ''}</p>
+          <p><b>What.</b> {c.main ? '' : `${first1(c.role)} is ${kind[0]}. `}{kind[1]}</p>
+        </div>
+        {c.state === 'ok' && <Ask unit={c.id} />}
         <h4>Ordered this month</h4>
         <Given who={c.id} empty={<span class="muted">Nothing yet.</span>} />
         {c.state === 'ok' ? <Actions who={c.id} title={`What ${c.name.split(' ')[0]} can do`} /> : <p class="plaque-note">A captive gives no orders. Another character of yours can attempt a rescue, or the house can pay a ransom.</p>}
@@ -276,6 +316,7 @@ export function HouseScene() {
       </div>
       <aside class="plaque">
         <div class="plaque-head"><Shield name={P.name} faction={P.faction} size={38} /><div><h3>The house itself</h3><span class="muted">Votes, gifts, captives, and contests</span></div></div>
+        <Ask unit={0} />
         <h4>Ordered this month</h4>
         <Given who={0} empty={<span class="muted">Nothing yet.</span>} />
         <Actions who={0} />

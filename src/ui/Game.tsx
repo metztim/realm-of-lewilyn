@@ -14,7 +14,9 @@ import { LettersTab } from './Letters';
 import { ModeSwitch } from './theme';
 import { HowTo, howToSeen } from './Guide';
 import { InHand } from './Act';
-import { actsOf, councilAuto, counsel, endOf, firstSeen, follow, marchOf, place, plannedActs, plotMarch, quiet, rival, tell } from './counsel';
+import { actsOf, councilAuto, endOf, firstSeen, marchOf, place, plannedActs, plotMarch, rival, tell } from './counsel';
+import { calm, matters, planStore, seatsOf, stopsOf, takeAll, type Plan } from './advisors';
+import { Counsel, RoundBar } from './Seats';
 import { Rail } from './Rail';
 import { CommandBar } from './Command';
 import { CouncilTab } from './Council';
@@ -46,6 +48,11 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   const closeGuide = () => { howToSeen.set(); setGuide(false); };
   const [playing, setPlaying] = useState<{ evs: Ev[]; n: number } | null>(null);
   const locked = g.sealed || !!g.over || (!!net && !P.alive);
+  // what the player has told the council, and what the council makes of the month
+  const [plan, setPlanRaw] = useState<Plan>(() => planStore.get(g, P));
+  const [round, setRound] = useState<number | null>(null);
+  const ms = useMemo(() => (locked ? [] : matters(g, P, plan)), [g, ver, locked, plan]);
+  const seats = useMemo(() => seatsOf(g, P), [g, ver]);
   const ff = focusRaw != null ? g.forces[focusRaw] : undefined, focus = ff && ff.pos === P.id && ff.type === 'field' ? ff.id : null;
 
   const ui: UI = useMemo(() => {
@@ -54,6 +61,18 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     const setPick = (k: Pick | null) => { if (k) setScene({ k: 'map' }); setPickRaw(k); };
     return {
       g, P, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, act, say, setPick,
+      plan, ms, seats, round, seal: () => setConfirm(true),
+      setPlan: v => { planStore.set(g, P, v); setPlanRaw(v); },
+      walk: i => {
+        if (i == null) { setRound(null); return; }
+        const stops = stopsOf(g, P), k = Math.max(0, Math.min(stops.length - 1, i)), s = stops[k];
+        setRound(k); setPickRaw(null); setDraft(null); setEditing(null);
+        if (s.kind === 'holding') setScene({ k: 'city', id: s.id });
+        else if (s.kind === 'char') setScene({ k: 'char', id: s.id });
+        else if (s.kind === 'force') setScene({ k: 'army', id: s.id });
+        else if (s.kind === 'house') setScene({ k: 'house' });
+        else { setScene({ k: 'map' }); setTab(s.kind === 'report' ? 'report' : s.kind === 'course' ? 'council' : 'orders'); }
+      },
       play: evs => { if (evs.length) { setSel(null); setScene({ k: 'map' }); setPlaying({ evs, n: Date.now() }); } }, stopPlay: () => setPlaying(null),
       select: (x, y, c) => { setSel([x, y]); if (c) { setScene({ k: 'map' }); setCenter({ x, y, n: Date.now() }); } },
       setTab, setDraft, setEditing, setFocus,
@@ -80,7 +99,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         say(`Taken back: ${SPECS[o.code]?.name.toLowerCase() || 'the order'}.`, () => act(g => { const list = g.pos[g.player].orders; if (!list.some(x => x.uid === o.uid)) list.splice(Math.min(i, list.length), 0, o); }));
       },
     };
-  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus]);
+  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, plan, ms, seats, round]);
 
   useEffect(() => { if (scene.k === 'city') firstSeen.mark('city'); if (scene.k === 'army' || focus != null) firstSeen.mark('army'); }, [scene.k, focus]);
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(t => (t && t.n === toast.n ? null : t)), 6000); return () => clearTimeout(id); }, [toast?.n]);
@@ -95,7 +114,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
 
   const ride = () => {
     runCourier(g); saveSoon(g); flush();
-    setDraft(null); setEditing(null); setPickRaw(null); setScene({ k: 'map' }); setFocus(null); setToast(null); setTab('report'); setArrived(true); setVer(v => v + 1);
+    setDraft(null); setEditing(null); setPickRaw(null); setScene({ k: 'map' }); setFocus(null); setToast(null); setRound(null); setTab('report'); setArrived(true); setVer(v => v + 1);
   };
   const tick = useRef(0);
   useEffect(() => {
@@ -115,15 +134,15 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   // In a shared chronicle the month turns on the server. When a new one arrives, say so.
   const seenTurn = useRef(g.turn);
   useEffect(() => {
-    if (net && g.turn !== seenTurn.current) { setDraft(null); setEditing(null); setPickRaw(null); setConfirm(false); setScene({ k: 'map' }); setFocus(null); setTab('report'); setArrived(true); }
+    if (net && g.turn !== seenTurn.current) { setDraft(null); setEditing(null); setPickRaw(null); setConfirm(false); setScene({ k: 'map' }); setFocus(null); setRound(null); setTab('report'); setArrived(true); }
     seenTurn.current = g.turn;
   }, [g.turn]);
 
   // what the council would add at sealing: peaceful orders for whatever was left open
-  const fill = useMemo(() => (confirm && auto && !locked ? quiet(counsel(g, P)) : []), [confirm, auto, ver, locked]);
+  const fill = useMemo(() => (confirm && auto && !locked ? calm(ms).map(x => x.o) : []), [confirm, auto, ms, locked]);
   const seal = () => {
     setConfirm(false); setPickRaw(null); setDraft(null); setEditing(null); setToast(null);
-    ui.act(g => { const P = g.pos[g.player]; if (auto) for (const a of quiet(counsel(g, P))) follow(P, a); g.sealed = true; });
+    ui.act(g => { if (auto) takeAll(g, g.pos[g.player], plan); g.sealed = true; });
     if (net) net.changed(0); else if (courierReady(g)) ride();
   };
   const spent = g.spent[g.turn] || 0, budget = (g.budgetMin || 0) * 60, timed = g.cadenceH > 0, waiting = !net && timed && now >= g.nextAt;
@@ -191,6 +210,8 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         <main class={`main ${scene.k !== 'map' ? 'in-scene' : ''}`}>
           <Rail />
           <div class="board">
+            <RoundBar />
+            <div class="board-in">
             <div class="desk-map">
               <div class="stage">
                 <MapView onCell={onCell} onDrag={(fid, x, y) => march(fid, x, y, false)} />
@@ -212,7 +233,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
             {scene.k === 'char' && <CharScene id={scene.id} />}
             {scene.k === 'house' && <HouseScene />}
             {scene.k === 'battle' && <BattleScene rep={scene.rep} i={scene.i} />}
-            {draft && draft.code && !playing && <InHand float />}
+            {draft && draft.code && !playing && <InHand float><Counsel /></InHand>}
             {toast && !confirm && (
               <div class="toast noprint" role="status" key={toast.n}>
                 <span>{toast.text}</span>
@@ -220,6 +241,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
                 <button type="button" class="x" aria-label="Dismiss" onClick={() => setToast(null)}>×</button>
               </div>
             )}
+            </div>
           </div>
         </main>
         <Packet />

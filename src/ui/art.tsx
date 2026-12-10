@@ -1,4 +1,5 @@
 import { type Character, type Game } from '../engine';
+import type { Look } from './figure';
 
 // Heraldry and seals, drawn from nothing but a name, as panels of stained glass held in lead. The same
 // arms appear on the map (canvas) and in the panels (SVG). The faction gives the glass of the field;
@@ -140,3 +141,6 @@ export function Seal(p: { c: Character; g: Game; size?: number }) {
     </svg>
   );
 }
+
+/** How a character is drawn as a standing figure: dressed for what they are, in the glass of their house's faction. */
+export const lookOf = (g: Game, c: Character): Look => { const [a, b] = GLASS[g.pos[c.pos]?.faction ?? 0] || GLASS[0]; return { kind: glyphFor(c), glass: a, glass2: b, race: c.race, wounds: c.wounds, name: c.name, captive: c.state !== 'ok' }; };

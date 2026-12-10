@@ -114,7 +114,7 @@ export function HowTo(p: { shared: boolean; timed: boolean; nextAt: number; earl
         <h2>How a turn works</h2>
         <ol class="steps">
           <li><b>Look</b><span>Walk through your holdings, inspect your forces, and read what the last month brought.</span></li>
-          <li><b>Order</b><span>Click what should change: a trade, a banner on the map, a character. The council advises.</span></li>
+          <li><b>Order</b><span>Click what should change: a trade, a banner on the map, a character. Set a course and the council offers choices for every decision; the inspection walks you through them in order.</span></li>
           <li><b>End the month</b><span>The courier carries every house’s orders off at the same moment.</span></li>
         </ol>
         {p.timed ? (

@@ -9,7 +9,7 @@ import {
 /** Orders that stand once per sponsor: giving a second one replaces the first. */
 const ONCE = new Set(['P1', 'P2', 'P3', 'B1', 'B2', 'B8', 'B9', 'B11', 'B17', 'V1', 'E1', 'E4']);
 /** Orders that start a fight or risk one. The council proposes them; it never gives them on its own. */
-const BOLD = new Set(['M1', 'M2', 'M3', 'M4', 'M9', 'C11', 'C12', 'C13', 'C14', 'C15', 'C23']);
+export const BOLD = new Set(['M1', 'M2', 'M3', 'M4', 'M9', 'C11', 'C12', 'C13', 'C14', 'C15', 'C23']);
 
 export const actsOf = (c: Character) => (c.state === 'ok' ? (c.main ? 3 : 2) : 0);
 export const plannedActs = (P: Position, c: Character, but?: number | null) => P.orders.filter(o => o.who === c.id && o.uid !== but && SPECS[o.code]?.acts).reduce((s, o) => s + (SPECS[o.code].acts || 0), 0);
@@ -69,7 +69,7 @@ export interface Advice {
 }
 
 const good = (k: string) => (GOODS[k]?.name || k).toLowerCase();
-function titleOf(g: Game, o: Order): [string, string] {
+export function titleOf(g: Game, o: Order): [string, string] {
   const c = g.chars[o.who], f = g.forces[o.who] || (c && g.forces[c.force]), at = f && locAt(g, f.x, f.y), t = g.forces[+o.p.target], p = o.p;
   switch (o.code) {
     case 'P1': return [`Set the people of ${f?.name} to work`, 'Enough farmers to feed every mouth, and the rest spread over the trades this land allows.'];

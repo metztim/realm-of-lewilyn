@@ -19,6 +19,7 @@ export function Rail() {
   return (
     <nav class="rail noprint" aria-label="Your house">
       <button type="button" class={`rail-item tomap ${scene.k === 'map' ? 'on' : ''}`} onClick={() => ui.open({ k: 'map' })}><Icon name="eye" size={26} /><span class="rail-t"><b>The map</b></span></button>
+      {!ui.locked && <button type="button" class={`rail-item ${ui.round != null ? 'on' : ''}`} onClick={() => ui.walk(ui.round ?? 0)} title="Walk the month in order: the report, every holding, every person, every force, the house, the seal"><Icon name="march" size={26} tone="gold" /><span class="rail-t"><b>The inspection</b><i>the month, in order</i></span></button>}
       {locs.length > 0 && <div class="rail-h">Holdings</div>}
       {locs.map(f => (
         <button type="button" key={f.id} class={`rail-item ${at('city', f.id) ? 'on' : ''}`} onClick={() => ui.open({ k: 'city', id: f.id })} title={`Enter ${f.name}`}>

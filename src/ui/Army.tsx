@@ -9,6 +9,7 @@ import { INK, V, hash, makeIso, tone } from './iso';
 import { J, S, rampart, ranks } from './troops';
 import { Actions, Given, Icon, Stepper } from './Act';
 import { actsOf, marchOf, plannedActs } from './counsel';
+import { Ask } from './Seats';
 
 // A force as something to look at: the host drawn up on a field as it will stand in battle, with its commander's
 // pavilion behind the line and its camp behind that. A leader is placed by dragging their seal onto a company,
@@ -210,6 +211,7 @@ export function ArmyScene(p: { id: number }) {
       </div>
       <aside class="plaque">
         <div class="plaque-head"><Icon name={field ? 'flag' : 'shield'} size={38} tone="ruby" /><div><h3>{f.name}</h3><span class="muted">{field ? <>In the field{here ? ` at ${here.name}` : ''}, province {coord(f.x, f.y).replace('⁠', '')}</> : 'The garrison of the holding'}</span></div></div>
+        <Ask unit={f.id} quiet={!field} fams={field ? undefined : ['soldiers', 'supply']} />
         {field && (
           <>
             <Gauge label="Food" value={food} max={mouths * 4} text={n ? `${fmt(food)} · ${(food / mouths).toFixed(1)} months` : `${fmt(food)}`} tone={n && food < n ? 'bad' : 'good'} />

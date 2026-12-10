@@ -4,6 +4,7 @@ import { SPECS, SPEC_LIST, charsIn, describe, forcesAt, hostile, locAt, oddsWord
 import { Btn, sponsorForce, useUI, type UI } from './ctx';
 import { actsOf, milOf, ordersOf, plannedActs, tell } from './counsel';
 import { Field, settle } from './Orders';
+import { advised } from './advisors';
 
 // Orders as things to click: a card for every order a character, force, or holding can give where it stands,
 // and, for an order that needs particulars, pickers in place of a form.
@@ -101,6 +102,27 @@ export function blocked(ui: UI, s: Spec, who: number): string {
   for (const q of s.params) { if (q.type !== 'choice' || q.key === 'when' || (q.show && !q.show(o))) continue; if (!q.opts!(g, o).length) return 'Nothing here to use it on'; }
   return '';
 }
+/** What an order does, in a breath: the line under its name on a card. The full account is in the order's own help. */
+const BRIEF: Record<string, string> = {
+  B1: 'Lead a company in battle, or command the whole force.', B2: 'Keep the holding here: more is made, and unrest stays down.', B3: 'Move into another force of yours in this province.',
+  B4: 'Move soldiers to another force in this province.', B5: 'Move food, arms, or goods to another force here.', B6: 'Raise a new banner here, with this character in command.',
+  B10: 'Wear an item from the baggage, or put one back.', B11: 'Choose the spell or prayer cast when a battle opens.', B12: 'War or peace: your vote in the faction’s council.',
+  B13: 'Raises that house’s regard for yours.', B14: 'Frees a captive you hold.', B15: 'Their house will not forgive it.', B16: 'Buys one of your own back from captivity.',
+  B17: 'Gives the force a new name.', B18: 'Disbands the soldiers in one slot.', B19: 'Pay the fee and compete for the purse.', B20: 'Put up a purse and have the heralds call a contest.',
+  E1: 'Each level adds three tenths to the garrison’s defence.', E2: 'A guild teaches skills, and some open new kinds of soldiers.', E3: 'A larger guild teaches faster and higher.',
+  E4: 'Buys and sells goods, and pays well for wares from afar.', E5: 'Drops a work from the builders’ queue.',
+  C1: 'Raise an attribute or skill, faster where a guild teaches it.', C2: 'Raise soldiers from the people here, a crown a head.', C3: 'Train one company of soldiers up a level.',
+  C4: 'Spend crowns to raise prosperity and ease unrest.', C5: 'Gain favour, which prayers are paid in.', C6: 'Cast a ritual spell or prayer the character knows.',
+  C7: 'Learn a spell or prayer from a guild here.', C8: 'Take a masterless character into your service.', C9: 'Win a free holding without a fight, attempt by attempt.',
+  C10: 'Raise another house’s regard for yours.', C11: 'A full account of a force or holding here.', C12: 'Open a breach in a holding’s walls.', C13: 'Spread grievance in a holding until it revolts.',
+  C14: 'Lift crowns from a holding’s treasury.', C15: 'An attempt on a life. Failure is often fatal.', C16: 'Break one of your own out of captivity.', C17: 'Have the heralds enter a deed once its terms are met.',
+  C18: 'Wounds fall by 25, or by 50 with a healing draught.', C19: 'Make healing draughts for the force.', C20: 'Listen for tales of lairs and ruins.', C21: 'Map this province and its neighbours exactly.',
+  C22: 'The elders name a lair and promise crowns for it.', C23: 'A duel for renown. Nobody dies of it.',
+  K1: 'Buy goods at the market here.', K2: 'Sell goods from the store at the market here.', K3: 'Sell craftsmen’s wares. Far from home they fetch more.',
+  M0: 'Rest in place. Morale recovers.', M1: 'Storm a holding and take it for your house.', M2: 'Storm a holding and carry off its stores.', M3: 'Attack a force in this province and drive it off.',
+  M4: 'Go in after what lives there. The hoard is the prize.', M5: 'Guard this province against whoever marches in.', M6: 'Map everything within two provinces.',
+  M7: 'Drill every company. Soldiers in camp eat more.', M8: 'Live off the land for a month.', M9: 'Wear a holding down, month by month.', M11: 'Lay a road through this province.', M12: 'Hire out to the settlement here for the month.',
+};
 /** An order with nothing to decide: one click gives it. */
 const plain = (s: Spec) => s.params.every(q => q.key === 'when');
 
@@ -168,11 +190,15 @@ export function Actions(p: { who: number; groups?: Group[]; only?: string[]; tit
 function ActCard(p: { s: Spec; who: number; onPick: () => void }) {
   const ui = useUI(), { P } = ui, s = p.s;
   const n = P.orders.filter(o => o.who === p.who && o.code === s.code).length, open = ui.draft?.code === s.code && ui.draft.who === p.who;
+  // the council's first choice for whoever gives this order, when it is this order
+  const pick = !n && ui.ms.some(m => m.unit === p.who && advised(m.options[0]) && m.options[0].orders.some(o => o.code === s.code && o.who === p.who));
   return (
-    <button type="button" class={`act ${n ? 'given' : ''} ${open ? 'open' : ''}`} disabled={ui.locked} onClick={p.onPick} title={s.help}>
+    <button type="button" class={`act ${n ? 'given' : ''} ${open ? 'open' : ''} ${pick ? 'pick' : ''}`} disabled={ui.locked} onClick={p.onPick} title={s.help}>
+      {pick && <span class="act-flag">Council’s choice</span>}
       <Icon name={ICON_OF[s.code] || 'star'} tone={s.phase === 'mil' ? 'ruby' : s.phase === 'act' ? 'cobalt' : s.phase === 'prod' ? 'emerald' : ''} />
       <span class="act-name">{s.name}</span>
       <span class="act-sub">{n ? `Ordered${n > 1 ? ` ${n} times` : ''}` : s.acts ? 'One action' : s.phase === 'mil' ? 'This month’s deed of arms' : 'Free'}</span>
+      {BRIEF[s.code] && <span class="act-why">{BRIEF[s.code]}</span>}
     </button>
   );
 }
@@ -209,7 +235,7 @@ export function Stepper(p: { value: number; min?: number; max?: number; step?: n
 }
 
 /** The order being put together, wherever it was picked up. */
-export function InHand(p: { float?: boolean }) {
+export function InHand(p: { float?: boolean; children?: ComponentChildren }) {
   const ui = useUI(), { g, P, draft } = ui;
   const spec = draft ? SPECS[draft.code] : undefined;
   if (!draft || !spec) return null;
@@ -234,6 +260,7 @@ export function InHand(p: { float?: boolean }) {
       {shown.map(q => q.type === 'choice' ? <Choice key={q.key} q={q} o={draft} set={set} />
         : q.type === 'num' ? <div class="pickrow" key={q.key}><span class="lbl">{q.label}</span><div><Stepper value={+draft.p[q.key] || 0} min={q.min} max={q.max} onChange={v => set(q.key, v)} />{q.hint && <span class="muted small hint">{q.hint}</span>}</div></div>
         : <Field key={q.key} q={q} o={draft} f={f} set={set} />)}
+      {p.children}
       {odds !== null && odds !== undefined && <p class="odds">The clerks judge the chance: <b>{oddsWord(odds)}</b>.</p>}
       {warn.map(w => <p class="warn" key={w}>{w}</p>)}
       <div class="actions"><Btn kind="seal" onClick={give} disabled={!!missing || ui.locked} title={missing ? `Still needed: ${missing.label}` : ''}>{ui.editing ? 'Save the change' : 'Give the order'}</Btn><Btn kind="quiet" onClick={done}>Never mind</Btn></div>

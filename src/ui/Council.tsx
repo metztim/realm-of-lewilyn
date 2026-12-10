@@ -1,38 +1,13 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useState } from 'preact/hooks';
 import { dateStr, ownChars, ownForces } from '../engine';
 import { Btn, useUI } from './ctx';
-import { ICON_OF, Icon } from './Act';
-import { alarms, counsel, firstSeen, follow, idle, plannedActs, quiet, type Advice } from './counsel';
+import { Icon } from './Act';
+import { alarms, firstSeen, idle, plannedActs } from './counsel';
+import { advised, calm, takeAll } from './advisors';
+import { CourseCard, MatterCards, OptionCard, useGo } from './Seats';
 
-// The council: what needs the player's eye, what the house's own people would do, and who still waits for orders.
-// Nothing here has to be read. A player can take all of it, some of it, or none.
-
-function useGo() {
-  const ui = useUI(), { g } = ui;
-  return (unit: number) => {
-    const c = g.chars[unit], f = g.forces[unit];
-    if (c) ui.open({ k: 'char', id: unit });
-    else if (f && f.type === 'location') ui.open({ k: 'city', id: unit });
-    else if (f) { ui.setFocus(unit); ui.open({ k: 'map' }); ui.select(f.x, f.y, true); }
-    else ui.open({ k: 'house' });
-  };
-}
-
-function Card(p: { a: Advice }) {
-  const ui = useUI(), go = useGo(), a = p.a;
-  const take = () => {
-    const before = ui.P.orders.map(o => ({ ...o, p: { ...o.p } }));
-    ui.act(g => follow(g.pos[g.player], a));
-    ui.say(`Ordered: ${a.title}.`, () => ui.act(g => { g.pos[g.player].orders = before; }));
-  };
-  return (
-    <div class={`advice ${a.bold ? 'bold' : ''}`}>
-      <Icon name={ICON_OF[a.orders[a.orders.length - 1].code] || 'star'} size={30} tone={a.bold ? 'ruby' : ''} />
-      <div class="advice-text"><b>{a.title}</b>{a.why && <span>{a.why}</span>}{a.bold && <i>A venture. The council will not order this for you.</i>}</div>
-      <div class="advice-acts">{!ui.locked && <Btn small kind={a.bold ? undefined : 'seal'} onClick={take}>Do it</Btn>}<Btn small kind="quiet" onClick={() => go(a.unit)}>Show me</Btn></div>
-    </div>
-  );
-}
+// The council: the course of the house, what needs the player's eye, the choices in every decision of the month,
+// and who still waits for orders. Nothing here has to be read. A player can take all of it, some of it, or none.
 
 function First(p: { onSeal: () => void; onHide: () => void }) {
   const ui = useUI(), { g, P } = ui, go = useGo(), seen = firstSeen.get();
@@ -42,7 +17,7 @@ function First(p: { onSeal: () => void; onHide: () => void }) {
   if (home) steps.push({ done: !!seen.city, title: `Walk through ${home.name}`, text: 'Your seat, drawn as a place. Click the fields, the smithy, the walls, or the hall to see what is done there and change it.', btn: `Enter ${home.name}`, run: () => go(home.id) });
   if (band) steps.push({ done: !!seen.army, title: `Take command of ${band.name}`, text: 'Click its banner on the map, then click a province to march there. Inspect it to see its battle line.', btn: 'Show it on the map', run: () => go(band.id) });
   if (head) steps.push({ done: plannedActs(P, head) > 0, title: `Give ${head.name} something to do`, text: `${head.main ? 'The head of your house has three actions a month' : 'A character has two actions a month'}: study, muster soldiers, pray, parley, spy.`, btn: `Open ${head.name.split(' ')[0]}`, run: () => go(head.id) });
-  steps.push({ done: P.orders.length > 0, title: 'Hear the council', text: 'Below is what your own people would do this month. Take all of it, some of it, or none.' });
+  steps.push({ done: P.orders.length > 0, title: 'Hear the council', text: 'Set a course below, and your own people offer choices for every decision. Take all of it, some of it, or none.' });
   steps.push({ done: g.sealed, title: 'End the month', text: 'The courier carries the orders off. What you left open, the council can fill in.', btn: 'End the month', run: p.onSeal });
   const at = steps.findIndex(s => !s.done);
   return (
@@ -64,17 +39,27 @@ function First(p: { onSeal: () => void; onHide: () => void }) {
 export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; onSeal: () => void }) {
   const ui = useUI(), { g, P } = ui, go = useGo();
   const [hidden, setHidden] = useState(() => !!firstSeen.get().hide);
-  const advice = useMemo(() => (ui.locked ? [] : counsel(g, P)), [ui.ver, g.turn, ui.locked]);
-  const calm = quiet(advice), bold = advice.filter(a => a.bold), warn = alarms(g, P), wait = ui.locked ? [] : idle(g, P);
-  const takeAll = () => {
-    const before = P.orders.map(o => ({ ...o, p: { ...o.p } })), n = calm.length;
-    ui.act(g => { const P = g.pos[g.player]; for (const a of quiet(counsel(g, P))) follow(P, a); });
+  const open = ui.ms.filter(m => !m.settled && m.options.length), peace = calm(ui.ms), ventures = open.flatMap(m => m.options.filter(o => o.bold && advised(o)));
+  const warn = alarms(g, P), wait = ui.locked ? [] : idle(g, P);
+  const all = () => {
+    const before = P.orders.map(o => ({ ...o, p: { ...o.p } })), n = peace.length;
+    ui.act(g => { takeAll(g, g.pos[g.player], ui.plan); });
     ui.say(`The council’s ${n} peaceful ${n === 1 ? 'order is' : 'orders are'} given.`, () => ui.act(g => { g.pos[g.player].orders = before; }));
   };
   return (
     <div class="tabbody council">
       {g.turn <= 3 && !hidden && !g.over && <First onSeal={p.onSeal} onHide={() => { firstSeen.mark('hide'); setHidden(true); }} />}
       {ui.locked && <div class="note">{g.over ? 'The chronicle is closed.' : ui.net && !P.alive ? 'Your house has fallen.' : 'Your orders are sealed and wait for the courier.'}</div>}
+
+      {!g.over && <CourseCard />}
+
+      {!ui.locked && ui.round == null && (
+        <div class="advice">
+          <Icon name="march" size={30} tone="gold" />
+          <div class="advice-text"><b>Walk the month in order</b><span>The inspection takes you past the report, every holding, every person, every force, and the house, with the council’s choices at each stop.</span></div>
+          <div class="advice-acts"><Btn small kind="seal" onClick={() => ui.walk(0)}>Begin the inspection</Btn></div>
+        </div>
+      )}
 
       {warn.length > 0 && (
         <>
@@ -85,11 +70,11 @@ export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; on
 
       {!ui.locked && (
         <>
-          <div class="council-head"><h3>The council advises</h3>{calm.length > 1 && <Btn small kind="seal" onClick={takeAll}>Take all {calm.length}</Btn>}</div>
-          {calm.length === 0 && bold.length === 0 && <p class="muted">Nothing more for {dateStr(g)}. {P.orders.length ? 'The house is in order.' : 'The house will keep working as it is.'}</p>}
-          {calm.map(a => <Card key={a.key} a={a} />)}
-          {bold.length > 0 && <h4>Ventures: your call</h4>}
-          {bold.map(a => <Card key={a.key} a={a} />)}
+          <div class="council-head"><h3>The council advises</h3>{peace.length > 1 && <Btn small kind="seal" onClick={all}>Take all {peace.length}</Btn>}</div>
+          {peace.length === 0 && ventures.length === 0 && <p class="muted">Nothing more for {dateStr(g)}. {P.orders.length ? 'The house is in order.' : 'The house will keep working as it is.'}</p>}
+          {peace.map(({ m }) => <MatterCards key={m.key} m={{ ...m, options: m.options.filter(o => !o.bold) }} show />)}
+          {ventures.length > 0 && <h4>Ventures: your call</h4>}
+          {ventures.map(o => <OptionCard key={o.key} o={o} show />)}
         </>
       )}
 

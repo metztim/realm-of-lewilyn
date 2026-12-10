@@ -38,6 +38,7 @@ Other ways to run it:
 | `npm run server:bundle` | Builds the server into one file, `dist-server/server.mjs`, that runs with plain Node beside the `dist` folder. |
 | `npm run test:mp` | Plays shared chronicles over HTTP with a controlled clock: lobby, views, orders, the courier's hour, letters, takeovers, absences, host powers, and a restart. |
 | `npm run fuzz` | Throws malformed and hostile orders at the order desk and fails if one of them breaks the game state. |
+| `npm run advice` | Plays houses of every kind on the council's advice alone, under each course, and counts the advised orders the field refused. Add `-v` to list them. |
 
 ## Playing with others
 
@@ -158,8 +159,9 @@ A turn is one month in the Realm and one sitting for you:
    - A march is made on the map. Pick a force, then click a province or drag from its banner; the dots show the month's reach, and on arrival the bar under the map offers what the force can do there (storm, sack, besiege, assail a lair).
    - A character is a portrait with the deeds open to them this month.
    There are 66 orders in all: assignments and transfers, building, character actions (study, muster, drill, parley, spy, sabotage, cast, claim a deed), trade, military orders, marches, and production settings. Any of them can still be given by name from the Plan tab, which also holds the month's plan in the sequence it is carried out.
-3. Hear the council. The Council tab lists what needs your eye and what your own people would do this month, each piece with a reason. Take one, take all, or take none. When the month ends the council can fill in what you left open. It gives peaceful orders only: it never starts a fight, and the only march it orders is the march home. A first chronicle opens with a five-step list for the first month.
-4. End the month and seal the orders. In a timed chronicle the courier leaves at four in the morning. When you play alone and you are not ready, the courier waits. Nothing in the Realm moves until your orders are sealed, so an absence costs you nothing. In a shared chronicle the courier keeps its hour.
+3. Hear the council. Four of your own people sit on it and speak for the land, the host, the purse, and the name. Set a course for the house (tend the land, raise the host, take new land, or win a name; a hero band wins a name or fills the purse) and the council weighs its advice by it and shows the goals the course sets, with how far along each one is. For every decision the Council tab gives the council's choice and the other choices, each with who speaks and why. Take one, take all, or take none. The same council can be asked in every holding, force, and character view, and it gives its opinion on any order you pick up. When the month ends the council can fill in what you left open. It gives peaceful orders only: it never starts a fight, and the only march it orders is the march home. A first chronicle opens with a five-step list for the first month.
+4. Or walk the inspection. It takes the month in a fixed order: the report, the course, every holding, every person, every force, the house, and the seal, with the council's choices at each stop and one button to take them.
+5. End the month and seal the orders. In a timed chronicle the courier leaves at four in the morning. When you play alone and you are not ready, the courier waits. Nothing in the Realm moves until your orders are sealed, so an absence costs you nothing. In a shared chronicle the courier keeps its hour.
 
 An order that cannot be carried out is not refused at the desk. It fails in the field and the report says why, as in the postal games.
 
@@ -197,10 +199,11 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 | `server/` | The game server: plain Node HTTP with no dependencies, JSON files on disk, and seats held by a key that is stored hashed. |
 | `src/ui/` | The interface in Preact: start screen, lobby, relief map with playback and marching, the views of a holding, a force, a character, the house, and a battle, the council, the report, the month's plan, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
 | `src/ui/counsel.ts` | The council's advice, built on the same code that writes a steward-run house's orders, and the helpers that place and describe orders given from the picture. |
+| `src/ui/advisors.ts` | The council's seats, the courses and their goals, the choices in each decision, the opinion on an order in hand, and the stops of the inspection. |
 | `electron/` | The desktop shell. The page runs sandboxed and reaches save files through a four-call bridge. |
 | `site/` | The game's page, a single HTML file that lists the servers in `servers.json` and the worlds on each. |
 | `deploy/` | What a host needs to keep the server running on a Mac. |
-| `scripts/` | The update script for a server, the headless simulation, the living-world simulation, the order smoke test, the shared-play test, and the fuzzer. |
+| `scripts/` | The update script for a server, the headless simulation, the living-world simulation, the order smoke test, the shared-play test, the fuzzer, and the replay of the council's advice. |
 
 ## Known limits
 

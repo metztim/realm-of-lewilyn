@@ -90,3 +90,18 @@ export function person(key: string | number, sx: number, sy: number, h: number, 
     </g>
   );
 }
+
+let busts = 0;
+/** The head and shoulders of a person in a round window of lead: a face to put beside what they say. */
+export function Bust(p: { look: Look; size?: number; title?: string }) {
+  const s = p.size ?? 34, [, by] = BUILD[p.look.race] || BUILD.marchfolk, cy = -86 * by, id = `bu${++busts}`;
+  return (
+    <svg class="bust" width={s} height={s} viewBox={`-17 ${(cy - 17).toFixed(1)} 34 34`} role="img" aria-label={p.title || p.look.name}>
+      {p.title && <title>{p.title}</title>}
+      <defs><clipPath id={id}><circle cx="0" cy={cy} r="15.4" /></clipPath></defs>
+      <circle cx="0" cy={cy} r="17" fill={V('lead')} />
+      <circle cx="0" cy={cy} r="15.4" fill={V('sky2')} />
+      <g clip-path={`url(#${id})`}>{person('b', 0, 0, 100, p.look)}</g>
+    </svg>
+  );
+}
