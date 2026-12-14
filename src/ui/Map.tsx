@@ -323,6 +323,14 @@ function draw(c: CanvasRenderingContext2D, W: number, H: number, v: View, ui: UI
   if (spot) ring(spot[0], spot[1], RUBY, 3);
 }
 
+/** A stretch of the known world as a picture: the provinces from ax,ay to bx,by, each `s` pixels wide. */
+export function landImage(ui: UI, ax: number, ay: number, bx: number, by: number, s = 64): string {
+  const cols = bx - ax + 1, rows = by - ay + 1, cv = document.createElement('canvas'); cv.width = cols * s; cv.height = rows * s;
+  const c = cv.getContext('2d'); if (!c) return '';
+  draw(c, cv.width, cv.height, { s, ox: ax * s, oy: ay * s }, { ...ui, sel: null, draft: null, playing: null, pick: null, focus: null }, null, null);
+  return cv.toDataURL('image/jpeg', 0.9);
+}
+
 /** The known world as a picture, with coordinates along the edges, for the printed packet. */
 export function mapImage(ui: UI, px = 1800): { url: string; w: number; h: number } | null {
   const { g, P } = ui; let ax = g.w, ay = g.h, bx = -1, by = -1;

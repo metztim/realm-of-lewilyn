@@ -39,6 +39,7 @@ Other ways to run it:
 | `npm run test:mp` | Plays shared chronicles over HTTP with a controlled clock: lobby, views, orders, the courier's hour, letters, takeovers, absences, host powers, and a restart. |
 | `npm run fuzz` | Throws malformed and hostile orders at the order desk and fails if one of them breaks the game state. |
 | `npm run advice` | Plays houses of every kind on the council's advice alone, under each course, and counts the advised orders the field refused. Add `-v` to list them. |
+| `npm run outlook` | Plays houses on peaceful orders and compares what the clerks forecast for the month (treasury, granaries) with what the month then brings. Add `-v` to list the misses. |
 
 ## Playing with others
 

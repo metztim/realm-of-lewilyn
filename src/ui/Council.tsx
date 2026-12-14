@@ -5,6 +5,7 @@ import { Icon } from './Act';
 import { alarms, firstSeen, idle, plannedActs } from './counsel';
 import { advised, calm, takeAll } from './advisors';
 import { CourseCard, MatterCards, OptionCard, useGo } from './Seats';
+import { OutlookCard } from './Outlook';
 
 // The council: the course of the house, what needs the player's eye, the choices in every decision of the month,
 // and who still waits for orders. Nothing here has to be read. A player can take all of it, some of it, or none.
@@ -52,6 +53,7 @@ export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; on
       {ui.locked && <div class="note">{g.over ? 'The chronicle is closed.' : ui.net && !P.alive ? 'Your house has fallen.' : 'Your orders are sealed and wait for the courier.'}</div>}
 
       {!g.over && <CourseCard />}
+      {!g.over && <OutlookCard />}
 
       {!ui.locked && ui.round == null && (
         <div class="advice">

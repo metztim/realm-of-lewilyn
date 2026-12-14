@@ -40,7 +40,8 @@ function make(L: Force, units: number, what: string): number {
   return n;
 }
 
-function produce(g: Game, L: Force) {
+/** One holding's month: what it makes, eats, builds, and how its people take it. A forecast runs it `sure`, without the roll for revolt. */
+export function produce(g: Game, L: Force, sure = false) {
   const loc = L.loc!, p = prov(g, L.x, L.y), P = g.pos[L.pos];
   if (!stewardOf(g, L)) loc.steward = 0;
   const sf = g.forces[loc.siege];
@@ -112,7 +113,7 @@ function produce(g: Game, L: Force) {
     if (g.turn % 4 === 1) for (const k of loc.kind === 'city' ? ['fineblade', 'hauberk', 'courser', 'ledger', 'farglass'] : ['courser', 'fineblade']) M[k] = Math.min(loc.kind === 'city' ? 3 : 1, (M[k] || 0) + 1);
   }
   // revolt
-  if (L.pos > 1 && loc.unrest >= 90 && rnd(g) < 0.5) {
+  if (!sure && L.pos > 1 && loc.unrest >= 90 && rnd(g) < 0.5) {
     const old = L.pos;
     say(g, old, 'holdings', `REVOLT. The people of ${L.name} have risen, thrown out your officers, and declared themselves free.`, 'bad');
     takeLocation(g, L, FREE, 'revolt');
@@ -122,38 +123,40 @@ function produce(g: Game, L: Force) {
 }
 
 // ---------------- upkeep ----------------
+/** A field force eats for the month: from a friendly holding where it stands, then from its own baggage. Short of food, soldiers desert. */
+export function feed(g: Game, f: Force) {
+  for (let i = 0; i < 8; i++) { const t = f.slots[i]; if (t && t.kind === 'wisps') { t.n = Math.floor(t.n * 0.6); if (t.n < 10) f.slots[i] = null; } }
+  let need = charsIn(g, f.id).length;
+  for (const t of f.slots) if (t && !TROOPS[t.kind].monster && t.kind !== 'wisps') need += t.n * (TROOPS[t.kind].mounted ? 1.5 : 1) * (f.mil === 'camp' ? 1.5 : 1);
+  need = Math.round(need);
+  const L = locAt(g, f.x, f.y);
+  let got = 0;
+  if (L && friendly(g, f.pos, L.pos) && !L.loc!.siege) { got = Math.min(need, L.stock.food || 0); add(L.stock, 'food', -got); }
+  if (got < need) { const x = Math.min(need - got, f.stock.food || 0); add(f.stock, 'food', -x); got += x; }
+  if (got < need && need > 0 && f.pos !== 1 && soldiers(f) > 0) {
+    const frac = 1 - got / need; let gone = 0;
+    for (let i = 0; i < 8; i++) { const t = f.slots[i]; if (!t) continue; const d = Math.ceil(t.n * 0.08 * frac); t.n -= d; gone += d; t.morale = Math.max(30, t.morale - 10 * frac); if (t.n <= 0) f.slots[i] = null; }
+    say(g, f.pos, 'forces', `${fname(f)} is short of food. ${gone ? gone + ' soldiers have deserted. ' : ''}Send supplies, forage, or bring it home.`, 'bad', `F${f.id}`);
+  }
+  for (const t of f.slots) if (t && t.morale < 100) t.morale = Math.min(100, t.morale + 3);
+}
+/** A house pays its soldiers and its people for the month. An empty treasury costs morale in every force. */
+export function payDay(g: Game, P: Position) {
+  let pay = 0;
+  for (const f of ownForces(g, P.id)) { const L = locAt(g, f.x, f.y), home = !!L && L.pos === P.id && !L.loc!.siege; for (const t of f.slots) if (t) pay += t.n * TROOPS[t.kind].pay * (home ? 0.5 : 1); }
+  pay += ownChars(g, P.id).length * 6;
+  pay = Math.round(pay); P.feats.pay = pay;
+  P.crowns -= pay;
+  if (P.crowns < 0) {
+    P.crowns = 0;
+    for (const f of ownForces(g, P.id)) for (const t of f.slots) if (t) t.morale = Math.max(30, t.morale - 6);
+    say(g, P.id, 'overview', `Your treasury is empty and the soldiers have gone unpaid (${fmt(pay)} crowns were due). Morale is falling in every force.`, 'bad');
+  }
+  P.crowns = Math.round(P.crowns);
+}
 function upkeep(g: Game) {
-  for (const f of allForces(g)) {
-    if (f.type !== 'field') continue;
-    for (let i = 0; i < 8; i++) { const t = f.slots[i]; if (t && t.kind === 'wisps') { t.n = Math.floor(t.n * 0.6); if (t.n < 10) f.slots[i] = null; } }
-    let need = charsIn(g, f.id).length;
-    for (const t of f.slots) if (t && !TROOPS[t.kind].monster && t.kind !== 'wisps') need += t.n * (TROOPS[t.kind].mounted ? 1.5 : 1) * (f.mil === 'camp' ? 1.5 : 1);
-    need = Math.round(need);
-    const L = locAt(g, f.x, f.y);
-    let got = 0;
-    if (L && friendly(g, f.pos, L.pos) && !L.loc!.siege) { got = Math.min(need, L.stock.food || 0); add(L.stock, 'food', -got); }
-    if (got < need) { const x = Math.min(need - got, f.stock.food || 0); add(f.stock, 'food', -x); got += x; }
-    if (got < need && need > 0 && f.pos !== 1 && soldiers(f) > 0) {
-      const frac = 1 - got / need; let gone = 0;
-      for (let i = 0; i < 8; i++) { const t = f.slots[i]; if (!t) continue; const d = Math.ceil(t.n * 0.08 * frac); t.n -= d; gone += d; t.morale = Math.max(30, t.morale - 10 * frac); if (t.n <= 0) f.slots[i] = null; }
-      say(g, f.pos, 'forces', `${fname(f)} is short of food. ${gone ? gone + ' soldiers have deserted. ' : ''}Send supplies, forage, or bring it home.`, 'bad', `F${f.id}`);
-    }
-    for (const t of f.slots) if (t && t.morale < 100) t.morale = Math.min(100, t.morale + 3);
-  }
-  for (const P of g.pos) {
-    if (P.id <= 1 || !P.alive) continue;
-    let pay = 0;
-    for (const f of ownForces(g, P.id)) { const L = locAt(g, f.x, f.y), home = !!L && L.pos === P.id && !L.loc!.siege; for (const t of f.slots) if (t) pay += t.n * TROOPS[t.kind].pay * (home ? 0.5 : 1); }
-    pay += ownChars(g, P.id).length * 6;
-    pay = Math.round(pay); P.feats.pay = pay;
-    P.crowns -= pay;
-    if (P.crowns < 0) {
-      P.crowns = 0;
-      for (const f of ownForces(g, P.id)) for (const t of f.slots) if (t) t.morale = Math.max(30, t.morale - 6);
-      say(g, P.id, 'overview', `Your treasury is empty and the soldiers have gone unpaid (${fmt(pay)} crowns were due). Morale is falling in every force.`, 'bad');
-    }
-    P.crowns = Math.round(P.crowns);
-  }
+  for (const f of allForces(g)) if (f.type === 'field') feed(g, f);
+  for (const P of g.pos) if (P.id > 1 && P.alive) payDay(g, P);
   for (const c of allChars(g)) {
     if (c.state === 'dead') continue;
     const f = g.forces[c.force];

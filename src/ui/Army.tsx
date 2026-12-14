@@ -10,6 +10,7 @@ import { J, S, rampart, ranks } from './troops';
 import { Actions, Given, Icon, Stepper } from './Act';
 import { actsOf, marchOf, plannedActs } from './counsel';
 import { Ask } from './Seats';
+import { UnitAhead } from './Outlook';
 
 // A force as something to look at: the host drawn up on a field as it will stand in battle, with its commander's
 // pavilion behind the line and its camp behind that. A leader is placed by dragging their seal onto a company,
@@ -216,6 +217,7 @@ export function ArmyScene(p: { id: number }) {
           <>
             <Gauge label="Food" value={food} max={mouths * 4} text={n ? `${fmt(food)} · ${(food / mouths).toFixed(1)} months` : `${fmt(food)}`} tone={n && food < n ? 'bad' : 'good'} />
             <Gauge label="Load" value={w} max={cap} text={`${fmt(w)} of ${fmt(cap)}`} tone={w > cap ? 'bad' : ''} />
+            {n > 0 && <UnitAhead unit={f.id} />}
             <h4>The march</h4>
             {march && end ? (
               <>

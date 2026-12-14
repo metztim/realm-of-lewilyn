@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { FACTIONS, SPECS, openContests, courierReady, dateStr, describe, fmt, locAt, ownForces, runCourier, verdictFor, type Ev, type Game, type Order } from '../engine';
 import { Btn, SLOT_NAMES, UICtx, orderSlot, type Net, type Pick, type Scene, type Tab, type UI } from './ctx';
 import { flush, fmtDur, fmtWhen, saveSoon, turnLine } from './store';
@@ -24,9 +24,25 @@ import { CityScene } from './City';
 import { ArmyScene } from './Army';
 import { CharScene, HouseScene } from './Court';
 import { BattleScene, fightsIn } from './Battle';
+import { RecapBar, RecapScene } from './Recap';
+import { Foresight, SealOutlook, useGist } from './Outlook';
+import { aheadOf } from './ahead';
 import './game.css';
 
 // ------------------------------------------------------------------ the desk
+
+/** The treasury in the bar across the top, with where it stands when this month ends and whether trouble is on the way. */
+function Purse(p: { onOpen: () => void }) {
+  const ui = useContext(UICtx), { g, P } = ui, gist = useGist();
+  return (
+    <button type="button" class="top-item purse" onClick={p.onOpen} title={g.over ? 'The treasury' : gist.first || 'The months ahead, as the orders on your desk stand. Click for the whole outlook.'}>
+      <b class="t">{fmt(P.crowns)} crowns</b>
+      {!g.over && <span class="t muted mid">{fmt(gist.next)} when the month ends</span>}
+      {!g.over && gist.trouble > 0 && <span class="mark bad" />}
+      <span class="t muted wide">renown {P.renown}</span>
+    </button>
+  );
+}
 
 export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: boolean }) {
   const g = p.g, P = g.pos[g.player], net = p.net;
@@ -53,6 +69,8 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   const [round, setRound] = useState<number | null>(null);
   const ms = useMemo(() => (locked ? [] : matters(g, P, plan)), [g, ver, locked, plan]);
   const seats = useMemo(() => seatsOf(g, P), [g, ver]);
+  const ahead = useMemo(() => aheadOf(g, P), [g, ver]);
+  const [recap, setRecap] = useState<{ rep: number; i: number } | null>(null);
   const ff = focusRaw != null ? g.forces[focusRaw] : undefined, focus = ff && ff.pos === P.id && ff.type === 'field' ? ff.id : null;
 
   const ui: UI = useMemo(() => {
@@ -61,12 +79,13 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     const setPick = (k: Pick | null) => { if (k) setScene({ k: 'map' }); setPickRaw(k); };
     return {
       g, P, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, act, say, setPick,
-      plan, ms, seats, round, seal: () => setConfirm(true),
+      plan, ms, seats, round, ahead, recap, seal: () => setConfirm(true),
+      tour: (rep, i = 0) => { if (rep == null) { setRecap(null); return; } setRound(null); setPickRaw(null); setDraft(null); setEditing(null); setPlaying(null); setRecap({ rep, i }); },
       setPlan: v => { planStore.set(g, P, v); setPlanRaw(v); },
       walk: i => {
         if (i == null) { setRound(null); return; }
         const stops = stopsOf(g, P), k = Math.max(0, Math.min(stops.length - 1, i)), s = stops[k];
-        setRound(k); setPickRaw(null); setDraft(null); setEditing(null);
+        setRound(k); setRecap(null); setPickRaw(null); setDraft(null); setEditing(null);
         if (s.kind === 'holding') setScene({ k: 'city', id: s.id });
         else if (s.kind === 'char') setScene({ k: 'char', id: s.id });
         else if (s.kind === 'force') setScene({ k: 'army', id: s.id });
@@ -99,22 +118,23 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         say(`Taken back: ${SPECS[o.code]?.name.toLowerCase() || 'the order'}.`, () => act(g => { const list = g.pos[g.player].orders; if (!list.some(x => x.uid === o.uid)) list.splice(Math.min(i, list.length), 0, o); }));
       },
     };
-  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, plan, ms, seats, round]);
+  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, plan, ms, seats, round, ahead, recap]);
 
   useEffect(() => { if (scene.k === 'city') firstSeen.mark('city'); if (scene.k === 'army' || focus != null) firstSeen.mark('army'); }, [scene.k, focus]);
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(t => (t && t.n === toast.n ? null : t)), 6000); return () => clearTimeout(id); }, [toast?.n]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || confirm || arrived) return;
+      if (recap) { setRecap(null); return; }
       if (draft) { setDraft(null); setEditing(null); setPickRaw(null); } else if (scene.k !== 'map') setScene({ k: 'map' }); else if (focus != null) setFocus(null); else setSel(null);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [draft, scene, focus, confirm, arrived]);
+  }, [draft, scene, focus, confirm, arrived, recap]);
 
   const ride = () => {
     runCourier(g); saveSoon(g); flush();
-    setDraft(null); setEditing(null); setPickRaw(null); setScene({ k: 'map' }); setFocus(null); setToast(null); setRound(null); setTab('report'); setArrived(true); setVer(v => v + 1);
+    setDraft(null); setEditing(null); setPickRaw(null); setScene({ k: 'map' }); setFocus(null); setToast(null); setRound(null); setRecap(null); setTab('report'); setArrived(true); setVer(v => v + 1);
   };
   const tick = useRef(0);
   useEffect(() => {
@@ -134,7 +154,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   // In a shared chronicle the month turns on the server. When a new one arrives, say so.
   const seenTurn = useRef(g.turn);
   useEffect(() => {
-    if (net && g.turn !== seenTurn.current) { setDraft(null); setEditing(null); setPickRaw(null); setConfirm(false); setScene({ k: 'map' }); setFocus(null); setRound(null); setTab('report'); setArrived(true); }
+    if (net && g.turn !== seenTurn.current) { setDraft(null); setEditing(null); setPickRaw(null); setConfirm(false); setScene({ k: 'map' }); setFocus(null); setRound(null); setRecap(null); setTab('report'); setArrived(true); }
     seenTurn.current = g.turn;
   }, [g.turn]);
 
@@ -182,7 +202,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
           <div class="brand"><span class="t">The Realm of Lewilyn</span></div>
           <button type="button" class="top-item house" onClick={() => setScene({ k: 'house' })} title="The house itself: votes, gifts, captives, contests"><Shield name={P.name} faction={P.faction} size={24} /><b class="t">{P.name}</b><span class="t muted wide">{FACTIONS[P.faction].name}</span></button>
           <div class="top-item"><b class="t">{dateStr(g)}</b><span class="t muted mid">{turnLine(g.turn, g.maxTurns)}</span></div>
-          <div class="top-item"><b class="t">{fmt(P.crowns)} crowns</b><span class="t muted wide">{P.income >= 0 ? '+' : ''}{fmt(P.income)} last month · renown {P.renown}</span></div>
+          <Purse onOpen={() => { setRecap(null); setScene({ k: 'map' }); setTab('council'); }} />
           <div class={`top-item candle ${budget && spent > budget ? 'over' : ''}`} title="Time at the desk this turn">
             <b class="t">{Math.floor(spent / 60)}{budget ? ` of ${g.budgetMin}` : ''} min<span class="mid"> at the desk</span></b>
             {budget > 0 && <span class="candle-bar mid"><span style={{ width: `${Math.min(100, spent / budget * 100)}%` }} /></span>}
@@ -207,10 +227,11 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
           <Btn kind="quiet" title="How a turn works, when it is due, and what happens if you miss one" onClick={() => setGuide(true)}>Guide</Btn>
           <Btn kind="quiet" onClick={() => { if (net) net.changed(0); p.onClose(); }}>Chronicles</Btn>
         </header>
-        <main class={`main ${scene.k !== 'map' ? 'in-scene' : ''}`}>
+        <main class={`main ${scene.k !== 'map' || recap ? 'in-scene' : ''}`}>
           <Rail />
           <div class="board">
             <RoundBar />
+            <RecapBar />
             <div class="board-in">
             <div class="desk-map">
               <div class="stage">
@@ -233,7 +254,8 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
             {scene.k === 'char' && <CharScene id={scene.id} />}
             {scene.k === 'house' && <HouseScene />}
             {scene.k === 'battle' && <BattleScene rep={scene.rep} i={scene.i} />}
-            {draft && draft.code && !playing && <InHand float><Counsel /></InHand>}
+            <RecapScene />
+            {draft && draft.code && !playing && !recap && <InHand float><Counsel /><Foresight /></InHand>}
             {toast && !confirm && (
               <div class="toast noprint" role="status" key={toast.n}>
                 <span>{toast.text}</span>
@@ -255,6 +277,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
               <label class="check"><input type="checkbox" checked={auto} onChange={e => { const v = (e.target as HTMLInputElement).checked; councilAuto.set(v); setAuto(v); }} /><span>Let the council fill in what I left open. <span class="muted">Peaceful orders only: it never starts a fight or marches off to one.</span></span></label>
               {auto && fill.length > 0 && <ul class="fill">{fill.slice(0, 7).map(a => <li key={a.key}>{a.title}</li>)}{fill.length > 7 && <li>and {fill.length - 7} more</li>}</ul>}
               {auto && fill.length === 0 && <p class="muted">The council has nothing to add.</p>}
+              {!locked && <SealOutlook extra={auto ? fill.flatMap(a => a.orders) : []} />}
               {net
                 ? <p class="muted">{timed ? `The courier rides ${fmtWhen(g.nextAt)}, whether you have sealed or not. Sealing tells the other houses you are done.${net.info.early ? ' If every desk has sealed, the courier leaves at once.' : ''} Until it rides you can break the seal and change anything.` : 'The courier rides as soon as every desk has sealed. Until then you can break the seal and change anything.'}</p>
                 : <p class="muted">{!timed || waiting ? 'The courier leaves at once. The month turns and the report comes straight back.' : `The courier rides ${fmtWhen(g.nextAt)}. Until then you can break the seal and change anything.`}</p>}
@@ -269,11 +292,12 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
               <h2>{g.over ? 'The chronicle has closed' : 'The courier has returned'}</h2>
               <p>{g.over ? verdictFor(g, P) : `The report for ${P.reports[P.reports.length - 1]?.date} is on your desk. It is now ${dateStr(g)}.`}</p>
               {!g.over && lastFights.length > 0 && <p>{lastFights.length === 1 ? 'A battle was fought' : `${lastFights.length} battles were fought`}: {lastFights.map(x => x.fight.title.replace(/^The /, 'the ')).join(', ')}.</p>}
+              {!g.over && <p class="muted">See the month takes you through it in pictures, one stop at a time: the purse, each force, each holding, your people.</p>}
               {!g.over && timed && <p class="muted">{net ? `The next courier rides ${fmtWhen(g.nextAt)}. It keeps its hour: whatever lies on your desk then is carried out.` : `The next courier rides ${fmtWhen(g.nextAt)}. Read, give your orders when it suits you, and seal them before then, or after: the courier waits.`}</p>}
               <div class="actions wrap">
-                {!g.over && !!lastRep?.events?.length && <Btn kind="seal" onClick={() => { setArrived(false); ui.play(lastRep.events!); }}>Watch the month</Btn>}
-                {!g.over && lastFights.length > 0 && <Btn onClick={() => { setArrived(false); setScene({ k: 'battle', rep: P.reports.length - 1, i: 0 }); }}>Watch the battle</Btn>}
-                <Btn kind="primary" onClick={() => setArrived(false)}>Read the report</Btn>
+                {!g.over && <Btn kind="seal" onClick={() => { setArrived(false); ui.tour(P.reports.length - 1); }}>See the month</Btn>}
+                {!g.over && !!lastRep?.events?.length && <Btn onClick={() => { setArrived(false); ui.play(lastRep.events!); }}>Play it on the map</Btn>}
+                <Btn kind={g.over ? 'primary' : 'quiet'} onClick={() => setArrived(false)}>Read the written report</Btn>
               </div>
             </div>
           </div>

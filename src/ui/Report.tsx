@@ -37,6 +37,7 @@ export function ReportTab() {
         </select>
         <Btn small kind="quiet" disabled={at >= ui.P.reports.length - 1} onClick={() => setAt(at + 1)}>Later</Btn>
         <span class="grow" />
+        <Btn small kind="seal" onClick={() => ui.tour(repAt)} title="Walk through this month in pictures, one stop at a time">In pictures</Btn>
         {!!r.events?.length && <Btn small onClick={() => ui.play(r.events!)} title="Watch this month’s marches and battles on the map">Play the month</Btn>}
         <Btn small kind="quiet" onClick={() => window.print()} title="Print this report or save it as a PDF">Print</Btn>
         <Btn small kind="quiet" onClick={printPacket} title="Print the turn on paper: your map, your forces, what you have seen, and an order sheet to plan on">Turn packet</Btn>

@@ -100,7 +100,7 @@ function sideGlass(g: Game, name: string, fallback: string): [string, number] {
   const fa = g.pos[f.pos]?.faction ?? 0; return [fa > 0 ? glassOf(fa) : fallback, f.pos];
 }
 
-export function BattleScene(p: { rep: number; i: number }) {
+export function BattleScene(p: { rep: number; i: number; /** Shown as a stop of the month's tour, which has its own way on. */ embedded?: boolean }) {
   const ui = useUI(), { g, P } = ui, r = P.reports[p.rep];
   const all = useMemo(() => fightsIn(r), [r]), F = all[p.i]?.fight;
   const frames = useMemo(() => F ? framesOf(F) : [], [F]);
@@ -155,7 +155,7 @@ export function BattleScene(p: { rep: number; i: number }) {
             <g class="birds">{[[0, 0], [16, 9], [-13, 12]].map(([x, y], i) => <path key={i} class="bird" style={`animation-delay:${-i * 0.17}s`} d={`M${x - 5},${y} q2.5,-3.5 5,0 q2.5,-3.5 5,0`} fill="none" stroke={INK} stroke-width="1.2" stroke-linecap="round" />)}</g>
           </g>
         </svg>
-        <div class="scene-bar"><Btn small onClick={() => { ui.setTab('report'); ui.open({ k: 'map' }); }}>To the map</Btn><span class="scene-title">{F.title}</span></div>
+        <div class={`scene-bar ${p.embedded ? 'bare' : ''}`}>{!p.embedded && <Btn small onClick={() => { ui.setTab('report'); ui.open({ k: 'map' }); }}>To the map</Btn>}<span class="scene-title">{F.title}</span></div>
         <div class="tallies">
           {[0, 1].map(s => (
             <div class={`tally ${s ? 'right' : ''} ${over && winner === s ? 'won' : ''}`} key={s}>
@@ -185,7 +185,7 @@ export function BattleScene(p: { rep: number; i: number }) {
         <h4>The line-up</h4>
         <div class="lineup">{[0, 1].map(s => <div key={s}><b>{F.names[s]}</b>{U.filter(u => u.side === s).map(u => <span key={u.slot}><i>{u.slot}</i>{u.n ? `${u.n} ${u.what}` : u.what}{u.leader && u.n ? `, led by ${u.leader}` : ''}</span>)}</div>)}</div>
         <p class="muted small">Each figure stands for about {per} soldiers. The clerks record what a round cost each side, and the picture spreads those losses along the line.</p>
-        {all.length > 1 && <div class="actions wrap">{all.map((x, i) => i !== p.i && <Btn small key={i} onClick={() => ui.open({ k: 'battle', rep: p.rep, i })}>{x.fight.title}</Btn>)}</div>}
+        {all.length > 1 && !p.embedded && <div class="actions wrap">{all.map((x, i) => i !== p.i && <Btn small key={i} onClick={() => ui.open({ k: 'battle', rep: p.rep, i })}>{x.fight.title}</Btn>)}</div>}
       </aside>
     </div>
   );

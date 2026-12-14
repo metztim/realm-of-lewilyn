@@ -14,6 +14,7 @@ export { openContests, contestScore, contestWhat, contestUnit, inReach, monthNam
 export { viewFor, leanOf } from './view';
 export { eligible } from './deeds';
 export { trimPath, aiOrders } from './ai';
+export { forecast, type Outlook, type MonthOutlook, type HoldingOutlook, type ForceOutlook, type OutlookNote } from './forecast';
 
 export function createGame(o: NewGameOpts, now = Date.now()): Game {
   const g = newGame(o);

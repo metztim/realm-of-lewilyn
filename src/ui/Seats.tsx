@@ -6,6 +6,8 @@ import { Bust } from './figure';
 import { ICON_OF, Icon } from './Act';
 import { settle } from './Orders';
 import { actsOf, follow, marchOf, milOf, plannedActs } from './counsel';
+import { Effects } from './Outlook';
+import { AHEAD, whenOf } from './ahead';
 import { SEATS, SEAT_LIST, askOpen, calm, pickOf, courseOf, coursesFor, first, goalsOf, opine, pursued, stopsOf, takeFor, type Goal, type Matter, type Option, type Seat, type Stop } from './advisors';
 
 // The council on the screen: the faces of the four seats, the course and the goals of the house, the choices in
@@ -48,6 +50,7 @@ export function OptionCard(p: { o: Option; pick?: boolean; show?: boolean }) {
         <em>{whoOf(c, o.seat)}</em>
         {o.why && <span>{o.why}</span>}
         {o.bold && <i>A venture. The council will not order this for you.</i>}
+        <Effects orders={o.orders} />
       </div>
       <div class="advice-acts">{!ui.locked && <Btn small kind={p.pick && !o.bold ? 'seal' : undefined} onClick={take}>Do it</Btn>}{p.show && <Btn small kind="quiet" onClick={() => go(o.unit)}>Show me</Btn>}</div>
     </div>
@@ -121,12 +124,15 @@ export function Counsel() {
 
 // ---------- the course and the goals ----------
 function GoalRow(p: { x: Goal; extra?: boolean; onDrop?: () => void }) {
-  const go = useGo(), x = p.x, share = Math.max(0, Math.min(100, (x.now / Math.max(1, x.target)) * 100));
+  const ui = useUI(), go = useGo(), x = p.x, share = Math.max(0, Math.min(100, (x.now / Math.max(1, x.target)) * 100));
+  const eta = ui.ahead.eta[x.id], end = ui.ahead.outlook.months[AHEAD - 1];
+  const track = x.now >= x.target ? '' : eta != null ? `On this course: reached ${whenOf(eta)}.` : (x.id === 'treasury' || x.id === 'keep') && end ? `On this course: ${fmt(end.crowns)} crowns in ${AHEAD} months.` : '';
   const body = (
     <>
       <span class="goal-top"><b>{x.title}</b><span class="goal-n">{fmt(x.now)} of {fmt(x.target)}</span></span>
       <span class="goal-bar"><i style={{ width: `${share}%` }} /></span>
       <span class="goal-note">{x.note}</span>
+      {track && <span class={`goal-track ${eta != null ? 'on' : ''}`}>{track}</span>}
     </>
   );
   return (

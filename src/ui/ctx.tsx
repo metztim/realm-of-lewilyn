@@ -4,6 +4,7 @@ import { DIRS, SPECS, type Character, type Ev, type Force, type Game, type Order
 import type { GameInfo, Letter } from '../net/protocol';
 import type { SeatRef } from './remote';
 import type { Matter, Plan, Seat } from './advisors';
+import type { Ahead } from './ahead';
 
 export type Tab = 'council' | 'report' | 'orders' | 'reach' | 'heralds' | 'letters' | 'almanac';
 /** What fills the stage: the map, or a closer look at one thing on it. */
@@ -61,6 +62,10 @@ export interface UI {
   ms: Matter[];
   /** The stop of the inspection the player is at, or null when no inspection is under way. */
   round: number | null; walk: (i: number | null) => void;
+  /** The months ahead as the orders on the desk stand, and when each goal would be reached. */
+  ahead: Ahead;
+  /** The tour of a month in pictures: which report, and which stop of it. Null when no tour is open. */
+  recap: { rep: number; i: number } | null; tour: (rep: number | null, i?: number) => void;
   /** Asks whether to end the month. */
   seal: () => void;
   /** Plays a month's events back on the map. */

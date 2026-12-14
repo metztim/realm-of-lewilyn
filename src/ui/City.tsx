@@ -8,6 +8,7 @@ import { Seal } from './art';
 import { Actions, Given, Icon, Stepper } from './Act';
 import { actsOf, plannedActs } from './counsel';
 import { Ask } from './Seats';
+import { UnitAhead } from './Outlook';
 import { Formation } from './Army';
 import { GUILD_ICON, Picture, TRADE_ICON, TRADE_PLACE, standing, word } from './Town';
 
@@ -259,6 +260,7 @@ export function CityScene(p: { id: number; part?: string }) {
         {part === 'barracks' && <Barracks f={f} />}
         {part === 'plot' && <Guild f={f} />}
         {part.startsWith('guild:') && <Guild f={f} kind={part.slice(6)} />}
+        {part && part !== 'plot' && !part.startsWith('guild:') && <UnitAhead unit={f.id} />}
         {part && <><h4>Ordered this month</h4><Given who={f.id} empty={<span class="muted">Nothing new yet.</span>} /></>}
       </aside>
     </div>
