@@ -5,7 +5,7 @@ import { lookOf } from './art';
 import { Bust } from './figure';
 import { ICON_OF, Icon } from './Act';
 import { settle } from './Orders';
-import { actsOf, follow, marchOf, milOf, plannedActs } from './counsel';
+import { actsOf, councilAuto, follow, marchOf, milOf, plannedActs } from './counsel';
 import { Effects } from './Outlook';
 import { AHEAD, whenOf } from './ahead';
 import { SEATS, SEAT_LIST, askOpen, calm, pickOf, courseOf, coursesFor, first, goalsOf, opine, pursued, stopsOf, takeFor, type Goal, type Matter, type Option, type Seat, type Stop } from './advisors';
@@ -24,6 +24,12 @@ export function useGo() {
     else ui.open({ k: 'house' });
   };
 }
+
+/** The words on a choice's button: what the order does, where the title is short enough to say it. */
+const actLabel = (o: Option) => {
+  const short = o.title.replace(new RegExp(` (in|of) ${o.unitName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`), '');
+  return o.key.startsWith('levy:') && short !== o.title && short.length <= 22 ? `Order ${short[0].toLowerCase()}${short.slice(1)}` : 'Order this';
+};
 
 const whoOf = (c: Character | undefined, seat: Seat) => (c ? `${first(c)}, ${SEATS[seat].title}` : `The council, ${SEATS[seat].title}`);
 
@@ -51,8 +57,9 @@ export function OptionCard(p: { o: Option; pick?: boolean; show?: boolean }) {
         {o.why && <span>{o.why}</span>}
         {o.bold && <i>A venture. The council will not order this for you.</i>}
         <Effects orders={o.orders} />
+        {p.pick && !o.bold && !ui.locked && <i class="advice-when">{councilAuto.get() ? 'The council’s choice. If you leave it open, the council orders it when you seal the month.' : 'The council’s choice. Nothing is ordered until you press the button.'}</i>}
       </div>
-      <div class="advice-acts">{!ui.locked && <Btn small kind={p.pick && !o.bold ? 'seal' : undefined} onClick={take}>Do it</Btn>}{p.show && <Btn small kind="quiet" onClick={() => go(o.unit)}>Show me</Btn>}</div>
+      <div class="advice-acts">{!ui.locked && <Btn small kind={p.pick && !o.bold ? 'seal' : undefined} title={`Give the order: ${o.title}`} onClick={take}>{actLabel(o)}</Btn>}{p.show && <Btn small kind="quiet" onClick={() => go(o.unit)}>Show me</Btn>}</div>
     </div>
   );
 }
@@ -64,11 +71,20 @@ export function MatterCards(p: { m: Matter; show?: boolean; ask?: boolean }) {
     <div class="matter">
       {p.ask && <h5 class="ask-q">{m.ask}</h5>}
       {m.settled && p.ask && <p class="ask-done">Decided for this month. The orders are listed below.</p>}
-      {!m.settled && !pick && p.ask && <p class="ask-done">The council would leave this as it is.</p>}
+      {!m.settled && !pick && p.ask && (
+        <div class="advice seat pick keep">
+          <span class="seatmark keepmark"><Icon name="check" size={36} tone="emerald" /></span>
+          <div class="advice-text">
+            <b>Leave it as it is</b>
+            <em>The council’s choice</em>
+            <span>{rest.length ? 'Nothing changes here this month unless you order one of the choices below. You don’t have to.' : 'Nothing changes here this month.'}</span>
+          </div>
+        </div>
+      )}
       {pick && <OptionCard o={pick} pick show={p.show} />}
       {rest.length > 0 && (
         <details class="fold more">
-          <summary>{m.settled ? `What else the council could add (${rest.length})` : pick ? `Other counsel (${rest.length})` : `Other choices (${rest.length})`}</summary>
+          <summary>{m.settled ? `What else the council could add (${rest.length})` : pick ? `Other counsel, if you prefer (${rest.length})` : `Or change it (${rest.length})`}</summary>
           {rest.map(o => <OptionCard key={o.key} o={o} show={p.show} />)}
         </details>
       )}
