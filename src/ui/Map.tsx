@@ -872,7 +872,7 @@ function ProvinceCard() {
   const [x, y] = sel, i = y * g.w + x, p = g.map[i];
   if (!P.explored[i]) return <div class="prov"><h3>{x},{y}</h3><p class="muted">No one of your house has mapped this province.</p></div>;
   const mine = ownForces(g, P.id).filter(f => f.x === x && f.y === y);
-  const seen = (Object.entries(P.seen) as [string, Seen][]).filter(([, s]) => s.x === x && s.y === y);
+  const seen = (Object.entries(P.seen) as [string, Seen][]).filter(([id, s]) => s.x === x && s.y === y && !mine.some(f => f.id === +id));
   const T = TERRAIN[p.t];
   const from = mine[0] ? null : ownForces(g, P.id).find(f => f.type === 'field' && Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) === 1);
   return (
