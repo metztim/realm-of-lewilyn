@@ -10,6 +10,8 @@ import { trimPath } from './ai';
 
 export interface HoldingOutlook {
   id: number; name: string; food: number; made: number; eaten: number; hungry: boolean;
+  /** Food that forces standing here took from the granary this month, by force. Not counted in `eaten`. */
+  fed: { id: number; name: string; n: number }[];
   pop: number; unrest: number; prosperity: number; crowns: number; soldiers: number;
   /** What the labourers have in hand, each with how far along it is, from 0 to 1. */
   works: { kind: string; done: number }[];
@@ -89,7 +91,12 @@ export function forecast(g: Game, id: number, orders: Order[], months = 6, probe
     }
     const mine = ownForces(s, id), locs = mine.filter(f => f.type === 'location'), fields = mine.filter(f => f.type === 'field');
     for (const L of locs) produce(s, L, true);
-    for (const f of fields) feed(s, f);
+    const fed: Record<number, { id: number; name: string; n: number }[]> = {};
+    for (const f of fields) {
+      const L = locs.find(x => x.x === f.x && x.y === f.y), before = L ? L.stock.food || 0 : 0;
+      feed(s, f);
+      if (L) { const n = Math.round(before - (L.stock.food || 0)); if (n > 0) (fed[L.id] ||= []).push({ id: f.id, name: f.name, n }); }
+    }
     payDay(s, P);
     const notes = notesOf(s, id), short = new Set(notes.filter(n => /short of food/.test(n.t)).map(n => n.unit));
     out.months.push({
@@ -97,7 +104,7 @@ export function forecast(g: Game, id: number, orders: Order[], months = 6, probe
       unpaid: notes.some(n => /gone unpaid/.test(n.t)),
       holdings: locs.filter(L => L.pos === id).map(L => ({
         id: L.id, name: L.name, food: Math.round(L.stock.food || 0), made: L.loc!.last?.food || 0, eaten: L.loc!.last?.eat || 0,
-        hungry: notes.some(n => n.unit === L.id && /^HUNGER/.test(n.t)), pop: Math.round(L.loc!.pop), unrest: Math.round(L.loc!.unrest), prosperity: Math.round(L.loc!.prosperity),
+        hungry: notes.some(n => n.unit === L.id && /^HUNGER/.test(n.t)), fed: fed[L.id] || [], pop: Math.round(L.loc!.pop), unrest: Math.round(L.loc!.unrest), prosperity: Math.round(L.loc!.prosperity),
         crowns: L.loc!.last?.crowns || 0, soldiers: soldiers(L), works: L.loc!.works.map(w => ({ kind: w.kind, done: w.done / w.need })),
       })),
       forces: fields.filter(f => s.forces[f.id]).map(f => ({ id: f.id, name: f.name, food: Math.round(f.stock.food || 0), soldiers: soldiers(f), short: short.has(f.id), x: f.x, y: f.y })),

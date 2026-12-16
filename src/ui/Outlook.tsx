@@ -91,14 +91,14 @@ export function UnitAhead(p: { unit: number }) {
   const h = M[0].holdings.find(x => x.id === p.unit), f = M[0].forces.find(x => x.id === p.unit);
   if (!h && !f) return null;
   const warn = warningsOf(o).filter(w => w.unit === p.unit), end = M[M.length - 1];
-  const hEnd = end.holdings.find(x => x.id === p.unit), net = h ? h.made - h.eaten : 0;
+  const hEnd = end.holdings.find(x => x.id === p.unit), fedN = h ? h.fed.reduce((t, x) => t + x.n, 0) : 0, net = h ? h.made - h.eaten - fedN : 0;
   return (
     <div class="unit-ahead">
       <span class="fx-h">The months ahead, as the orders stand</span>
       {h && <Bars label={`Food in ${h.name}`} now={g.forces[h.id]?.stock.food || 0} months={M} of={m => m.holdings.find(x => x.id === h.id)?.food || 0} bad={m => !!m.holdings.find(x => x.id === h.id)?.hungry} />}
       {f && <Bars label={`Food with ${f.name}`} now={g.forces[f.id]?.stock.food || 0} months={M} of={m => m.forces.find(x => x.id === f.id)?.food || 0} bad={m => !!m.forces.find(x => x.id === f.id)?.short} />}
       <ul class="fx">
-        {h && <li class={net >= 0 ? 't-good' : 't-info'}><span class={`mark ${net >= 0 ? 'fine' : 'idle'}`} /><span>Food this month: {fmt(h.made)} made, {fmt(h.eaten)} eaten ({net >= 0 ? '+' : '−'}{fmt(Math.abs(net))}). The holding brings in {fmt(h.crowns)} crowns.</span></li>}
+        {h && <li class={net >= 0 ? 't-good' : 't-info'}><span class={`mark ${net >= 0 ? 'fine' : 'idle'}`} /><span>Food this month: {fmt(h.made)} made, {fmt(h.eaten)} eaten by the people{h.fed.map(x => `, ${fmt(x.n)} by ${x.name}`).join('')} ({net >= 0 ? '+' : '−'}{fmt(Math.abs(net))}). The holding brings in {fmt(h.crowns)} crowns.</span></li>}
         {h && hEnd && <li class="t-info"><span class="mark idle" /><span>In {AHEAD} months: {fmt(hEnd.pop)} people, prosperity {hEnd.prosperity}, unrest {hEnd.unrest}.</span></li>}
         {warn.map(w => <li key={w.key} class={`t-${w.tone}`}><span class={`mark ${w.tone === 'bad' ? 'bad' : 'fine'}`} /><span>{w.text}</span></li>)}
       </ul>

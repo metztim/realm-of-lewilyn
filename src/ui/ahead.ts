@@ -87,7 +87,14 @@ export function effectsOf(base: Outlook, alt: Outlook, max = 4): Effect[] {
     const was = B[last].holdings.find(x => x.id === h.id); if (!was) continue;
     const a1 = A[Math.min(1, last)].holdings.find(x => x.id === h.id), b1 = B[Math.min(1, last)].holdings.find(x => x.id === h.id);
     const df = a1 && b1 ? (a1.made - a1.eaten) - (b1.made - b1.eaten) : 0;
-    if (Math.abs(df) >= Math.max(3, was.eaten * 0.02)) out.push({ tone: df > 0 ? 'good' : 'info', text: `Food in ${h.name}: ${signed(df)} a month. In ${AHEAD} months the granary holds ${fmt(h.food)} instead of ${fmt(was.food)}.` });
+    if (Math.abs(df) >= Math.max(3, was.eaten * 0.02)) {
+      // when the granary is empty either way, the difference went into the mouths of a force standing here: say where it shows
+      const baggage = A[last].forces.map(f => ({ f, was: B[last].forces.find(x => x.id === f.id) })).filter(x => x.was && Math.abs(x.f.food - x.was.food) >= 1);
+      const end = h.food === was.food && baggage.length
+        ? `The granary still ends empty, because ${baggage.map(x => x.f.name).join(' and ')} ${baggage.length > 1 ? 'eat' : 'eats'} from it, but in ${AHEAD} months ${baggage.map(x => `${x.f.name} carries ${fmt(x.f.food)} food instead of ${fmt(x.was!.food)}`).join(', and ')}.`
+        : h.food === was.food ? `In ${AHEAD} months the granary holds ${fmt(h.food)} either way.` : `In ${AHEAD} months the granary holds ${fmt(h.food)} instead of ${fmt(was.food)}.`;
+      out.push({ tone: df > 0 ? 'good' : 'info', text: `Food in ${h.name}: ${signed(df)} a month. ${end}` });
+    }
     if (Math.abs(h.unrest - was.unrest) >= 3) out.push({ tone: h.unrest < was.unrest ? 'good' : 'info', text: `Unrest in ${h.name}: ${h.unrest} instead of ${was.unrest} after ${AHEAD} months.` });
     if (Math.abs(h.prosperity - was.prosperity) >= 3) out.push({ tone: h.prosperity > was.prosperity ? 'good' : 'info', text: `Prosperity in ${h.name}: ${h.prosperity} instead of ${was.prosperity} after ${AHEAD} months.` });
     if (Math.abs(h.pop - was.pop) >= Math.max(10, was.pop * 0.01)) out.push({ tone: h.pop > was.pop ? 'good' : 'info', text: `People in ${h.name}: ${fmt(h.pop)} instead of ${fmt(was.pop)} after ${AHEAD} months.` });
