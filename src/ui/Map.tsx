@@ -710,6 +710,9 @@ function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding
   });
 }
 
+/** How long the map keeps its full pace after the last thing the player did, and the sharpest the relief is drawn. */
+const AWAKE_MS = 8000, GL_DPR = 1.5;
+
 function ReliefMap(p: MapProps & { lost: () => void }) {
   const ui = useUI();
   const { g, P } = ui;
@@ -721,7 +724,9 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
   const [caption, setCaption] = useState('');
   const [turned, setTurned] = useState(false);
   const world = useMemo(() => worldOf(g, P), [g.name, g.seed, g.w, g.h, g.turn, P.id, ui.ver]);
-  const live = useRef({ ui, hover, world, aim }); live.current = { ui, hover, world, aim }; dirty.current = true;
+  const live = useRef({ ui, hover, world, aim }); live.current = { ui, hover, world, aim };
+  // redraw when something on the map changed, not on every render: the game's clock re-renders the screen each second
+  useEffect(() => { dirty.current = true; }, [ui, hover, world, aim?.fid, aim?.reach]);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{ x: number; y: number; moved: boolean; turn: boolean; march?: number } | null>(null), pinch = useRef<{ d: number; s: number } | null>(null);
 
@@ -745,7 +750,7 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     if (!R) { p.lost(); return; }
     relief.current = R; // the world is handed over by the effect below, which also runs now
     const still = window.matchMedia('(prefers-reduced-motion: reduce)'), t0 = performance.now();
-    let raf = 0, last = -1e9, night = isDark() ? 1 : 0;
+    let raf = 0, last = -1e9, stir = t0, night = isDark() ? 1 : 0;
     const wake = () => { dirty.current = true; };
     const mo = new MutationObserver(wake); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     const ro = new ResizeObserver(wake); ro.observe(el);
@@ -755,12 +760,18 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
       const goal = isDark() ? 1 : 0, busy = dirty.current || night !== goal || playT.current !== null;
-      // the sea and the clouds move at an easy pace; anything the player does is drawn at once
-      if (!busy && (still.matches || now - last < 40)) return;
+      if (busy) stir = now;
+      // anything the player does is drawn at once; the sea and the clouds move at an easy pace while the player is
+      // at the map, and slow to a few frames a second once it has been left alone, so an open tab does not keep the
+      // graphics card working flat out
+      if (!busy && (still.matches || now - last < (now - stir < AWAKE_MS ? 40 : 250))) return;
       const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
+      // a city, a host, a person or the month's tour covers the map, which is only hidden beneath it: draw nothing
+      if (live.current.ui.scene.k !== 'map' || live.current.ui.recap) return;
       night += clampN(-0.07, 0.07, goal - night);
-      const dpr = Math.min(2, window.devicePixelRatio || 1);
-      for (const cv of [el, ov]) if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) { cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr); }
+      // the lettering is drawn sharp; the relief, whose every pixel is costly, a little softer on a fine screen
+      const dpr = Math.min(2, window.devicePixelRatio || 1), gdpr = Math.min(GL_DPR, dpr);
+      for (const [cv, k] of [[el, gdpr], [ov, dpr]] as [HTMLCanvasElement, number][]) if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
       const { ui: u, hover: hv, world: wd, aim: am } = live.current, d = u.draft, spot = d ? (Object.values(d.p).find(x => Array.isArray(x) && x.length === 2) as [number, number] | undefined) : undefined;
       dirty.current = false; last = now;
       R.render(cam.current, { time: (now - t0) / 1000, night, hover: u.playing ? null : hv, sel: u.playing ? null : u.sel, spot: u.playing ? null : spot || null });
