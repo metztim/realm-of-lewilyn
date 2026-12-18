@@ -20,6 +20,7 @@
     "scripts"
   ],
   "exclude": [
-    "scripts/mp.ts"
+    "scripts/mp.ts",
+    "scripts/mcp.ts"
   ]
 }

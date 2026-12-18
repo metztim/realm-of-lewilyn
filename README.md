@@ -127,6 +127,48 @@ Open the address the host gave you in a browser, or start the desktop app and ty
 - **The host's keys:** the host can send the courier now, stop and start the clock, give everyone another day, and hand an absent player's house to its stewards.
 - **If a turn fails:** the server puts the chronicle back as it was before the turn and stops its clock, so nothing is lost while the fault is looked at.
 
+## Playing with an assistant
+
+Every player of a shared chronicle can bring an AI assistant such as Claude to the desk. It reads the reports, hears the council, reckons the months ahead for any plan the player wants to try, and writes the orders the player agrees on. The assistant talks to the game server, never to the code, and it gets the same view as the player's own desk.
+
+### Seating one
+
+1. Open the game, go to Letters, and under "An assistant at your desk" make an address for your assistant. It looks like `https://your.server/mcp/ABC123.a-long-key` and is shown once.
+2. Give the address to your assistant as a remote MCP server:
+   - **Claude (web, desktop, phone):** Settings, Connectors, add a custom connector, paste the address.
+   - **Claude Code:** `claude mcp add --transport http lewilyn "ADDRESS"`
+   - **Codex:** `codex mcp add lewilyn --url "ADDRESS"`
+   - Any other assistant that speaks the Model Context Protocol over HTTP takes the same address.
+3. Ask it to plan the month with you.
+
+The server must be reachable from where the assistant runs. Claude's connectors call from the internet, so the server needs a public HTTPS address; a server on your own computer works with Claude Code and other assistants that run there.
+
+To send the assistant away, press "Send the assistant away" in the same place. Making a new address puts the old one out.
+
+### What the assistant can do
+
+| Tool | What it does |
+|---|---|
+| `get_briefing` | Where the house stands, when the courier rides, what needs an eye. |
+| `read_report` | Any monthly report the house has, whole or by section. |
+| `get_house`, `get_world`, `look_at_map` | The house's holdings, forces, and characters; the houses it has met, the wars, the Seats, the contests; the land it has mapped. |
+| `council` | The four seats of the council, who holds each, how each speaks, and what each advises, with orders ready to write. |
+| `order_catalog`, `order_options`, `plan_march` | Every order, the valid choices of one order as things stand, and a road for a march. |
+| `forecast` | The months ahead for the desk as it is, or for any set of orders the player wants to try, without writing anything. Made for comparing plans and drawing charts. |
+| `get_orders`, `write_orders`, `remove_orders`, `seal_orders` | The desk: read it, write on it, clear it, seal it. |
+| `read_letters`, `send_letter` | Letters between the players. |
+| `suggest_improvement` | A note to the host on how the game could be better. |
+
+The server also offers ready-made prompts (plan the month, hold a council, speak as one of my people, what if, after the courier), and [`assistant/lewilyn-advisor`](assistant/lewilyn-advisor/SKILL.md) is a skill for Claude with the same working method, for players who want to install it.
+
+### Why it cannot cheat
+
+- **It sees what the desk sees.** Every tool works on the view the server sends to the player's own desk (`src/engine/view.ts`) and on nothing else. Unseen land, other houses' treasuries and orders, the seed, and the dice never cross the door. The forecast and the council's advice are reckoned on that view too.
+- **It can only write orders.** What an assistant writes goes on the desk as orders. The rules run on the server when the courier rides, as they do for every desk, and an order that cannot be carried out fails in the field. There is no tool that changes a rule, a store, or a die.
+- **Its key is not the seat.** The assistant's key opens `/mcp` for one house. It cannot open the seat, leave the chronicle, issue keys, or use the host's keys, and the desk's own API refuses it. The key is stored hashed, the player can take it away at any time, and a seat that is given a new return link loses its assistant too.
+- **Everyone can do the same, and everyone can see who does.** The list of desks marks each player who has brought an assistant.
+- **Players improve the game by suggesting, not by changing.** `suggest_improvement` writes a note to `suggestions.jsonl` in the data folder, at most twelve a day from one desk. The host reads the notes (in the file, at `GET /api/games/ID/suggestions` with the host's seat, or through the host's own assistant) and decides what goes into the game. Rules change only through the code, at the next restart, for every house at once.
+
 ## The living world
 
 A living world is one persistent map that never closes. It differs from a closed chronicle in these ways:
@@ -198,16 +240,21 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 | `src/engine/ai.ts` | The computer-run houses and the stewards of absent players. |
 | `src/net/protocol.ts` | The shapes the server and the game exchange, and the courier's timetable. |
 | `server/` | The game server: plain Node HTTP with no dependencies, JSON files on disk, and seats held by a key that is stored hashed. |
+| `server/mcp.ts` | The assistant's door: the Model Context Protocol over HTTP, the tools an assistant is given, and the ready-made prompts. It works only on the view of the house the assistant's key belongs to. |
+| `assistant/` | A skill for Claude on how to advise a house through that door. |
 | `src/ui/` | The interface in Preact: start screen, lobby, relief map with playback and marching, the views of a holding, a force, a character, the house, and a battle, the council, the report, the month's plan, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
 | `src/ui/counsel.ts` | The council's advice, built on the same code that writes a steward-run house's orders, and the helpers that place and describe orders given from the picture. |
 | `src/ui/advisors.ts` | The council's seats, the courses and their goals, the choices in each decision, the opinion on an order in hand, and the stops of the inspection. |
 | `electron/` | The desktop shell. The page runs sandboxed and reaches save files through a four-call bridge. |
 | `site/` | The game's page, a single HTML file that lists the servers in `servers.json` and the worlds on each. |
 | `deploy/` | What a host needs to keep the server running on a Mac. |
-| `scripts/` | The update script for a server, the headless simulation, the living-world simulation, the order smoke test, the shared-play test, the fuzzer, and the replay of the council's advice. |
+| `scripts/` | The update script for a server, the headless simulation, the living-world simulation, the order smoke test, the shared-play test, the assistant's test (`npm run test:mcp`), the fuzzer, and the replay of the council's advice. |
 
 ## Known limits
 
+- The assistant's address carries its key, as the return link carries the seat's. Anyone who has it can write that player's orders and letters until the player makes a new one.
+- An assistant is as honest as its player. The server keeps hidden things hidden from it, but it cannot know what a player tells their assistant from outside the game.
+- The assistant's door has been tested by script and with the protocol's own client library. The panel under Letters has been type-checked and built but not yet used by a real table.
 - Shared play has no accounts. The return link is the seat, so anyone who has a player's link can write that player's orders.
 - The server has no rate limiting and speaks plain HTTP. It needs a reverse proxy or tunnel in front of it for HTTPS. See the note under Hosting before you put it on the internet.
 - The courier's hour is fixed to the host's clock offset on the day the chronicle was made. When daylight saving time changes, the hour shifts by one.

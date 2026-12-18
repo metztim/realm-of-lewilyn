@@ -1,5 +1,5 @@
 import {
-  DIRS, GOODS, GUILDS, SPECS, STATNAME, TROOPS, aiOrders, charsIn, describe, findPath, forcesAt, hostile, locAt, maxMP, moveCost, ownChars, ownForces, soldiers, stockWeight, capacity,
+  DIRS, GOODS, GUILDS, SPECS, STATNAME, TROOPS, aiOrders, charsIn, describe, findPath, forcesAt, hostile, locAt, maxMP, moveCost, ownChars, ownForces, soldiers, stat, stockWeight, capacity,
   type Character, type Force, type Game, type Order, type Position,
 } from '../engine';
 
@@ -216,3 +216,29 @@ export function tell(g: Game, o: Order): string {
   if (t && o.code[0] === 'M') return `${t.name}${o.p.when === 'post' ? ', after the march' : ''}`;
   return describe(g, o);
 }
+
+// ---------- the four seats ----------
+export type Seat = 'land' | 'host' | 'purse' | 'name';
+export const SEAT_LIST: Seat[] = ['land', 'host', 'purse', 'name'];
+export const SEATS: Record<Seat, { title: string; cares: string }> = {
+  land: { title: 'for the land', cares: 'The people, their work, the stores, and what is built.' },
+  host: { title: 'for the host', cares: 'Soldiers, walls, marches, and every fight.' },
+  purse: { title: 'for the purse', cares: 'Crowns, the market, and dealings with other houses.' },
+  name: { title: 'for the name', cares: 'Learning, faith, deeds, and the renown of the house.' },
+};
+const FIT: Record<Seat, (c: Character) => number> = {
+  land: c => stat(c, 'steward') * 2 + stat(c, 'engineer') + stat(c, 'inf') * 0.3,
+  host: c => stat(c, 'tac') * 2 + stat(c, 'cmb'),
+  purse: c => stat(c, 'commerce') * 2 + stat(c, 'inf'),
+  name: c => Math.max(stat(c, 'arcana'), stat(c, 'faith'), stat(c, 'lore')) * 2 + stat(c, 'inf') * 0.3,
+};
+/** Who holds each seat: the best fitted of the house's free characters, one seat each while there are enough of them. The head of the house is the one being advised and sits only when nobody else can. */
+export function seatsOf(g: Game, P: Position): Record<Seat, Character | undefined> {
+  const all = ownChars(g, P.id).filter(c => c.state === 'ok'), pool = all.filter(c => !c.main).length ? all.filter(c => !c.main) : all;
+  const out = {} as Record<Seat, Character | undefined>, used = new Set<number>();
+  const pairs = SEAT_LIST.flatMap(s => pool.map(c => ({ s, c, v: FIT[s](c) }))).sort((a, b) => b.v - a.v || a.c.id - b.c.id);
+  for (const { s, c } of pairs) if (!out[s] && !used.has(c.id)) { out[s] = c; used.add(c.id); }
+  for (const s of SEAT_LIST) if (!out[s]) out[s] = pool.slice().sort((a, b) => FIT[s](b) - FIT[s](a) || a.id - b.id)[0];
+  return out;
+}
+export const first = (c: { name: string }) => c.name.split(' ')[0];

@@ -4,7 +4,7 @@ import type { Letter, SeatInfo } from '../net/protocol';
 import { glassOf } from './art';
 import { Btn, Pill, useUI } from './ctx';
 import { api, seatLink } from './remote';
-import { CalendarAsk, ReturnLink } from './Guide';
+import { AssistantLink, CalendarAsk, ReturnLink } from './Guide';
 import { fmtWhen } from './store';
 
 /** How a desk stands this month, as the other houses see it. */
@@ -71,7 +71,7 @@ export function LettersTab() {
           <tr key={s.pos} class={s.pos === me ? 'me' : ''}>
             <td>{s.house}</td>
             <td><span class="dot" style={{ background: glassOf(s.faction) }} /> {FACTIONS[s.faction].short}</td>
-            <td>{s.player}{s.host ? ' (host)' : ''}</td>
+            <td>{s.player}{s.host ? ' (host)' : ''}{s.aide ? <span class="muted small" title="This player has brought an assistant to the desk. It sees what the desk sees and no more."> with an assistant</span> : ''}</td>
             <td><DeskPill s={s} running /></td>
             {mine?.host && <td>{s.pos !== me && <span class="actions wrap"><Twice label="New link" sure="Issue it: the old link stops working" onDo={run(async () => { const j = await api.rekey(net.seat, s.pos); setFresh({ who: s.player, link: seatLink({ server: net.seat.server, id: j.id, token: j.token }) }); })} /><Twice label="Remove" sure="Give the house to its stewards" onDo={run(() => net.host('remove', s.pos))} /></span>}</td>}
           </tr>))}</tbody>
@@ -115,6 +115,8 @@ export function LettersTab() {
       <div class="actions">
         <Twice label="Leave this chronicle" sure="Leave for good: stewards take the house" onDo={run(net.leave)} />
       </div>
+
+      <AssistantLink seat={net.seat} onErr={setErr} />
 
       {mine?.host && (
         <>
