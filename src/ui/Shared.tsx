@@ -50,6 +50,8 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
     // The server hands out a newer game than this page is running: offer a reload (only a page that came from that server can get it that way).
     if (st.build) { if (!build.current) build.current = st.build; else if (st.build !== build.current && location.origin === seat.server) setStale(true); }
     if (!f || st.info.turn !== f.info.turn || st.info.status !== f.info.status || st.you !== f.you) return load();
+    // The desk's assistant has written orders or sealed since this page last read the desk: read it again, unless the player is writing this moment.
+    if ((st.aide || 0) !== (f.aide || 0) && !dirty.current) return load();
     let mail = f.mail;
     if (st.letters !== f.mail.length) { try { mail = await api.mail(seat); } catch { /* next time */ } }
     const now = cur.current;

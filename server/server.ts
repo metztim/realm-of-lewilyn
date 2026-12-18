@@ -5,7 +5,8 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { ARCHETYPES, SPECS, adopt, createWorld, dateStr, giveUp, initialReport, newGame, processTurn, settle, takeOver, viewFor, welcome, type Game, type Order } from '../src/engine/index';
 import { BLANK } from '../src/engine/view';
-import { PROTOCOL, courierAfter, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status, type JoinWorld, WORLD_DESKS } from '../src/net/protocol';
+import { PROTOCOL, courierAfter, type AideInfo, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status, type Suggestion, type JoinWorld, WORLD_DESKS } from '../src/net/protocol';
+import { createMcp, type Aide } from './mcp';
 
 // The game server for shared chronicles. It keeps the full state of each chronicle, hands every desk only what its
 // house may know, collects the orders, and sends the courier at the appointed hour whether or not every desk has sealed.
@@ -17,6 +18,12 @@ interface Seat {
   player: string; house: string; faction: number; arch: string;
   pos: number; host: boolean; sealed: boolean; missed: number; regent: boolean;
   orders: Order[]; spent: Record<number, number>; budgetMin: number; seenAt: number;
+  /** sha256 of the assistant's key, when the player has brought an assistant to the desk. It opens /mcp and nothing else. */
+  aide?: string;
+  /** Counts what the assistant has changed on the desk, so an open desk knows to read it again. */
+  aideRev?: number;
+  /** When the assistant last asked anything. */
+  aideAt?: number;
 }
 interface Meta {
   id: string; name: string; created: number;
@@ -39,6 +46,8 @@ const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 const clean = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 const houseName = (s: unknown) => clean(s, 24).replace(/^house\s+/i, '').replace(/[^\p{L}\p{N} '-]/gu, '').trim();
 const MAX_GAMES = 200, MAX_BODY = 512 * 1024, MAX_ORDERS = 400, MAX_LETTERS = 4000;
+/** What one assistant may ask in five minutes, what one desk may suggest in a day, and how large the book of suggestions may grow. */
+const AIDE_CALLS = 300, SUGGEST_DAY = 12, SUGGEST_BYTES = 4 * 1024 * 1024;
 
 function cleanOrders(x: unknown): Order[] {
   if (!Array.isArray(x)) return [];
@@ -100,7 +109,7 @@ export function createServer(opts: ServerOpts) {
       world: !!m.world, days: m.days || [], regions: g?.world?.regions.length || 0, houses: g ? g.pos.filter(p => p.id > 1 && p.alive && p.faction !== 5).length : 0,
       seats: m.seats.map(s => ({
         pos: s.pos, player: s.player, house: g && s.pos ? g.pos[s.pos].name : `House ${s.house}`, faction: s.faction, arch: s.arch,
-        host: s.host, sealed: s.sealed, missed: s.missed, alive: g && s.pos ? g.pos[s.pos].alive : true,
+        host: s.host, sealed: s.sealed, missed: s.missed, alive: g && s.pos ? g.pos[s.pos].alive : true, ...(s.aide ? { aide: true } : {}),
       })),
       open: g && m.status === 'running'
         ? g.pos.filter(p => p.kind === 'ai' && p.alive && p.faction >= 1 && p.faction <= 4).sort((a, b) => b.renown - a.renown).slice(0, 40).map(p => ({ pos: p.id, name: p.name, faction: p.faction, arch: p.arch, renown: p.renown }))
@@ -112,7 +121,7 @@ export function createServer(opts: ServerOpts) {
     const mine = g.pos[s.pos].faction;
     return r.meta.letters.filter(l => l.from === s.pos || l.scope === 'all' || (l.scope === 'faction' && g.pos[l.from]?.faction === mine) || (l.scope === 'house' && l.to.includes(s.pos)));
   };
-  const status = (r: Room, s: Seat): Status => ({ info: info(r), stamp: r.meta.stamp, letters: mailFor(r, s).length, you: s.pos, seat: r.meta.seats.indexOf(s), build });
+  const status = (r: Room, s: Seat): Status => ({ info: info(r), stamp: r.meta.stamp, letters: mailFor(r, s).length, you: s.pos, seat: r.meta.seats.indexOf(s), build, aide: s.aideRev || 0 });
   const deskOf = (r: Room, s: Seat): Desk => ({ turn: r.game ? r.game.turn : 0, orders: s.orders, sealed: s.sealed, spent: s.spent, budgetMin: s.budgetMin, regent: s.regent });
   const full = (r: Room, s: Seat): Full => {
     let view: Game | null = null;
@@ -276,7 +285,12 @@ export function createServer(opts: ServerOpts) {
     const key = q.token ? sha(q.token) : '';
     const s = m.seats.find(x => x.key === key) ?? refuse(401, 'This desk has no seat in that chronicle. The key may be wrong, or the seat was given up.');
     s.seenAt = now();
-    const g = r.game;
+    return atDesk(r, s, verb, q.method, q.body);
+  }
+
+  /** What someone seated may ask. The desk itself asks through `api`; an assistant asks through /mcp, which allows it only some of this. */
+  function atDesk(r: Room, s: Seat, verb: string, method: string, body: any): unknown {
+    const m = r.meta, g = r.game, q = { method, body };
 
     if (verb === 'status' && q.method === 'GET') return status(r, s);
     if (verb === 'full' && q.method === 'GET') return full(r, s);
@@ -326,9 +340,28 @@ export function createServer(opts: ServerOpts) {
       const pos = q.body.pos === undefined ? 0 : Math.floor(+q.body.pos);
       const x = pos <= 0 || pos === s.pos ? s : (s.host ? m.seats.find(y => y.pos === pos) : undefined) ?? refuse(403, 'Only the host can issue a new link for another desk.');
       const token = crypto.randomBytes(18).toString('base64url');
-      x.key = sha(token); m.stamp++; saveMeta(r);
+      x.key = sha(token); delete x.aide; m.stamp++; saveMeta(r);      // a seat that needed a new key may have been in other hands: its assistant goes too
       log('rekeyed', m.id, x.player);
       return { id: m.id, token } satisfies Joined;
+    }
+
+    // The assistant's key. It is made here, shown once, and kept hashed. A new one replaces the old.
+    if (verb === 'assistant') {
+      if (q.method === 'POST') {
+        const act = String(q.body.action);
+        if (act === 'revoke') { delete s.aide; m.stamp++; saveMeta(r); log('assistant sent away', m.id, s.player); return { has: false, usedAt: s.aideAt || 0 } satisfies AideInfo; }
+        if (act !== 'issue') refuse(400, 'No such action.');
+        const token = crypto.randomBytes(18).toString('base64url');
+        s.aide = sha(token); m.stamp++; saveMeta(r);
+        log('assistant seated', m.id, s.player);
+        return { has: true, usedAt: s.aideAt || 0, token } satisfies AideInfo;
+      }
+      if (q.method === 'GET') return { has: !!s.aide, usedAt: s.aideAt || 0 } satisfies AideInfo;
+    }
+
+    if (verb === 'suggestions' && q.method === 'GET') {
+      if (!s.host) refuse(403, 'Only the host of the chronicle reads the book of suggestions.');
+      return suggestionsOf(m.id);
     }
 
     if (verb === 'host' && q.method === 'POST') {
@@ -350,6 +383,66 @@ export function createServer(opts: ServerOpts) {
     return refuse(404, 'No such thing here.');
   }
 
+  // ------------------------------------------------------------ the book of suggestions
+  // A player's assistant may note what would make the game better. The notes go in one file beside the chronicles
+  // and change nothing: the host reads them and decides. This is the only thing an assistant can write outside its own desk.
+  const bookFile = path.join(opts.dir, 'suggestions.jsonl');
+  const suggested = new Map<string, number[]>();
+  function suggestionsOf(id: string): Suggestion[] {
+    let text = ''; try { text = fs.readFileSync(bookFile, 'utf8'); } catch { return []; }
+    const out: Suggestion[] = [];
+    for (const line of text.split('\n')) { if (!line) continue; try { const x = JSON.parse(line) as Suggestion; if (x.game === id) out.push(x); } catch { /* a torn line */ } }
+    return out;
+  }
+  function suggest(r: Room, s: Seat, b: { kind: unknown; title: unknown; text: unknown }): Suggestion {
+    const text = String(b.text ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, 3000) || refuse(400, 'The suggestion is empty.');
+    const k = `${r.meta.id}:${r.meta.seats.indexOf(s)}`, day = now() - 86400000, mine = (suggested.get(k) || []).filter(t => t > day);
+    if (mine.length >= SUGGEST_DAY) refuse(429, `This desk has made ${SUGGEST_DAY} suggestions in a day. The host reads them all; more can be written tomorrow.`);
+    let size = 0; try { size = fs.statSync(bookFile).size; } catch { /* the book is not begun */ }
+    if (size > SUGGEST_BYTES) refuse(503, 'The book of suggestions is full until the host has read it.');
+    const kind = ['bug', 'rules', 'balance', 'interface', 'assistant', 'idea'].includes(String(b.kind)) ? String(b.kind) : 'idea';
+    const x: Suggestion = { at: now(), game: r.meta.id, turn: r.game ? r.game.turn : 0, house: r.game && s.pos ? r.game.pos[s.pos].name : `House ${s.house}`, player: s.player, kind, title: clean(b.title, 120), text, build };
+    fs.appendFileSync(bookFile, JSON.stringify(x) + '\n');
+    mine.push(now()); suggested.set(k, mine);
+    log('suggestion', r.meta.id, s.player, kind, x.title);
+    return x;
+  }
+
+  // ------------------------------------------------------------ the assistant's door
+  // An assistant comes in by /mcp with its own key. It is handed the same view the desk gets, and it can do four
+  // things as the player: write the orders, seal them, write a letter, and make a suggestion. It cannot leave the
+  // chronicle, issue keys, or use the host's keys, and nothing it sends reaches the rules except as orders on the desk.
+  const calls = new Map<string, number[]>();
+  const aideFor = (r: Room, s: Seat): Aide => ({
+    game: r.meta.id, player: s.player, host: s.host,
+    info: () => info(r),
+    view: () => {
+      if (!r.game || !s.pos) return null;
+      // A copy, so that nothing reckoned for the assistant can touch the chronicle itself.
+      const v = JSON.parse(JSON.stringify(viewFor(r.game, s.pos))) as Game;
+      v.pos[s.pos].orders = JSON.parse(JSON.stringify(s.orders)); v.nextAt = r.meta.nextAt; v.cadenceH = r.meta.cadenceH; v.sealed = s.sealed;
+      return v;
+    },
+    desk: () => deskOf(r, s),
+    mail: () => mailFor(r, s),
+    put: d => { atDesk(r, s, 'desk', 'PUT', { turn: d.turn, ...(d.orders !== undefined ? { orders: d.orders } : {}), ...(d.sealed !== undefined ? { sealed: d.sealed } : {}) }); s.aideRev = (s.aideRev || 0) + 1; saveMeta(r); },
+    write: l => { atDesk(r, s, 'mail', 'POST', { scope: l.scope, to: l.to, text: l.text }); },
+    suggest: b => suggest(r, s, b),
+    suggestions: () => (s.host ? suggestionsOf(r.meta.id) : refuse(403, 'Only the host of the chronicle reads the book of suggestions.')),
+  });
+  const mcp = createMcp({ build });
+  function aideDoor(parts: string[], bearer: string, body: unknown): { code: number; data?: unknown } {
+    const m = /^([A-Za-z0-9]{6})(?:\.([A-Za-z0-9_-]{10,}))?$/.exec(parts[1] || '');
+    const r = m && rooms.get(m[1].toUpperCase()), key = (m && m[2]) || bearer;
+    const s = r && key ? r.meta.seats.find(x => x.aide && x.aide === sha(key)) : undefined;
+    if (!r || !s) return { code: 401, data: { error: 'No assistant is seated here with that key. The player makes the key at their desk, under Letters, and can take it away again.' } };
+    const k = `${r.meta.id}:${s.key}`, since = now() - 300000, mine = (calls.get(k) || []).filter(t => t > since);
+    if (mine.length >= AIDE_CALLS) return { code: 429, data: { error: 'The assistant asks too much at once. Wait a few minutes.' } };
+    mine.push(now()); calls.set(k, mine);
+    s.aideAt = now();
+    return mcp.answer(aideFor(r, s), body);
+  }
+
   // ------------------------------------------------------------ http
   const TYPES: Record<string, string> = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
   const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, POST, PUT, OPTIONS', 'access-control-max-age': '86400' };
@@ -369,7 +462,9 @@ export function createServer(opts: ServerOpts) {
   }
   const server = http.createServer((req, res) => {
     const url = req.url || '/', method = req.method || 'GET';
-    if (!url.startsWith('/api')) { if (method !== 'GET' && method !== 'HEAD') return send(req, res, 405, 'text/plain', ''); return serveFile(req, res, url); }
+    const door = /^\/mcp(\/|$)/.test(url);
+    if (door && method !== 'POST') return send(req, res, 405, 'application/json; charset=utf-8', JSON.stringify({ error: 'The assistant\u2019s door takes one message at a time, by POST.' }), { allow: 'POST', 'cache-control': 'no-store' });
+    if (!door && !url.startsWith('/api')) { if (method !== 'GET' && method !== 'HEAD') return send(req, res, 405, 'text/plain', ''); return serveFile(req, res, url); }
     if (method === 'OPTIONS') { res.writeHead(204, CORS); return res.end(); }
     const chunks: Buffer[] = []; let size = 0, tooBig = false;
     req.on('data', (c: Buffer) => { size += c.length; if (size > MAX_BODY) tooBig = true; else chunks.push(c); });
@@ -380,13 +475,21 @@ export function createServer(opts: ServerOpts) {
         let body: any = {};
         if (chunks.length) { try { body = JSON.parse(Buffer.concat(chunks).toString('utf8')); } catch { refuse(400, 'The message could not be read.'); } }
         if (!body || typeof body !== 'object') body = {};
+        if (Array.isArray(body) && !door) body = {};
         const parts = url.split('?')[0].split('/').filter(Boolean);
         const token = /^Bearer (.+)$/.exec(String(req.headers.authorization || ''))?.[1] || '';
         tick();
+        if (door) {
+          // The assistant's key may travel in the address, so the address is never written to the log, and no page in a browser is let in.
+          const a = aideDoor(parts, token, body);
+          if (a.data === undefined) { res.writeHead(a.code, { 'cache-control': 'no-store' }); res.end(); }
+          else send(req, res, a.code, 'application/json; charset=utf-8', JSON.stringify(a.data), { 'cache-control': 'no-store' });
+          return;
+        }
         reply(200, api({ method, parts, body, token }));
       } catch (e: any) {
         if (e instanceof Refusal) reply(e.code, { error: e.message });
-        else { log('ERROR', method, url, e?.stack || e); reply(500, { error: 'The server stumbled. Nothing was changed.' }); }
+        else { log('ERROR', method, door ? '/mcp' : url, e?.stack || e); reply(500, { error: 'The server stumbled. Nothing was changed.' }); }
       }
     });
   });

@@ -1,4 +1,4 @@
-import type { Desk, Full, GameInfo, JoinLobby, JoinRunning, JoinWorld, Joined, Letter, NewGame, ServerInfo, Status } from '../net/protocol';
+import type { AideInfo, Desk, Full, GameInfo, JoinLobby, JoinRunning, JoinWorld, Joined, Letter, NewGame, ServerInfo, Status } from '../net/protocol';
 import { adopt } from '../engine';
 import { BLANK } from '../engine/view';
 
@@ -41,6 +41,8 @@ export const api = {
   write: (s: SeatRef, l: { scope: Letter['scope']; to: number[]; text: string }) => ask<Status>(s.server, 'POST', `/api/games/${s.id}/mail`, s.token, l),
   leave: (s: SeatRef) => ask<{ ok: boolean }>(s.server, 'POST', `/api/games/${s.id}/leave`, s.token, {}),
   rekey: (s: SeatRef, pos?: number) => ask<Joined>(s.server, 'POST', `/api/games/${s.id}/rekey`, s.token, pos === undefined ? {} : { pos }),
+  /** Whether this desk has an assistant's key; `issue` makes a new one and `revoke` takes it away. */
+  assistant: (s: SeatRef, action?: 'issue' | 'revoke') => ask<AideInfo>(s.server, action ? 'POST' : 'GET', `/api/games/${s.id}/assistant`, s.token, action ? { action } : undefined),
   host: (s: SeatRef, action: string, pos?: number) => ask<Status>(s.server, 'POST', `/api/games/${s.id}/host`, s.token, { action, pos }),
 };
 
@@ -59,6 +61,8 @@ export const myName = { get: () => read<string>(NAME, ''), set: (s: string) => l
 export const seatKey = (s: SeatRef) => `${s.server}#${s.id}.${s.token}`;
 /** The same seat as a link: opened in any browser, it sits you down at once. It only works where the server also hands out the game. */
 export const seatLink = (s: { server: string; id: string; token: string }) => `${s.server}/#seat=${s.id}.${s.token}`;
+/** The address an assistant such as Claude is given to sit at this desk. It carries the assistant's own key, never the seat's. */
+export const assistantLink = (s: { server: string; id: string }, token: string) => `${s.server}/mcp/${s.id}.${token}`;
 /** Reads a return link or the older seat key. */
 export function parseSeatKey(k: string): { server: string; id: string; token: string } | null {
   const m = /^(.+?)\/?#(?:seat=)?([A-Za-z0-9]{6})\.([A-Za-z0-9_-]{10,})$/.exec(k.trim());

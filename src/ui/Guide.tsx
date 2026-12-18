@@ -1,7 +1,7 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import type { GameInfo } from '../net/protocol';
 import { Btn } from './ctx';
-import { saved, seatLink, type SeatRef } from './remote';
+import { api, assistantLink, saved, seatLink, type SeatRef } from './remote';
 import { fmtDur, fmtWhen } from './store';
 
 // What a newcomer needs before the first turn: the way back to the seat, how a turn goes, and how much each kind of house asks.
@@ -36,6 +36,49 @@ export function ReturnLink(p: { seat: SeatRef; onErr?: (m: string) => void }) {
       <Btn small onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); saved.set(p.seat); setTimeout(() => setCopied(false), 2000); } catch { p.onErr?.('Select the link and copy it by hand.'); } }}>{copied ? 'Copied' : 'Copy'}</Btn>
       <a class="btn small quiet" href={mail} onClick={() => saved.set(p.seat)}><span>Email it to me</span></a>
     </div>
+  );
+}
+
+/**
+ * Bringing an assistant to the desk. The player makes a key for it here; the key opens the server's /mcp door for this
+ * house alone, and is shown once. The assistant sees what the desk sees, writes orders and letters as the player, and
+ * can do nothing else: the seat itself, the host's keys, and the rules stay out of its reach.
+ */
+export function AssistantLink(p: { seat: SeatRef; onErr?: (m: string) => void }) {
+  const [has, setHas] = useState<boolean | null>(null);
+  const [usedAt, setUsedAt] = useState(0);
+  const [link, setLink] = useState('');
+  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { let live = true; api.assistant(p.seat).then(a => { if (live) { setHas(a.has); setUsedAt(a.usedAt); } }).catch(() => { if (live) setHas(false); }); return () => { live = false; }; }, [p.seat.server, p.seat.id, p.seat.token]);
+  const run = async (action: 'issue' | 'revoke') => {
+    if (busy) return; setBusy(true);
+    try { const a = await api.assistant(p.seat, action); setHas(a.has); setUsedAt(a.usedAt); setLink(a.token ? assistantLink(p.seat, a.token) : ''); }
+    catch (e: any) { p.onErr?.(e?.message || 'That could not be done.'); }
+    setBusy(false);
+  };
+  return (
+    <>
+      <h3>An assistant at your desk</h3>
+      <p class="muted">You can bring an assistant such as Claude to this desk. It reads your reports, hears your council, reckons the months ahead for any plan you want to try, and writes the orders you agree on. It sees what your desk sees and no more, and it cannot change the rules, so every house that brings one plays on the same footing.</p>
+      {link ? (
+        <div class="note">
+          <p>This is your assistant’s address. In Claude, open Settings, then Connectors, add a custom connector, and paste it. It is shown this once; if you lose it, make a new one.</p>
+          <div class="row">
+            <input type="text" readOnly value={link} onFocus={e => (e.target as HTMLInputElement).select()} />
+            <Btn small onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { p.onErr?.('Select the address and copy it by hand.'); } }}>{copied ? 'Copied' : 'Copy'}</Btn>
+            <Btn small kind="quiet" onClick={() => setLink('')}>Done</Btn>
+          </div>
+          <p class="muted small">Whoever has this address can write your orders and letters, so give it to your own assistant only. It cannot open your seat, leave the chronicle, or use the host’s keys.</p>
+        </div>
+      ) : (
+        <div class="actions wrap">
+          <Btn small kind={has ? 'quiet' : undefined} disabled={busy || has === null} onClick={() => run('issue')}>{has ? 'Make a new address (the old one stops working)' : 'Make an address for my assistant'}</Btn>
+          {has && <Btn small kind="quiet" disabled={busy} onClick={() => run('revoke')}>Send the assistant away</Btn>}
+          {has && <span class="muted small">{usedAt ? `An assistant has a key to this desk. It last asked ${new Date(usedAt).toLocaleString()}.` : 'An assistant has a key to this desk and has not used it yet.'}</span>}
+        </div>
+      )}
+    </>
   );
 }
 

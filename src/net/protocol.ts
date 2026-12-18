@@ -10,6 +10,8 @@ export interface SeatInfo {
   /** Months in a row in which this desk wrote nothing. From three on, the steward writes for the house. */
   missed: number;
   alive: boolean;
+  /** The player has brought an assistant to this desk. Every desk can see who has. */
+  aide?: boolean;
 }
 /** A house the computer runs, which a newcomer may take over. */
 export interface OpenHouse { pos: number; name: string; faction: number; arch: string; renown: number }
@@ -70,7 +72,11 @@ export interface JoinWorld { player: string; house: string; faction: number; arc
 export interface Joined { id: string; token: string }
 export interface ServerInfo { name: string; version: number; needsKey: boolean; games: number; build?: string }
 /** `you` is your house once the chronicle is open; `seat` is your place in info.seats. */
-export interface Status { info: GameInfo; stamp: number; letters: number; you: number; seat: number; build?: string }
+export interface Status { info: GameInfo; stamp: number; letters: number; you: number; seat: number; build?: string; /** Rises whenever the desk's assistant changes the orders or the seal, so an open desk reads them again. */ aide?: number }
+/** Whether a desk has an assistant's key, and when the assistant last asked anything. `token` is there only in the answer that made the key. */
+export interface AideInfo { has: boolean; usedAt: number; token?: string }
+/** A note for the host on how the game could be better, written by a player's assistant at the player's word. It changes nothing by itself. */
+export interface Suggestion { at: number; game: string; turn: number; house: string; player: string; kind: string; title: string; text: string; build?: string }
 export interface Full extends Status { view: Game | null; desk: Desk; mail: Letter[] }
 
 export const PROTOCOL = 2;
