@@ -8,7 +8,7 @@ export interface Fight { title: string; intro: string; units: Unit[]; steps: Ste
 
 const START = /^(The storming of|The assault on|The battle at) /;
 /** The clerks' line without what only clerks need: the numbers of forces and of places in the line. */
-const told = (t: string) => t.replace(/ \([FL]\d+\)/g, '').replace(/ \([^()]*slot \d+\)/g, '').replace(/ in slot \d+/g, '').replace(/ at \u2060?\d+,\d+/g, '');
+const told = (t: string) => t.replace(/ \([FL]\d+\)/g, '').replace(/ \([^()]*slot \d+\)/g, '').replace(/ in slot \d+/g, '').replace(/ at \u2060?\d+,\d+/g, '').replace(/ \(\u2060?\d+,\d+\)/g, '');
 /** Every battle told in a report, with where its account begins. */
 export function fightsIn(r: Report | undefined): { sec: number; at: number; fight: Fight }[] {
   const out: { sec: number; at: number; fight: Fight }[] = [];

@@ -6,7 +6,7 @@ import { Icon } from './Act';
 import { Plaque } from './Parts';
 import { useDark } from './theme';
 import { hash } from './iso';
-import { Ground, piece, rampart, ranks, useSoldiers } from './troops';
+import { Field, piece, rampart, ranks, useSoldiers } from './troops';
 import { fightsIn, type Fight, type Unit } from './fights';
 export { fightsIn, type Fight };
 
@@ -96,9 +96,9 @@ export function BattleScene(p: { rep: number; i: number; /** Shown as a stop of 
   return (
     <div class="scene battle">
       <div class="scene-stage field">
+        <Field g={g} x={px} y={py} />
         <svg class="battle-pic" viewBox={`0 ${MID - tall / 2} ${W} ${tall}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={F.title}>
           <defs><radialGradient id="bt-dust"><stop offset="0" stop-color="#e2cfa6" stop-opacity="0.75" /><stop offset="1" stop-color="#cdb486" stop-opacity="0" /></radialGradient></defs>
-          <Ground g={g} x={px} y={py} cx={W / 2} cy={H / 2} tall={H} />
           {U.map((u, i) => u.side === 1 && company(u, i))}
           {F.walls > 0 && rampart({ x: W / 2, y: MID - 16, len: W - 20, lv: F.walls, cloth: glass[1], night })}
           {U.map((u, i) => u.side === 0 && company(u, i))}
