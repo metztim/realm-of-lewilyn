@@ -1,3 +1,4 @@
+from scipy.spatial import cKDTree
 import sys
 from human import *; from bl import *; from hair import *
 HAIR = {'black': (.022, .017, .014), 'brown': (.075, .038, .02), 'chestnut': (.15, .058, .024), 'red': (.32, .1, .03), 'fair': (.42, .27, .12), 'ash': (.2, .15, .1), 'grey': (.34, .32, .3), 'white': (.62, .6, .56)}
@@ -59,10 +60,14 @@ def head_hair(h, S, O, rng, sk):
     elif st == 'swept': comb = np.c_[x * .7, .15 - .5 * (8.3 - y), -1.1 + 0 * x]; a = dict(stiff=.42, grav=.6, gap=(.03, .15), lift=.55)
     elif st in ('tied', 'braid'): comb = np.c_[-x * .5, -.1 - .35 * (y - 7.4), -1.2 + 0 * x]; a = dict(stiff=.55, grav=.15, gap=(.02, .12), lift=.45)
     else: comb = np.c_[sg * 1. + x * .5, -.35 + 0 * x, np.where(z > .75, -.35, -.5)]; a = dict(stiff=.42, grav=1., gap=(.03, .15), lift=.25, wave=S.get('wave', .3), hug=.45)
+    elf = S.get('elf', 0) > .5
+    if elf and st == 'long': comb = np.c_[sg * np.where(z > .6, .75, .3) + x * .4, -.12 + 0 * x, np.where(z > .6, -1., -.8)]; a.update(stiff=.36, grav=.8)  # swept back, so that the ears are free
     comb = nrm(comb) @ R; L = len0 * (.8 + .4 * rng.random(len(P))); 
     if st in ('bob', 'long'): L *= (.72 + .28 * ss(7.2, 8.3, C[:, 1]))
     if capped: a.update(gap=(.02, .07), lift=.1); comb = nrm(np.c_[x * .3, -1 + 0 * x, -.25 + 0 * x]) @ R
     G = grow(sk, P, Q, lambda p, t: comb, L, rng, 26 if st == 'long' else 16, curl=S.get('curl', .06), **a); mat = hair_mat(HAIR[S.get('hair', 'brown')], S.get('grey', 0))
+    if elf:  # no strand lies over an ear
+        w = np.maximum(moved('ears/l-ear-shape-pointed'), moved('ears/r-ear-shape-pointed')) > .03; d, _ = cKDTree(h.V[w]).query(G.reshape(-1, 3)); G = G[d.reshape(G.shape[:2]).min(1) > .16]
     strands('hair', children(G, 16, .045 if st != 'crop' else .06, rng, .7 if st != 'crop' else .1, .006) - O, mat, .0042, .0014)
     if st == 'braid':  # three strands, brought forward over a shoulder
         sd = -S.get('side', 1); M = h.M['spine01'][:3, :3]; nk = h.joint('neck01____head'); ctl = nk + np.array([[sd * .1, 1.15, -.85], [sd * .62, .75, -.75], [sd * 1.0, .3, -.2], [sd * 1.02, -.15, .75], [sd * .92, -1.0, 1.42], [sd * .85, -2.1, 1.6], [sd * .82, -3.2, 1.62]]) @ M.T; from scipy.interpolate import CubicSpline
