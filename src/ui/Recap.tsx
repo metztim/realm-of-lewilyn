@@ -123,12 +123,13 @@ function Route(p: { points: number[][]; marches: { pts: number[][]; own: boolean
 const dotOf = (e: Ev): Dot | null => (e.k === 'battle' ? { x: e.x, y: e.y, icon: 'sword', tone: e.won ? 'emerald' : 'ruby' } : e.k === 'mark' ? { x: e.x, y: e.y, icon: 'star', tone: e.tone === 'bad' ? 'ruby' : e.tone === 'good' ? 'emerald' : 'gold' } : null);
 
 // ---------- the stops ----------
-function Purse(p: { s: Of<'purse'> }) {
+function Purse(p: { s: Of<'purse'>; latest: boolean }) {
   const ui = useUI(), { P } = ui, s = p.s, earned = s.made.reduce((a, x) => a + x.n, 0), other = s.income == null ? 0 : s.income - earned + s.pay;
   const rows: { label: string; n: number }[] = [...s.made.map(x => ({ label: x.name, n: x.n })), ...(other ? [{ label: other > 0 ? 'Spoils, sales, gifts' : 'Works, purchases, fees', n: other }] : []), ...(s.pay ? [{ label: 'Pay', n: -s.pay }] : [])];
   const top = Math.max(1, ...rows.map(x => Math.abs(x.n)));
-  const left = s.income != null && s.income < 0 ? Math.floor(P.crowns / -s.income) : 99;
-  useTold(left < 1 ? 'Another month like this and we cannot pay everyone.' : left <= 6 ? `At this rate the chest is empty in ${left} ${left === 1 ? 'month' : 'months'}.` : '', undefined, 'purse');
+  // the warning is the forecast's: what was spent once last month says nothing of the next
+  const left = p.latest ? ui.ahead.outlook.months.findIndex(m => m.unpaid) : -1;
+  useTold(left < 0 ? '' : left === 0 ? 'As things stand we cannot pay everyone this month.' : `At this rate we cannot pay everyone in ${left} ${left === 1 ? 'month' : 'months'}.`, undefined, 'purse');
   return (
     <div class="scene recap-scene">
       <div class="scene-stage ledger">
@@ -280,7 +281,7 @@ export function RecapScene() {
   const s = slides[i];
   return (
     <div class="recap" key={s.key}>
-      {s.k === 'purse' && <Purse s={s} />}
+      {s.k === 'purse' && <Purse s={s} latest={latest} />}
       {s.k === 'failed' && <Failed s={s} />}
       {s.k === 'battle' && <BattleScene rep={rep} i={s.i} embedded />}
       {s.k === 'force' && <ForceStop s={s} latest={latest} />}

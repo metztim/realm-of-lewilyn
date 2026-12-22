@@ -131,7 +131,7 @@ export const SITTING: Tool[] = [
       const info = a.info(); if (!a.view()) return { chronicle: info.name, status: info.status, note: 'The chronicle has not opened yet.' };
       const { g, P } = need(a);
       if (x.way !== undefined) { if (!isWay(x.way)) bad(`way is one of ${WAYS.map(w => w.id).join(', ')}.`); a.resolve(mendStrategy(a.strategy(), { way: x.way })); }
-      const s = a.strategy(), way: Way = s.way || 'guided', plan = planOf(a), ms = agendaOf(g, P, plan), base = forecast(g, P.id, P.orders, AHEAD), q = questionOf(g, P, ms, base), seats = seatsOf(g, P), head = ownChars(g, P.id).find(c => c.main);
+      const s = a.strategy(), way: Way = s.way || 'brief', plan = planOf(a), ms = agendaOf(g, P, plan), base = forecast(g, P.id, P.orders, AHEAD), q = questionOf(g, P, ms, base), seats = seatsOf(g, P), head = ownChars(g, P.id).find(c => c.main);
       a.lay({ chapter: 'past', show: { n: next(a), what: way === 'free' ? 'map' : 'past', stop: 0 } });
       return {
         chronicle: info.name, date: dateStr(g), turn: g.turn, courier: info.paused ? 'the clock is stopped' : info.cadenceH > 0 ? `rides at ${new Date(info.nextAt).toISOString()} (UTC)` : 'rides when every desk has sealed', sealed: a.desk().sealed, orders_on_the_desk: P.orders.length,

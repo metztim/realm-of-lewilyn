@@ -38,7 +38,7 @@ function decksOf(ui: UI): Deck[] {
   }
   return onStage(ui).filter(m => !m.settled && m.options.length).map(m => {
     // the council's own choice, then the boldest thing that could be done instead, then the rest
-    const pick = pickOf(m), dare = m.options.find(o => o.bold && o.score >= 3), first = [pick, dare].filter((o): o is Option => !!o), list = [...first, ...m.options.filter(o => !first.includes(o))];
+    const pick = pickOf(m), dare = m.options.find(o => o.bold && o.score >= 3), first = [...new Set([pick, dare])].filter((o): o is Option => !!o), list = [...first, ...m.options.filter(o => !first.includes(o))];
     return { id: m.key, ask: m.ask, m, cards: list.map((o, i) => ({ key: String(i), name: o.title, line: o.why, who: ui.seats[o.seat]?.id || 0, orders: o.orders, marks: [], bold: o.bold, pick: o === pick })) };
   });
 }

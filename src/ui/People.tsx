@@ -9,8 +9,8 @@ import { actsOf, tell } from './counsel';
 
 /** What an order is, in the two or three words that fit under a sign. */
 function brief(o: Order, told: string): string {
-  const name = SPECS[o.code]?.name || o.code;
-  return told && told.length <= 26 ? told : name;
+  const name = SPECS[o.code]?.name || o.code, short = told.replace(/ \([^)]*\)/g, '');
+  return short && short.length <= 26 ? short : name;
 }
 
 function Person(p: { c: Character }) {

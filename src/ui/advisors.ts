@@ -287,6 +287,7 @@ export const picks = (ms: Matter[]) => ms.flatMap(m => { const o = pickOf(m); re
 /** What a desk of orders does to the chest: the first month it cannot pay everyone, and the crowns it holds when the month closes. */
 const chest = (g: Game, P: Position, orders = P.orders) => { const ms = forecast(g, P.id, orders, 6).months, k = ms.findIndex(m => m.unpaid); return { broke: k < 0 ? 99 : k, close: ms[0]?.crowns ?? 0 }; };
 export interface Chosen { m: Matter; o: Option }
+const KEEPS = new Set(['M8', 'B5', 'V1']);
 const deskCopy = (P: Position): Position => ({ ...P, orders: P.orders.map(o => ({ ...o, p: { ...o.p } })) });
 /** Has the council give its own peaceful orders for every matter still open, or for those asked about. Everyone gets a
  * task first, and then a second one where they have the time. Whatever would empty the chest, this month or later, is
@@ -302,8 +303,10 @@ export function takeAll(g: Game, P: Position, plan: Plan, only?: (m: Matter) => 
         if (o.bold || !advised(o) || (more && o.orders.some(x => has.has(x.code)))) continue;
         const desk = deskCopy(P); follow(desk, o);
         const then = chest(g, desk), spent = idleClose - then.close;
-        if (then.broke < end || (spent > 0 && P.crowns - spent < 50)) continue;
-        follow(P, o); chosen.push({ m, o }); end = then.broke; n++; break;
+        // food for a force and the way home come before the chest: hungry soldiers desert, and that is no saving
+        const keeps = o.orders.every(x => KEEPS.has(x.code));
+        if (!keeps && (then.broke < end || (spent > 0 && P.crowns - spent < 50))) continue;
+        follow(P, o); chosen.push({ m, o }); end = Math.min(end, then.broke); n++; break;
       }
     }
     if (!n) still++;
