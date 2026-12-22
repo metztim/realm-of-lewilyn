@@ -5,7 +5,7 @@ import { glassOf } from './art';
 import { Icon } from './Act';
 import { Plaque } from './Parts';
 import { useDark } from './theme';
-import { hash } from './iso';
+import { hash } from './hash';
 import { Field, piece, rampart, ranks, useSoldiers } from './troops';
 import { fightsIn, type Fight, type Unit } from './fights';
 export { fightsIn, type Fight };

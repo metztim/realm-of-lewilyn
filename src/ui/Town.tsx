@@ -3,7 +3,7 @@ import { GUILDS, JOBLIST, LOCKIND, fmt, isWinter, soldiers, type Force, type Job
 import { useUI } from './ctx';
 import { useDark } from './theme';
 import { glassOf } from './art';
-import { hash } from './iso';
+import { hash } from './hash';
 import { ART, CUTS, blank, picture } from './pictures';
 
 // A holding as a painted place: the town inside its wall, and the land's trades around it. The land, the walls,

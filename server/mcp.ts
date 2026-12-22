@@ -236,7 +236,6 @@ const TOOLS: Tool[] = [
       const desk = { orders: x.instead_of_desk ? [] : P.orders.map(o => ({ ...o })) } as Position;
       if (Array.isArray(x.orders)) for (const o of x.orders.map(orderOf)) place(desk, o);
       const out = forecast(g, P.id, desk.orders, months);
-      const manners = new Set<string>();
       return {
         plan: planName(x), orders_reckoned: desk.orders.length, crowns_now: r0(out.crowns),
         months: out.months.map(m => ({

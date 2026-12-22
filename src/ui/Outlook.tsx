@@ -110,23 +110,4 @@ export function useGist(): { next: number; trouble: number; first: string } {
   const ui = useUI(), o = ui.ahead.outlook, bad = warningsOf(o).filter(w => w.tone === 'bad');
   return { next: o.months[0]?.crowns ?? o.crowns, trouble: bad.length, first: bad[0] ? `${bad[0].text}` : '' };
 }
-
-/** What the clerks foresee if the orders are sealed as they are, with whatever the council would add. */
-export function SealOutlook(p: { extra: Order[] }) {
-  const ui = useUI(), { g, P } = ui;
-  const sig = JSON.stringify(p.extra.map(o => [o.code, o.who, o.p]));
-  const o = useMemo(() => forecast(g, P.id, withOrders(P, p.extra), AHEAD), [ui.ver, sig]);
-  if (!o.months.length) return null;
-  const bad = warningsOf(o).filter(w => w.tone === 'bad').slice(0, 3), m = o.months[0], d = m.crowns - o.crowns;
-  return (
-    <div class="fx-box seal-ahead">
-      <span class="fx-h">What the clerks foresee</span>
-      <ul class="fx">
-        <li class={d >= 0 ? 't-good' : 't-info'}><span class={`mark ${d >= 0 ? 'fine' : 'idle'}`} /><span>The treasury ends the month at about {fmt(m.crowns)} crowns ({d >= 0 ? '+' : '−'}{fmt(Math.abs(d))}), if nothing unforeseen happens.</span></li>
-        {bad.map(w => <li key={w.key} class="t-bad"><span class="mark bad" /><span>{w.text}</span></li>)}
-        {!bad.length && <li class="t-good"><span class="mark fine" /><span>No hunger, no empty treasury, and no unrest past sixty in the next {AHEAD} months.</span></li>}
-      </ul>
-    </div>
-  );
-}
 export { whenOf };

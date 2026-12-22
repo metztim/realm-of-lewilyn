@@ -360,17 +360,3 @@ export function opine(g: Game, P: Position, plan: Plan, ms: Matter[], o: Order):
   else text = 'I have nothing against it.';
   return { seat, text, fit };
 }
-
-// ---------- the inspection: the month's decisions in the order they build on each other ----------
-export interface Stop { key: string; kind: 'report' | 'course' | 'holding' | 'char' | 'force' | 'house' | 'seal'; id: number; title: string }
-/** The stops of the inspection. Holdings come first, since what they make pays for the rest; then the people, who muster and drill; then the forces they fill; then the house, and the seal. */
-export function stopsOf(g: Game, P: Position): Stop[] {
-  const out: Stop[] = [], forces = ownForces(g, P.id);
-  if (P.reports.length) out.push({ key: 'report', kind: 'report', id: -1, title: 'The report' });
-  out.push({ key: 'course', kind: 'course', id: -1, title: 'The course' });
-  for (const f of forces) if (f.type === 'location') out.push({ key: `h${f.id}`, kind: 'holding', id: f.id, title: f.name });
-  for (const c of ownChars(g, P.id)) if (c.state === 'ok') out.push({ key: `c${c.id}`, kind: 'char', id: c.id, title: c.name });
-  for (const f of forces) if (f.type === 'field') out.push({ key: `f${f.id}`, kind: 'force', id: f.id, title: f.name });
-  out.push({ key: 'house', kind: 'house', id: 0, title: 'The house' }, { key: 'seal', kind: 'seal', id: -1, title: 'The seal' });
-  return out;
-}

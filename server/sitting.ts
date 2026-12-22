@@ -98,7 +98,6 @@ function chapterFacts(a: Aide, ch: Chapter): Record<string, unknown> {
     decisions: mattersIn(ms, 'land').map(m => decision(g, P, base, m, 6)), trouble: troubles(base),
     finer: 'Labour shares can be set to the last hand: order P1 with p.alloc, percent by job, adding up to 100. Try one with propose before you decide.',
   };
-  const left = ms.filter(m => !m.settled && openIn([m], chapterOf(m)).length);
   return {
     orders: P.orders.map(o => { const c = checkOrder(g, P, o, P.orders); return { uid: o.uid, says: brief(g, o), ...(c.warnings ? { warnings: c.warnings } : {}) }; }),
     without_orders: idle(g, P).map(i => `${i.name}: ${i.note}`),
