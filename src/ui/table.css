@@ -280,6 +280,16 @@ aside.seal-sheet { left: 50%; top: 14px; max-height: calc(100% - 100px); transfo
 @media (max-width: 860px) { .agenda:has(.round-dots) li:not(.at) .ag-stop b { display: none; } }
 @media (max-width: 760px) { .top.lean .house b { display: none; } }
 
+@media (max-width: 1240px) {
+  .scene.sheet .painted.under .court-sheet { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .painted.under .bigstats { gap: 8px; }
+  .painted.under .bigstats > div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 8px; padding: 10px; }
+  .painted.under .bigstats b { font-size: 21px; }
+  .painted.under .bigstats span { margin: 0; }
+  .painted.under .factions { display: flex; flex-wrap: wrap; }
+  .painted.under .factions .person { padding: 6px 10px 6px 8px; min-width: 0; align-items: center; }
+  .painted.under .factions .person .ico { margin: 0 0 0 4px; }
+}
 /* ---------- a phone ---------- */
 @media (max-width: 640px) {
   .top.lean { gap: 6px; padding: 0 6px; }
