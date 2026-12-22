@@ -2,7 +2,7 @@
 import os, json, glob, functools
 import numpy as np
 from scipy.spatial import cKDTree
-MH = os.environ.get('MH_DATA', '/home/user/makehumancommunity/makehuman/makehuman/data')
+MH = os.environ.get('MH_DATA', 'makehuman/makehuman/data')
 
 @functools.lru_cache(None)
 def base():

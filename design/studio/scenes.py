@@ -1,5 +1,5 @@
 """The rooms behind the people: a hall, a camp, a cell. scenes.py OUTDIR NAME WIDTH HEIGHT SAMPLES. Three steps are one metre."""
-import sys, os, time; sys.path.insert(0, '/home/user/studio')
+import sys, os, time
 from build import *; import cv2, brush
 def cloth(k, mat, x0, x1, z1, z0, y, seed=0, tail=True, fold=.22, n=26):
     """A hanging cloth, with folds, cut to a swallow's tail."""

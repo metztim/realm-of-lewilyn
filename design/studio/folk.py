@@ -1,5 +1,5 @@
 """Builds, lights, renders and paints people. folk.py OUTDIR HEIGHT SAMPLES name... (race-kind-m0)"""
-import sys, os, time; sys.path.insert(0, '/home/user/studio')
+import sys, os, time
 from outfit import *; import cast, brush, cv2
 def elf(h, k):
     C = base()[0]; e = np.maximum(moved('ears/l-ear-scale-incr'), moved('ears/r-ear-scale-incr')) > .02; t = ss(7.02, 7.4, C[:, 1]) * e; sg = np.sign(C[:, 0]); h.V += np.stack([sg * .1 * t, .5 * t ** 1.6, -.28 * t ** 1.4], -1) * k; h.V[:, 2] -= 0

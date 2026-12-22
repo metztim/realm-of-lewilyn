@@ -227,11 +227,14 @@ The game follows the play-by-mail tradition: orders are written in advance and c
 
 Everything in it was made for this game: the setting, factions, peoples, names, orders, deeds, spells, items, map generator, combat formulas, economy, computer-run houses, the faction council that votes on war and peace, the waiting courier, the stewards who keep an absent player's house, the candle, the living world with its regions, yearly reckoning, and contests, the hero band, the hidden almanac, the playback of the month, and the turn packet.
 
+The people, towns, and hosts are painted pictures made for this game. They are modelled and lit in Blender through its Python module, painted over by a small brush-stroke program, and shipped as WebP files in `src/art/`; the scripts are in `design/studio/`. The human figures start from the MakeHuman base mesh and its targets, which their authors released under CC0. While a scene stands open nothing in it is drawn again.
+
 ## Layout of the code
 
 | Path | Contents |
 |---|---|
 | `src/engine/` | The whole game as pure TypeScript with a seeded random generator. A save is the game object as JSON. |
+| `src/art/` | The painted pictures: `people` and `faces`, `rooms`, `town` and `land` for the holdings, `host` for soldiers and fields. |
 | `src/engine/orders.ts` | Every order as data: its fields, help text, odds, and effect. The interface builds each order's particulars from this list, and every order's fields are cleaned here before the order runs. |
 | `src/engine/turn.ts` | Turn processing, production, upkeep, the council, sighting, victory, and one report per house with a player. |
 | `src/engine/world.ts` | The living world: regions, how a new one is made and joined to the map, and the hero band. |

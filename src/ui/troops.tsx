@@ -64,10 +64,15 @@ export const rampart = (p: { x: number; y: number; len: number; lv: number; clot
 };
 
 const FIELD: Record<string, string> = { hills: 'plains', deep: 'forest' };
-/** The open ground a host stands on: the province's own land, laid so that its clearing is in the middle of the picture. */
+/** The picture of the open ground in a province, by its land and the season. */
+function groundOf(g: Game, x: number, y: number): string | undefined {
+  const t = g.map[y * g.w + x]?.t ?? 'plains', sea = isWinter(g) ? 'winter' : 'summer', n = [`field-${t}-${sea}`, `field-${FIELD[t]}-${sea}`, `field-plains-${sea}`, 'field-plains-summer'].find(k => ART[k]);
+  return n && ART[n];
+}
+/** The open ground a host stands on, filling whatever lies behind the picture. */
+export const Field = (p: { g: Game; x: number; y: number }) => <img class="ground under" src={groundOf(p.g, p.x, p.y)} alt="" draggable={false} decoding="async" />;
+/** The same ground as a part of a drawing, laid so that its clearing is in the middle. */
 export function Ground(p: { g: Game; x: number; y: number; cx: number; cy: number; tall: number }) {
-  const t = p.g.map[p.y * p.g.w + p.x]?.t ?? 'plains', sea = isWinter(p.g) ? 'winter' : 'summer', n = [`field-${t}-${sea}`, `field-${FIELD[t]}-${sea}`, `field-plains-${sea}`, 'field-plains-summer', 'field-swamp-summer'].find(k => ART[k]);
-  if (!n) return null;
-  const h = p.tall * 1.12, w = h * 1900 / 1120;
-  return <image class="ground" href={ART[n]} x={p.cx - w / 2} y={p.cy - h / 2} width={w} height={h} preserveAspectRatio="none" />;
+  const src = groundOf(p.g, p.x, p.y), h = p.tall * 1.12, w = h * 1900 / 1120;
+  return src ? <image class="ground" href={src} x={p.cx - w / 2} y={p.cy - h / 2} width={w} height={h} preserveAspectRatio="none" /> : null;
 }

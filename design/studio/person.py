@@ -1,4 +1,4 @@
-import sys; sys.path.insert(0, '/home/user/studio')
+import sys
 from human import *; from bl import *; from hair import *
 HAIR = {'black': (.022, .017, .014), 'brown': (.075, .038, .02), 'chestnut': (.15, .058, .024), 'red': (.32, .1, .03), 'fair': (.42, .27, .12), 'ash': (.2, .15, .1), 'grey': (.34, .32, .3), 'white': (.62, .6, .56)}
 EYES = {'brown': (.09, .035, .012), 'hazel': (.17, .1, .03), 'blue': (.1, .2, .32), 'grey': (.2, .24, .26), 'green': (.1, .19, .09), 'amber': (.4, .2, .03)}

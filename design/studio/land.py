@@ -1,5 +1,5 @@
 """The open land round a holding, with its fields, mine, woods, quarry and pasture. land.py OUT.png TERRAIN SEASON [river] [WxH scale]"""
-import sys, os, time; sys.path.insert(0, '/home/user/studio')
+import sys, os, time
 from build import *; import cv2, brush
 from town import fence
 T00 = time.time(); OUT, TER, SEA = sys.argv[1:4]; FIELD = bool(os.environ.get('FIELD')); SC = float(os.environ.get('SCALE', 1)); snow = 1. if SEA == 'winter' else 0.; rng = np.random.default_rng(11)

@@ -156,6 +156,7 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
   return (
     <div class={`town ${ready ? 'ready' : ''}`}>
       <div class="town-in">
+        {ART[scene.land] && <img class="town-land" src={ART[scene.land]} alt="" draggable={false} />}
         <canvas ref={canvas} width={W} height={H} />
         {lift && <Pick q={lift} plan={scene} />}
         {scene.smoke.map(([x, y], i) => <span key={i} class="smoke" style={`left:${x / W * 100}%;top:${y / H * 100}%;--d:${-i * 1.7}s`} aria-hidden="true"><i /><i /><i /></span>)}
