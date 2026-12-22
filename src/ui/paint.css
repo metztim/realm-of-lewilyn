@@ -101,7 +101,7 @@ details.fx-box > .fx { margin-top: 10px; }
 .tag b { margin-left: 8px; font: 700 14px/1 var(--sans); color: #f3c95e; }
 .tag.on { background: rgba(20,15,11,.92); box-shadow: 0 0 0 1.5px #c99a3a; }
 .smoke { position: absolute; width: 0; height: 0; pointer-events: none; }
-.smoke i { position: absolute; left: -7px; top: -8px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, rgba(226,222,214,.5), rgba(226,222,214,0) 70%); opacity: 0; will-change: transform, opacity; animation: smoke 7s linear infinite; animation-delay: var(--d); }
+.smoke i { position: absolute; left: -7px; top: -8px; width: 14px; height: 14px; border-radius: 50%; background: radial-gradient(circle, rgba(226,222,214,.5), rgba(226,222,214,0) 70%); opacity: 0; will-change: transform, opacity; animation: smoke 7s linear 5; animation-delay: var(--d); }
 .smoke i:nth-child(2) { animation-delay: calc(var(--d) - 2.33s); } .smoke i:nth-child(3) { animation-delay: calc(var(--d) - 4.66s); }
 @keyframes smoke { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 15% { opacity: .85; } 100% { opacity: 0; transform: translate(26px, -58px) scale(2.7); } }
 @media (prefers-reduced-motion: reduce) { .smoke { display: none; } }
@@ -165,6 +165,6 @@ details.fx-box > .fx { margin-top: 10px; }
 .leader.moved .face { outline: 2px dashed #ffd873; outline-offset: 3px; }
 .muster-hint { position: absolute; z-index: 3; left: 50%; bottom: 14px; translate: -50% 0; display: flex; align-items: center; gap: 14px; padding: 9px 10px 9px 18px; border-radius: 3px; background: rgba(20,15,11,.88); color: #f6e9ca; white-space: nowrap; }
 .muster-hint b { font: 600 18px/1 var(--serif); }
-.battle-pic { background: #77804c; }
+.battle-pic, .scene-stage.field { background: #77804c; }
 @keyframes clash { from { transform: scale(.4); opacity: 0; } 40% { transform: scale(1.1); opacity: 1; } to { transform: scale(1); opacity: .75; } }
 @media (max-width: 820px) { .muster-view { flex: none; height: auto; aspect-ratio: var(--ar, 540 / 1700); } .muster-in { width: 100cqw; } }
