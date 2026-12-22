@@ -28,6 +28,7 @@ import { RecapBar, RecapScene } from './Recap';
 import { Foresight, SealOutlook, useGist } from './Outlook';
 import { aheadOf } from './ahead';
 import './game.css';
+import './paint.css';
 
 // ------------------------------------------------------------------ the desk
 

@@ -1,5 +1,4 @@
 import { type Character, type Game } from '../engine';
-import type { Look } from './figure';
 
 // Heraldry and seals, drawn from nothing but a name, as panels of stained glass held in lead. The same
 // arms appear on the map (canvas) and in the panels (SVG). The faction gives the glass of the field;
@@ -100,18 +99,6 @@ export function drawShield(c: CanvasRenderingContext2D, A: Arms, x: number, y: n
   c.restore();
 }
 
-// ---------- a seal for each character ----------
-const GLYPH: Record<string, string> = {
-  sword: 'M12,3 L13.6,5 V14 H16.5 V15.8 H13.3 V20 H10.7 V15.8 H7.5 V14 H10.4 V5 Z',
-  staff: 'M11.2,8.5 H12.8 V21 H11.2 Z M12,2.5 L13.4,5.4 L16.5,5.8 L14.2,7.9 L14.8,11 L12,9.5 L9.2,11 L9.8,7.9 L7.5,5.8 L10.6,5.4 Z',
-  sun: 'M12,7.5 a4.5,4.5 0 1,0 0.001,0 Z M11.3,2.5 H12.7 V5.5 H11.3 Z M11.3,18.5 H12.7 V21.5 H11.3 Z M2.5,11.3 H5.5 V12.7 H2.5 Z M18.5,11.3 H21.5 V12.7 H18.5 Z',
-  dagger: 'M12,3 L14,11 H16 V12.8 H13 V19.5 H11 V12.8 H8 V11 H10 Z',
-  bow: 'M8,3 C17,6 17,18 8,21 L8,19.2 C14.5,16.5 14.5,7.5 8,4.8 Z M7.4,3.4 H8.6 V20.6 H7.4 Z M9,11.4 H19 L17,9.6 M19,11.4 V12.6 H9 Z',
-  coin: 'M12,4 a8,8 0 1,0 0.001,0 Z M12,7.2 a4.8,4.8 0 1,1 -0.001,0 Z M11.2,8.5 H12.8 V15.5 H11.2 Z',
-  quill: 'M19,3 C12,4 8,9 7,16 L5,21 L7.2,20 C9,14 13,9.5 19,7.5 C17.5,7.3 16.6,6.6 16,5.6 C17.4,5.4 18.4,4.6 19,3 Z',
-  crown: 'M4,17.5 V8 L8,12 L12,6 L16,12 L20,8 V17.5 Z M4,19 H20 V20.6 H4 Z',
-  hammer: 'M6,5 H16 V10 H12.8 V20.5 H10.2 V10 H6 Z',
-};
 /** What a character is, as one sign: crown, sword, staff, sun, dagger, bow, coin, hammer, or quill. */
 export function glyphFor(c: Character): string {
   if (c.main) return 'crown';
@@ -125,22 +112,3 @@ export function glyphFor(c: Character): string {
   if (/bard|minstrel|clerk|steward/.test(r) || (sk.lore || 0) >= 4 || (sk.steward || 0) >= 4) return 'quill';
   return 'sword';
 }
-/** A roundel for a character: the glass of the house's faction in lead, and a sign for what they are. */
-export function Seal(p: { c: Character; g: Game; size?: number }) {
-  const { c, g } = p, size = p.size ?? 34, [a, b] = GLASS[g.pos[c.pos]?.faction ?? 0] || GLASS[0], dead = c.state !== 'ok', id = `se${++uid}`;
-  const free = (g.pos[c.pos]?.faction ?? 0) === 0;
-  return (
-    <svg class="seal" width={size} height={size} viewBox="0 0 24 24" role="img" aria-label={`${c.name}, ${c.role}`}>
-      <title>{c.name}, {c.role}</title>
-      <defs><radialGradient id={id} cx="0.32" cy="0.26" r="0.9"><stop offset="0" stop-color={b} /><stop offset="1" stop-color={a} /></radialGradient></defs>
-      <g opacity={dead ? 0.45 : 1}>
-        <circle cx="12" cy="12" r="11" fill={LEAD} />
-        <circle cx="12" cy="12" r="9.6" fill={`url(#${id})`} />
-        <path d={GLYPH[glyphFor(c)]} fill={free ? '#1a2030' : '#f7f1dc'} fill-rule="evenodd" stroke={LEAD} stroke-width="0.7" stroke-linejoin="round" />
-      </g>
-    </svg>
-  );
-}
-
-/** How a character is drawn as a standing figure: dressed for what they are, in the glass of their house's faction. */
-export const lookOf = (g: Game, c: Character): Look => { const [a, b] = GLASS[g.pos[c.pos]?.faction ?? 0] || GLASS[0]; return { kind: glyphFor(c), glass: a, glass2: b, race: c.race, wounds: c.wounds, name: c.name, captive: c.state !== 'ok' }; };

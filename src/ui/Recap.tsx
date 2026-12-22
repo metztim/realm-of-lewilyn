@@ -2,8 +2,8 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { dateStr, fmt, type Character, type Ev } from '../engine';
 import { Btn, useUI } from './ctx';
-import { Shield, glassOf, lookOf } from './art';
-import { Bust } from './figure';
+import { Shield, glassOf } from './art';
+import { Face } from './paint';
 import { ICONS, Icon } from './Act';
 import { Picture, TRADE_ICON } from './Town';
 import { BattleScene } from './Battle';
@@ -48,7 +48,7 @@ function Speaker(p: { c?: Character; seat?: Seat; as?: string; children: Compone
   const ui = useUI(), c = p.c || (p.seat ? ui.seats[p.seat] : undefined);
   return (
     <div class="opinion says">
-      {c ? <Bust look={lookOf(ui.g, c)} size={34} /> : <Icon name="scroll" size={34} />}
+      {c ? <Face c={c} g={ui.g} size={34} /> : <Icon name="scroll" size={34} />}
       <div class="opinion-text"><em>{c ? `${first(c)}, ${p.as || (p.seat ? SEATS[p.seat].title : c.role.toLowerCase())}` : 'The clerks'}</em><span>{p.children}</span></div>
     </div>
   );
@@ -258,7 +258,7 @@ function People(p: { s: Of<'people'>; latest: boolean }) {
             const wounds = parseInt(String(x.row.Wounds), 10) || 0, tone = x.lines.some(l => l.tone === 'bad') ? 't-bad' : x.lines.some(l => l.tone === 'good') ? 't-good' : '';
             const body = (
               <>
-                <span class="fc-face">{c ? <Bust look={lookOf(g, c)} size={76} /> : <Icon name="people" size={76} />}</span>
+                <span class="fc-face">{c ? <Face c={c} g={g} size={76} /> : <Icon name="people" size={76} />}</span>
                 <span class="fc-name"><b>{name}</b><i>{String(x.row.Role)}{head ? ', head of the house' : ''} · {String(x.row.With)}</i></span>
                 {x.lines.length ? x.lines.map((l, i) => <span class={`fc-say ${l.tone ? `t-${l.tone}` : ''}`} key={i}>{l.t.startsWith(name) ? l.t.slice(name.length).trim().replace(/^./, ch => ch.toUpperCase()) : l.t}</span>) : <span class="fc-say none">{/CAPTIVE/.test(String(x.row.Standing)) ? 'Held captive.' : 'Nothing to report.'}</span>}
                 {wounds > 0 && <span class="fc-w">Wounds {wounds} in a hundred</span>}

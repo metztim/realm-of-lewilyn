@@ -4,7 +4,8 @@ import {
   type Character, type Force, type Seen, type Skill,
 } from '../engine';
 import { Btn, Pill, useUI } from './ctx';
-import { Seal, Shield, glassOf } from './art';
+import { Shield, glassOf } from './art';
+import { Face } from './paint';
 import { planned } from './Orders';
 
 const label = (k: string) => GOODS[k]?.name || ITEMS[k]?.name || k;
@@ -17,7 +18,7 @@ function CharCard(p: { c: Character }) {
   return (
     <div class="card">
       <div class="card-head">
-        <div class="who"><Seal c={c} g={g} /><div><b>{c.name}</b> <span class="muted">C{c.id} · {c.role}{c.main ? ' · head of house' : ''} · {RACES[c.race].name}</span></div></div>
+        <div class="who"><Face c={c} g={g} /><div><b>{c.name}</b> <span class="muted">C{c.id} · {c.role}{c.main ? ' · head of house' : ''} · {RACES[c.race].name}</span></div></div>
         {c.state === 'ok' ? <Btn small onClick={() => ui.compose(c.id)}>Orders</Btn> : <Pill tone="bad">Captive</Pill>}
       </div>
       <div class="stats">{(Object.keys(ATTRS) as (keyof typeof ATTRS)[]).map(k => <span key={k}><i>{ATTRS[k]}</i> {stat(c, k)}</span>)}{skills.map(k => <span key={k}><i>{SKILLS[k]}</i> {stat(c, k)}</span>)}</div>
