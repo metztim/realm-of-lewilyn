@@ -16,7 +16,7 @@ import { HowTo, howToSeen } from './Guide';
 import { Icon, InHand } from './Act';
 import { actsOf, councilAuto, endOf, firstSeen, marchOf, milOf, place, plannedActs, plotMarch, rival, tell } from './counsel';
 import { pickOf, seatsOf, takeAll } from './advisors';
-import { agendaOf, fillIn } from './agenda';
+import { agendaOf, fillIn } from './matters';
 import { Counsel } from './Seats';
 import { Rail } from './Rail';
 import { TopBar } from './Top';

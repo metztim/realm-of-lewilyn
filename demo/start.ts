@@ -1,6 +1,6 @@
 import { createGame, processTurn, type Game } from '../src/engine/index';
 import { takeAll, type Plan } from '../src/ui/advisors';
-import { agendaOf } from '../src/ui/agenda';
+import { agendaOf } from '../src/ui/matters';
 import { follow } from '../src/ui/counsel';
 
 /** A practice chronicle with a few months behind it, so that there is news to talk about. The council runs those months,

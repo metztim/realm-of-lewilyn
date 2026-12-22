@@ -3,7 +3,7 @@ import { dateStr, ownForces } from '../engine';
 import { CHAPTERS, WAYS, type Chapter, type Way } from '../net/table';
 import { Btn, useUI } from './ctx';
 import { Icon } from './Act';
-import { standing } from './agenda';
+import { standing } from './matters';
 import { courseOf } from './advisors';
 import { useRecap } from './Recap';
 

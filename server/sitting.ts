@@ -1,7 +1,7 @@
 import { dateStr, defStr, forceStr, forecast, forcesAt, hostile, locAt, ownChars, ownForces, ownLocs, soldiers, stockWeight, capacity, JOBLIST, STATNAME, stat, type Game, type Order, type Outlook, type Position } from '../src/engine/index';
 import { CHAPTERS, WAYS, isChapter, isWay, journalled, mendStrategy, type Chapter, type Place, type TablePlan, type Way } from '../src/net/table';
 import { COURSES, courseOf, coursesFor, goalsOf, wouldAdd, type Matter, type Plan } from '../src/ui/advisors';
-import { agendaOf, choiceId, chapterOf, fillIn, findChoice, marksFor, openIn, mattersIn, questionOf, takePlan } from '../src/ui/agenda';
+import { agendaOf, choiceId, chapterOf, fillIn, findChoice, marksFor, openIn, mattersIn, questionOf, takePlan } from '../src/ui/matters';
 import { AHEAD, aheadOf, warningsOf, whenOf, withOrders } from '../src/ui/ahead';
 import { SEATS, SEAT_LIST, actsOf, idle, plannedActs, seatsOf } from '../src/ui/counsel';
 import { plain, slidesOf } from '../src/ui/stops';

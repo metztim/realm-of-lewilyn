@@ -4,7 +4,7 @@ import type { Mark } from '../net/table';
 import { Btn, useUI, type UI } from './ctx';
 import { Face as Portrait } from './paint';
 import { ICON_OF, Icon } from './Act';
-import { chapterOf, fillIn, marksFor, openIn, plansFrom, questionOf, takePlan } from './agenda';
+import { chapterOf, fillIn, marksFor, openIn, plansFrom, questionOf, takePlan } from './matters';
 import { pickOf, type Matter, type Option } from './advisors';
 
 // The cards on the table. Every choice in the game is made here: the plans an assistant lays out, or, where nobody has
