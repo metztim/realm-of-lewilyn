@@ -18,15 +18,14 @@ export function Effects(p: { orders: Order[]; but?: number | null; label?: strin
   const fx = useMemo(() => (ui.locked || !p.orders.length ? [] : effectsOf(ui.ahead.outlook, forecast(g, P.id, withOrders(P, p.orders, p.but), AHEAD), 3)), [ui.ahead, sig, p.but, ui.locked]);
   const fight = p.orders.some(o => BOLD.has(o.code));
   if (!fx.length && !fight) return null;
-  return (
-    <div class="fx-box">
-      <span class="fx-h">{p.label || 'If you do this'}</span>
-      <ul class="fx">
-        {fx.map((e, i) => <li key={i} class={`t-${e.tone}`}><span class={`mark ${e.tone === 'bad' ? 'bad' : e.tone === 'good' ? 'fine' : 'idle'}`} /><span>{e.text}</span></li>)}
-        {fight && <li class="t-info"><span class="mark idle" /><span>This risks a fight. No clerk can reckon how a fight ends, so nothing of it is counted here.</span></li>}
-      </ul>
-    </div>
-  );
+  const mark = (t: string) => `mark ${t === 'bad' ? 'bad' : t === 'good' ? 'fine' : 'idle'}`, list = (
+    <ul class="fx">
+      {fx.map((e, i) => <li key={i} class={`t-${e.tone}`}><span class={mark(e.tone)} /><span>{e.text}</span></li>)}
+      {fight && <li class="t-info"><span class="mark idle" /><span>This risks a fight. No clerk can reckon how a fight ends, so nothing of it is counted here.</span></li>}
+    </ul>);
+  // beside a piece of advice the marks are enough, and the words are there for whoever opens them
+  return p.label ? <div class="fx-box"><span class="fx-h">{p.label}</span>{list}</div>
+    : <details class="fx-box"><summary>What changes{fx.map((e, i) => <span key={i} class={mark(e.tone)} title={e.text} />)}{fight && <span class="mark idle" title="This risks a fight" />}</summary>{list}</details>;
 }
 
 /** The order in hand, before it is given: what it would change. */

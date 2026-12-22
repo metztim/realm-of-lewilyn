@@ -27,7 +27,7 @@ def curve(P, n=14):
 road = curve([(0, -118), (0, -180), (4, -250), (-6, -330), (3, -430), (0, -560)]); fa, he = AT['farm'], AT['herd']
 lane = curve([(2, -168), (30, -172), (fa[0] - 34, fa[1] + 34)]); lane2 = curve([(2, -172), (60, -140), (120, -110), (he[0] - 52, he[1] - 10)])
 river = curve([wp(*p) for p in ((150, -900), (205, -640), (225, -480), (300, -330), (500, -225), (760, -140), (1000, -90), (1500, 60))])
-clear = lambda X, Y: np.maximum(np.abs(X + Y) * 3 - 500, np.abs(X - Y) * 1.5 - 455) / 3   # steps beyond the part of the picture where the host stands
+clear = lambda X, Y: (((np.abs(X + Y) * 3 / 520) ** 4 + (np.abs(X - Y) * 1.5 / 470) ** 4) ** .25 - 1) * 150   # steps, about, beyond the part of the picture where the host stands
 if FIELD: road, lane, lane2, river = (q + 9000. for q in (road, lane, lane2, river))
 PAL = dict(plains=((.15, .19, .055), (.24, .24, .085), (.1, .14, .045)), forest=((.1, .135, .045), (.16, .17, .06), (.075, .095, .035)), deep=((.07, .1, .04), (.11, .125, .05), (.05, .065, .03)), hills=((.17, .19, .075), (.25, .23, .1), (.115, .13, .055)), mountain=((.17, .175, .1), (.24, .22, .15), (.12, .125, .08)), moor=((.17, .145, .08), (.24, .15, .15), (.1, .1, .055)), swamp=((.1, .125, .055), (.15, .15, .065), (.06, .08, .04)), waste=((.31, .235, .14), (.4, .31, .19), (.22, .16, .095)))[TER]
 C = lambda c: np.array(c, np.float32)
@@ -59,7 +59,7 @@ if FIELD: T = mx(T, earth, st(.42, .66, fbm(16, 8)) * st(20, -60, clear(GX, GY))
 def patch(c, r, k=1., col=None): global T; d = np.hypot(GX - c[0], GY - c[1]); m = st(r, r * .72, d + (n2 - .5) * r * .5) * k; T = mx(T, earth if col is None else C(col) * (.7 + .6 * n2)[..., None], m)
 patch(AT['mine'] + [16, -44], 36, .9, (.17, .14, .11) if not snow else (.35, .34, .34)); patch(AT['quarry'] + [14, -40], 40, .9, (.42, .38, .31) if not snow else (.6, .6, .62)); patch(AT['wood'] + [18, -34], 24, .8); patch(AT['herd'], 34, .35)
 if TER == 'swamp':
-    keepoff = clear(GX, GY) - 4 if FIELD else np.minimum.reduce([R - 150] + [np.hypot(GX - q[0], GY - q[1]) - 74 for q in AT.values()] + [seg(road) - 16, seg(lane2) - 10]); pool = st(.53, .56, fbm(13, 21, 4)) * st(0, 14, keepoff); T = mx(T, T * .5, st(.5, .55, fbm(13, 21, 4)) * st(-4, 10, keepoff)); water = np.maximum(water, pool)
+    keepoff = clear(GX, GY) - 14 + (n1 - .5) * 130 if FIELD else np.minimum.reduce([R - 150] + [np.hypot(GX - q[0], GY - q[1]) - 74 for q in AT.values()] + [seg(road) - 16, seg(lane2) - 10]); pool = st(.53, .56, fbm(13, 21, 4)) * st(0, 14, keepoff); T = mx(T, T * .5, st(.5, .55, fbm(13, 21, 4)) * st(-4, 10, keepoff)); water = np.maximum(water, pool)
 def ice(T, water): return mx(T, C((.5, .6, .68)) * np.ones_like(T), water * .5) if snow and water.max() > 0 else T
 _d = seg(river) + (n2 - .5) * 5; T2 = mx(T, earth * .7, st(14.5, 9.5, _d)); water2 = np.maximum(water, st(9.1, 8.2, _d)); T, T2 = ice(T, water), ice(T2, water2)
 print("tex", round(time.time() - T00, 1), flush=True)

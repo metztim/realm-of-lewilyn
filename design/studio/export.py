@@ -1,7 +1,7 @@
 """Cuts the painted pictures down to what the game ships: small WebP files. export.py LAB REPO"""
 import sys, os, glob, json; from PIL import Image; import numpy as np, cv2
 LAB, ART = sys.argv[1], sys.argv[2] + '/src/art'
-only = sys.argv[3:] or ['people', 'town', 'land', 'rooms']
+only = sys.argv[3:] or ['people', 'town', 'land', 'rooms', 'field']
 fresh = lambda src, dst: not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src)
 def mask(a, path, q=60): z = np.zeros((*a.shape, 4), np.uint8); z[..., 3] = a; Image.fromarray(z).save(path, 'WEBP', quality=1, alpha_quality=q, method=6)
 def rd(p): im = cv2.imread(p, -1); return cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA if im.ndim == 3 and im.shape[2] == 4 else cv2.COLOR_BGR2RGB) if im.ndim == 3 else im
@@ -36,6 +36,22 @@ if 'land' in only:
         n = os.path.basename(p)[:-4]
         if n.endswith('-raw') or not fresh(p, f'{ART}/land/{n}.webp'): continue
         im = grade(rd(p), 'winter' if 'winter' in n else 'summer'); Image.fromarray(im).save(f'{ART}/land/{n}.webp', 'WEBP', quality=74, alpha_quality=60, method=6)
+if 'field' in only:
+    # soldiers and a camp's gear on one sheet, and the empty fields they stand on
+    N = sorted(os.path.basename(p)[:-4] for p in glob.glob(f'{LAB}/troop/*.txt')); ims, ms = {}, {}; at, X, Y, row, WW = {}, 0, 0, 0, 2048
+    for n in N: k = .8 if '-' in n or n == 'fallen' else 1.; q = lambda a: cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else a; ims[n], ms[n] = q(rd(f'{LAB}/troop/{n}.png')), q(cv2.imread(f'{LAB}/troop/{n}-m.png')[..., 0]); at[n] = [round(float(v) * k) for v in open(f'{LAB}/troop/{n}.txt').read().split()] + [k * (2 / 3 if n.startswith('wall') else 1)]
+    pos = {}
+    for n in sorted(N, key=lambda n: -ims[n].shape[0]):
+        h, w = ims[n].shape[:2]
+        if X + w + 2 > WW: X, Y, row = 0, Y + row + 2, 0
+        pos[n] = (X, Y, w, h); X += w + 2; row = max(row, h)
+    HH = Y + row; sheet, ban = np.zeros((HH, WW, 4), np.uint8), np.zeros((HH, WW), np.uint8)
+    for n in N: x, y, w, h = pos[n]; sheet[y:y + h, x:x + w] = ims[n]; ban[y:y + h, x:x + w] = ms[n]
+    if N: Image.fromarray(grade(sheet, 'summer')).save(f'{ART}/host/host.webp', 'WEBP', quality=82, alpha_quality=75, method=6); mask(ban, f'{ART}/host/host-banner.webp', 60); json.dump({n: [*pos[n], *at[n]] for n in N}, open(f'{ART}/host/host.json', 'w'), separators=(',', ':'))
+    for p in sorted(glob.glob(f'{LAB}/field/*.png')):
+        n = os.path.basename(p)[:-4]
+        if n.endswith('-raw') or not fresh(p, f'{ART}/host/field-{n}.webp'): continue
+        im = cv2.resize(rd(p), (1900, 1120), interpolation=cv2.INTER_CUBIC); Image.fromarray(grade(im, n.split('-')[1])).save(f'{ART}/host/field-{n}.webp', 'WEBP', quality=72, method=6)
 if 'rooms' in only:
     sys.path.insert(0, '/home/user/studio'); import brush
     for n in ('hall', 'camp', 'cell'):
@@ -46,4 +62,4 @@ if 'rooms' in only:
         # loosely painted, so that whoever stands in front is what the eye goes to
         P = brush.paint(im, ((22, 8, .7, 0), (13, 4.6, .66, .016), (7, 2.6, .62, .03)), None, 9, relief=.07, base=brush.sm(im, 5)); P = P * .8 + im * .2
         Image.fromarray((np.clip(P, 0, 1) * 255).astype(np.uint8)).save(f'{ART}/rooms/{n}.webp', 'WEBP', quality=78, method=6); mask(cv2.resize(cv2.GaussianBlur(m, (0, 0), 1.6), (900, m.shape[0] * 900 // m.shape[1])), f'{ART}/rooms/{n}-m.webp', 50)
-for d in ('people', 'faces', 'town', 'land', 'rooms'): fs = glob.glob(f'{ART}/{d}/*'); print(d, len(fs), sum(os.path.getsize(f) for f in fs) // 1024, 'KB')
+for d in ('people', 'faces', 'town', 'land', 'rooms', 'host'): fs = glob.glob(f'{ART}/{d}/*'); print(d, len(fs), sum(os.path.getsize(f) for f in fs) // 1024, 'KB')

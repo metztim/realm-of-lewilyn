@@ -1,7 +1,7 @@
 """Soldiers, beasts and a camp's gear, each rendered from behind (b) and from in front (f). troop.py OUTDIR name... | all"""
 import sys; sys.path.insert(0, '/home/user/studio')
 from build import *; import town
-A = {}; town.A = A; town.PPU = 4.5; town.FINE = ((3.4, 1.3, .6, .0), (2., .75, .6, .02))
+A = {}; town.A = A; town.PPU = 4.5; FINE = town.FINE = ((3.4, 1.3, .6, .0), (2., .75, .6, .02))
 mn = np.array
 def frame(d): d = d / np.linalg.norm(d); a = np.cross(d, [0, 0, 1.] if abs(d[2]) < .9 else [1., 0, 0]); a /= np.linalg.norm(a); return a, np.cross(d, a)
 class Fig:
@@ -34,7 +34,7 @@ def more(M):
         m = N(name); p = m.n('NewGeometry').outputs['Position']; f = m.ramp(m.noise(sc, 5, .65, p), [(.3, (0, 0, 0)), (.7, (1, 1, 1))]); m.bsdf(Base_Color=m.mix(f, tuple(x * (1 - var) for x in c), tuple(min(1, x * (1 + var)) for x in c)), Roughness=rough, Metallic=metal, Specular_IOR_Level=spec, Normal=m.bump(m.noise(3.5, 4, .7, p), bump, .25)); M[name] = m.m
     plain('skin', (.62, .37, .25), .08); plain('steel', (.5, .51, .54), .2, .6, .34, .05, .75); plain('mail', (.2, .205, .22), .45, 6., .5, .7, .5); plain('leather', (.2, .105, .05), .35); plain('wool', (.5, .43, .32), .2); plain('wood', (.3, .185, .09), .3); plain('brown', (.24, .15, .08), .3); plain('moss', (.09, .13, .05), .35); plain('gold', (.75, .47, .13), .15, 1., .35, .1, .8)
     plain('bay', (.21, .095, .045), .35, .5, .55, .1); plain('grey', (.36, .34, .32), .35, .4, .6, .1); plain('dun', (.36, .24, .13), .3, .5, .6, .1); plain('mane', (.03, .022, .018), .3); plain('bear', (.1, .06, .035), .4, 1.6, .95, .9); plain('wolf', (.17, .165, .17), .55, 1.2, .95, .9); plain('scale', (.12, .2, .07), .5, 1.4, .4, .5); plain('belly', (.45, .4, .2), .2); plain('troll', (.2, .25, .16), .35, .5, .8, .6); plain('ogre', (.42, .27, .18), .3, .5, .75, .4); plain('ash', (.32, .3, .33), .3); plain('black', (.02, .02, .024), .4, 1., .7); plain('rust', (.25, .12, .06), .5, 1.2, .6, .4, .4); plain('bone', (.6, .54, .42), .2); plain('feather', (.3, .2, .13), .5, 1.6, .9, .6); plain('straw', (.62, .46, .2), .25)
-    for n_, c, e in (('glow', (.45, .85, 1.), 5.), ('ember', (1., .35, .08), 7.), ('ghost', (.35, .6, .75), .55)):
+    for n_, c, e in (('glow', (.45, .85, 1.), 5.), ('ember', (1., .3, .04), 1.7), ('ghost', (.35, .6, .75), .55)):
         if n_ not in M: m = N(n_); x = m.n('Emission', Color=c, Strength=e); m.t.links.new(x.outputs[0], m.out.inputs[0]); M[n_] = m.m
     if 'pale' not in M: m = N('pale'); m.bsdf(Base_Color=(.35, .45, .5), Roughness=.6, Emission_Color=(.3, .6, .75), Emission_Strength=.25); M['pale'] = m.m
 def heater(F, c, w, h, mat='banner', rim='steel', yaw=0., tilt=0.):
@@ -191,4 +191,24 @@ def _(k, F): u = mn([1, 1, 0]) / 2 ** .5; f_ = mn([-1, 1, 0]) / 2 ** .5; [F.tube
 def _(k, F): F.rod((0, 0, 0), (0, 0, 44), .55, 'wood'); F.ball((0, 0, 44.6), 1.2, 'gold'); u = mn([1, 1, 0]) / 2 ** .5; F.rod(u * -6.4 + [0, 0, 41], u * 6.4 + [0, 0, 41], .4, 'wood'); n = 9; q = mn([1, -1, 0]) / 2 ** .5; V = [u * (-6 + 12 * i / (n - 1)) + q * (.7 + .8 * math.sin(i * 1.5 + z * .25)) + [0, 0, 40.6 - z - (3.2 * abs(i - 4) / 4 if z == 22 else 0)] for z in (0, 7, 14, 22) for i in range(n)]; F.put(V, [[j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i] for j in range(3) for i in range(n - 1)], 'banner'); F.slab([u * a + q * 2.2 + [0, 0, b] for a, b in ((-1, 36), (1, 36), (1, 32), (3.6, 32), (3.6, 30), (1, 30), (1, 23), (-1, 23), (-1, 30), (-3.6, 30), (-3.6, 32), (-1, 32))], .15, 'white')
 @one('rack', 40, 26, 14)
 def _(k, F): u = mn([1, 1, 0]) / 2 ** .5; q = mn([1, -1, 0]) / 2 ** .5; [F.rod(u * s * 7, u * s * 7 + [0, 0, 9], .5, 'wood') for s in (-1, 1)]; F.rod(u * -8 + [0, 0, 8.4], u * 8 + [0, 0, 8.4], .45, 'wood'); [spear(F, u * x + q * 3, u * x + [0, 0, 17]) for x in (-5, -2.6, 0)]; G = Fig(F.M, Rz(45), u * 3.6 + q * 2.4); heater(G, (0, 0, 3.4), 4.4, 6.)
-if __name__ == '__main__': n = sys.argv[2:]; town.go(sys.argv[1], 'summer', list(A) if n == ['all'] else n)
+@one('fallen', 40, 14, 14)
+def _(k, F): G = Fig(F.M, Rz(30) @ Rx(-84), (0, 0, 1.1)); heater(G, (0, 0, 0), 4.8, 6.6); F.rod((-6, 5, .5), (3.4, 7.6, .4), .22, 'wood'); F.rod((4.2, 7., .4), (8., 4.6, .4), .22, 'wood'); F.lathe([(.3, 2., 2.1, 6, -3), (.55, 1.9, 2., 6, -3), (.65, 1.28, 1.35, 6, -3), (1.6, 1.1, 1.15, 6, -3), (2.1, .4, .5, 6, -3)], 'steel')
+def wall(lv):
+    """A length of town wall seen face on, with its gate in the middle: a palisade, then stone, then stone with roofed towers."""
+    def f(k, F):
+        H, L = (21, 30, 38)[lv], 168; r = np.random.default_rng(lv); k.push((0, 0, 0), Rz(45))
+        if lv == 0:
+            for j in range(int(2 * L / 3.2)): x = -L + (j + .5) * 3.2; hh = H * (.93 + .12 * r.random()); abs(x) < 15 or (k.cyl('plank' if r.random() < .5 else 'timber', (x, 0, 0), 1.75, hh, 1.7, 9, cap=False), k.cyl('hay', (x, 0, hh), 1.7, 3., .04, 9, cap=False))
+            [k.beam('timber', (s * 15, -1.6, H * z), (s * L, -1.6, H * z), 1.2) for s in (-1, 1) for z in (.35, .72)]; [k.box('plank', (s * 15, 0, 0), (10, 11, H + 9)) for s in (-1, 1)]; k.box('timber', (0, 0, H), (22, 10, 2)); k.push((0, 0, H + 7)); k.house(42, 15, 4, 11, 'thatch', 'plank', door=None, win=0, chimney=0, base='timber', gablewin=False); k.pop(); k.box('soot', (0, 2, 0), (20, 3, H)); [k.box('plank', (s * 5, -2, 0), (9.4, 1, H - 3)) for s in (-1, 1)]
+        else:
+            for s in (-1, 1):
+                k.box('ashlar', (s * (L + 12) / 2, 0, 0), (L - 12, 10, H), taper=.04); k.box('stone', (s * (L + 12) / 2, 0, 0), (L - 11, 12, 3.4)); k.box('stone', (s * (L + 12) / 2, -4.6, H - 1.2), (L - 12, 1.8, 1.6)); a, b = sorted((s * 14, s * L)); k.merlons('ashlar', (a, -4.4, H), (b, -4.4, H), 5, 5, 2.2, 4)
+                [k.box('soot', (s * x, -5.2, H * .5), (.9, .6, 4.6)) for x in range(34, L, 22)]; [k.tower((s * x, -1, 0), 11, H + 14, 'slate' if lv == 2 else None, 24) for x in (74, L - 2)]; [k.face('banner', [(s * x - 3, -5.6, H - 5), (s * x + 3, -5.6, H - 5), (s * x + 3, -5.6, H - 21), (s * x, -5.6, H - 25), (s * x - 3, -5.6, H - 21)][::-1]) for x in (44, 118)]
+            k.box('ashlar', (0, 0, 0), (26, 16, H + 8)); k.box('stone', (0, 0, H + 7), (28, 18, 2)); k.merlons('ashlar', (-13, -8, H + 9), (13, -8, H + 9), 5, 5, 2.2, 3.4); w, h = 15, min(H - 4, 24); k.face('soot', [(x, -8.3, z) for x, z in [(-w/2, 0), (w/2, 0), (w/2, h - w/2)] + [(math.cos(t) * w/2, h - w/2 + math.sin(t) * w/2) for t in np.linspace(.2, math.pi - .2, 9)] + [(-w/2, h - w/2)]]); [k.beam('timber', (x, -8.6, 0), (x, -8.6, h - 3), .9) for x in (-5.2, -2.6, 0, 2.6, 5.2)]; [k.beam('timber', (-7.2, -8.7, z), (7.2, -8.7, z), .8) for z in np.arange(3, h - 4, 4)]
+            for s in (-1, 1): k.tower((s * 19, -3, 0), 8.5, H + 18, 'slate' if lv == 2 else None, 19); k.flag((s * 19, -3, H + (40 if lv == 2 else 22)), 16)
+        k.pop()
+    return f
+for i in range(3): A[f'wall{i + 1}'] = (lambda k, M, i=i: (more(M), wall(i)(k, Fig(M, np.eye(3)))), 590, 330, 230, 3.)
+if __name__ == '__main__': 
+    n = sys.argv[2:]
+    for q in list(A) if n == ['all'] else n: town.PPU = 3. if q.startswith('wall') else 4.5; town.FINE = None if q.startswith('wall') else FINE; town.go(sys.argv[1], 'summer', [q])

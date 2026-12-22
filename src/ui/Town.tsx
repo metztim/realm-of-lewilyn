@@ -4,6 +4,7 @@ import { useUI } from './ctx';
 import { useDark } from './theme';
 import { glassOf } from './art';
 import { hash } from './iso';
+import { ART, CUTS, blank, picture } from './pictures';
 
 // A holding as a painted place: the town inside its wall, and the land's trades around it. The land, the walls,
 // and every building are pictures made ahead of time (design/studio). They are laid together once on a canvas
@@ -24,21 +25,6 @@ export function standing(ui: ReturnType<typeof useUI>, f: Force) {
     smith: (p2?.p.smith as string) || L.smith, armour: (p2?.p.armour as string) || L.armour, wares: p2 ? p2.p.wares === 'wares' : L.wares,
     rations: p3 ? +p3.p.rations : L.rations, tax: p3 ? +p3.p.tax : L.tax,
   };
-}
-
-// ---------- the pictures ----------
-type Cut = [x: number, y: number, w: number, h: number, footX: number, footY: number];
-const base = (k: string) => k.split('/').pop()!.replace(/\.\w+$/, '');
-const named = <T,>(all: Record<string, unknown>) => Object.fromEntries(Object.entries(all).map(([k, v]) => [base(k), v])) as Record<string, T>;
-const ART = named<string>({ ...import.meta.glob('../art/town/*.webp', { eager: true, query: '?url', import: 'default' }), ...import.meta.glob('../art/land/*.webp', { eager: true, query: '?url', import: 'default' }) });
-const CUTS = named<Record<string, Cut>>(import.meta.glob('../art/town/*.json', { eager: true, import: 'default' }));
-const shelf = new Map<string, Promise<HTMLImageElement | null>>();
-/** A picture by name, fetched and unpacked once. */
-function picture(name: string): Promise<HTMLImageElement | null> {
-  if (!ART[name]) return Promise.resolve(null);
-  let p = shelf.get(name);
-  if (!p) { p = new Promise(done => { const im = new Image(); im.onload = () => im.decode().then(() => done(im), () => done(im)); im.onerror = () => { shelf.delete(name); done(null); }; im.src = ART[name]; }); shelf.set(name, p); }
-  return p;
 }
 
 // ---------- where things stand ----------
@@ -115,7 +101,6 @@ function plan(ui: ReturnType<typeof useUI>, f: Force): Plan {
 
 // ---------- laying the picture ----------
 const DYED = new Set(['keep', 'hall', 'barracks', 'armour', 'guard']);
-const blank = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 
 async function lay(to: HTMLCanvasElement, p: Plan, night: boolean, live: () => boolean) {
   const ring = `${p.season}-ring${p.walls}`, [land, river, sheet, banner, lit, back, front, backB, frontB] = await Promise.all([p.land, p.river ? `${p.land}-river` : '', p.season, `${p.season}-banner`, `${p.season}-lit`, ring + 'b', ring + 'f', ring + 'b-banner', ring + 'f-banner'].map(picture));
