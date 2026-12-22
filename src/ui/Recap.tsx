@@ -46,6 +46,8 @@ function Tile(p: { label: string; n: number | string; d?: number | null; up?: 'g
 /** Whoever of the house brings the news of a stop, with what they say. */
 function Speaker(p: { c?: Character; seat?: Seat; as?: string; children: ComponentChildren }) {
   const ui = useUI(), c = p.c || (p.seat ? ui.seats[p.seat] : undefined);
+  // With the council in the chat, the telling is done there; the stop keeps to its picture and its figures.
+  if (ui.quiet) return null;
   return (
     <div class="opinion says">
       {c ? <Bust look={lookOf(ui.g, c)} size={34} /> : <Icon name="scroll" size={34} />}

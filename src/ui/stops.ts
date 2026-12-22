@@ -1,5 +1,5 @@
 import type { Entry, Ev, Game, Position, Report } from '../engine';
-import { fightsIn, type Fight } from './Battle';
+import { fightsIn, type Fight } from './fights';
 
 // A month's report, sorted into stops for the tour: the purse, each battle, each force, each holding, the people,
 // what the watchers saw, and the tidings. Every number and line here is read from the report itself, so the tour

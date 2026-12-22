@@ -2,9 +2,7 @@ import {
   DEEDS, GUILDS, SPECS, STATNAME, TROOPS, allForces, deedLimit, defStr, dist, forceStr, forcesAt, fmt, hostile, locAt, openContests, ownChars, ownForces, soldiers, stat, stockWeight, capacity,
   type Character, type Force, type Game, type Job, type Order, type Position,
 } from '../engine';
-import type { UI } from './ctx';
-import { blocked } from './Act';
-import { settle } from './Orders';
+import { blocked, settle } from './can';
 import { BOLD, SEATS, SEAT_LIST, actsOf, counsel, first, follow, marchOf, milOf, plannedActs, seatsOf, type Advice, type Seat } from './counsel';
 
 // The council as people with a view. Four seats speak for the four things a house lives by, each held by the
@@ -134,7 +132,7 @@ const weightOf = (g: Game, P: Position, plan: Plan): Partial<Record<Tag, number>
 
 /** Every decision open to the house this month, each with its choices. */
 export function matters(g: Game, P: Position, plan: Plan): Matter[] {
-  const course = courseOf(P, plan), w = weightOf(g, P, plan), ctx = { g, P, editing: null } as unknown as UI;
+  const course = courseOf(P, plan), w = weightOf(g, P, plan), ctx = { g, P, editing: null };
   const list = new Map<string, Matter>();
   const forces = ownForces(g, P.id), chars = ownChars(g, P.id).filter(c => c.state === 'ok');
   const has = (who: number, test: (code: string) => boolean) => P.orders.some(o => o.who === who && test(o.code));

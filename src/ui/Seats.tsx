@@ -96,7 +96,8 @@ export function MatterCards(p: { m: Matter; show?: boolean; ask?: boolean }) {
 export function Ask(p: { unit: number; fams?: string[]; quiet?: boolean }) {
   const ui = useUI();
   const [open, setOpen] = useState(() => askOpen.get());
-  if (ui.locked) return null;
+  // With the council in the chat, its advice is asked for there.
+  if (ui.locked || ui.quiet) return null;
   const list = ui.ms.filter(m => m.unit === p.unit && (!p.fams || p.fams.includes(m.key.split(':')[0])) && (m.options.length > 0 || m.settled));
   const todo = list.filter(m => pickOf(m)).length;
   if (p.quiet && !list.some(m => m.options.length)) return null;

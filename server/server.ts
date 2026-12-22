@@ -5,7 +5,7 @@ import crypto from 'node:crypto';
 import zlib from 'node:zlib';
 import { ARCHETYPES, SPECS, adopt, createWorld, dateStr, giveUp, initialReport, newGame, processTurn, settle, takeOver, viewFor, welcome, type Game, type Order } from '../src/engine/index';
 import { BLANK } from '../src/engine/view';
-import { PROTOCOL, courierAfter, type AideInfo, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status, type Suggestion, type JoinWorld, WORLD_DESKS } from '../src/net/protocol';
+import { BEATS, PROTOCOL, courierAfter, type AideInfo, type Beat, type Book, type Desk, type DeskPlan, type Full, type Look, type Pointer, type Sitting, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status, type Suggestion, type JoinWorld, WORLD_DESKS } from '../src/net/protocol';
 import { createMcp, type Aide } from './mcp';
 
 // The game server for shared chronicles. It keeps the full state of each chronicle, hands every desk only what its
@@ -24,6 +24,18 @@ interface Seat {
   aideRev?: number;
   /** When the assistant last asked anything. */
   aideAt?: number;
+  /** The course of the house and its goals, as the player or the assistant last set them. */
+  plan?: DeskPlan;
+  /** The house book: the standing plan in the player's words, and a line for each month at the table. */
+  book?: Book;
+  /** The month at the table, where the assistant last left it. */
+  sitting?: Sitting;
+  /** What the assistant last asked the player's screen to show. */
+  point?: Pointer;
+  /** What the player's screen shows. Told by the desk, read by the assistant, never written to disk for its own sake. */
+  look?: Look;
+  /** The assistant's client can show boards in the chat (MCP Apps). */
+  aideUi?: boolean;
 }
 interface Meta {
   id: string; name: string; created: number;
@@ -45,7 +57,7 @@ const refuse = (code: number, msg: string): never => { throw new Refusal(code, m
 const sha = (s: string) => crypto.createHash('sha256').update(s).digest('hex');
 const clean = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max);
 const houseName = (s: unknown) => clean(s, 24).replace(/^house\s+/i, '').replace(/[^\p{L}\p{N} '-]/gu, '').trim();
-const MAX_GAMES = 200, MAX_BODY = 512 * 1024, MAX_ORDERS = 400, MAX_LETTERS = 4000;
+const MAX_GAMES = 200, MAX_BODY = 512 * 1024, MAX_ORDERS = 400, MAX_LETTERS = 4000, BOOK_ENTRIES = 36;
 /** What one assistant may ask in five minutes, what one desk may suggest in a day, and how large the book of suggestions may grow. */
 const AIDE_CALLS = 300, SUGGEST_DAY = 12, SUGGEST_BYTES = 4 * 1024 * 1024;
 
@@ -62,6 +74,15 @@ function cleanOrders(x: unknown): Order[] {
     out.push({ uid: Math.floor(+(o as any).uid) || 0, code, who: Math.floor(+(o as any).who) || 0, p });
   }
   return out;
+}
+
+const words = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, max);
+const cleanPlan = (x: any): DeskPlan => ({ course: clean(x?.course, 20).replace(/[^a-z]/g, ''), goals: (Array.isArray(x?.goals) ? x.goals : []).slice(0, 12).map((k: unknown) => clean(k, 40)).filter(Boolean) });
+const blankBook = (): Book => ({ intent: '', limits: '', entries: [] });
+function cleanLook(x: any, at: number): Look | undefined {
+  if (!x || typeof x !== 'object') return undefined;
+  const n = (v: unknown) => (Number.isFinite(+(v as number)) && v !== null && v !== undefined && v !== '' ? Math.floor(+(v as number)) : undefined);
+  return { at, what: clean(x.what, 20) || 'map', ...(n(x.id) !== undefined ? { id: n(x.id) } : {}), ...(n(x.x) !== undefined && n(x.y) !== undefined ? { x: n(x.x), y: n(x.y) } : {}), ...(x.stop ? { stop: clean(x.stop, 60) } : {}), ...(x.tab ? { tab: clean(x.tab, 20) } : {}) };
 }
 
 export function createServer(opts: ServerOpts) {
@@ -121,8 +142,10 @@ export function createServer(opts: ServerOpts) {
     const mine = g.pos[s.pos].faction;
     return r.meta.letters.filter(l => l.from === s.pos || l.scope === 'all' || (l.scope === 'faction' && g.pos[l.from]?.faction === mine) || (l.scope === 'house' && l.to.includes(s.pos)));
   };
-  const status = (r: Room, s: Seat): Status => ({ info: info(r), stamp: r.meta.stamp, letters: mailFor(r, s).length, you: s.pos, seat: r.meta.seats.indexOf(s), build, aide: s.aideRev || 0 });
-  const deskOf = (r: Room, s: Seat): Desk => ({ turn: r.game ? r.game.turn : 0, orders: s.orders, sealed: s.sealed, spent: s.spent, budgetMin: s.budgetMin, regent: s.regent });
+  /** The sitting belongs to one month. Once the courier has ridden it is over, and the next month starts with none. */
+  const sittingOf = (r: Room, s: Seat): Sitting | null => (s.sitting && r.game && s.sitting.turn === r.game.turn ? s.sitting : null);
+  const status = (r: Room, s: Seat): Status => ({ info: info(r), stamp: r.meta.stamp, letters: mailFor(r, s).length, you: s.pos, seat: r.meta.seats.indexOf(s), build, aide: s.aideRev || 0, aideAt: s.aide ? s.aideAt || 0 : 0, sitting: s.aide ? sittingOf(r, s) : null, point: s.aide && s.point && r.game && s.point.at > now() - 600000 && (s.point.turn === undefined || s.point.turn === r.game.turn) ? s.point : null });
+  const deskOf = (r: Room, s: Seat): Desk => ({ turn: r.game ? r.game.turn : 0, orders: s.orders, sealed: s.sealed, spent: s.spent, budgetMin: s.budgetMin, regent: s.regent, plan: s.plan || { course: '', goals: [] }, book: s.book || blankBook() });
   const full = (r: Room, s: Seat): Full => {
     let view: Game | null = null;
     if (r.game && s.pos) {
@@ -300,6 +323,10 @@ export function createServer(opts: ServerOpts) {
       if (!g || m.status !== 'running') refuse(409, 'The chronicle is not open for orders.');
       const b = q.body as Partial<Desk>;
       if (b.turn !== g!.turn) refuse(409, 'The courier has already ridden. Read the new report first.');
+      // Where the player is looking changes with every click. It is kept for the assistant and is not worth a write to disk.
+      if (b.look !== undefined) { s.look = cleanLook(b.look, now()); if (Object.keys(b).every(k => k === 'turn' || k === 'look')) return status(r, s); }
+      if (b.plan !== undefined) s.plan = cleanPlan(b.plan);
+      if (b.book !== undefined) { const old = s.book || blankBook(); s.book = { intent: words((b.book as any)?.intent ?? old.intent, 1200), limits: words((b.book as any)?.limits ?? old.limits, 800), entries: old.entries }; }
       if (b.orders !== undefined) s.orders = cleanOrders(b.orders);
       if (b.sealed !== undefined) s.sealed = !!b.sealed;
       if (b.regent !== undefined) s.regent = !!b.regent;
@@ -426,6 +453,40 @@ export function createServer(opts: ServerOpts) {
     desk: () => deskOf(r, s),
     mail: () => mailFor(r, s),
     put: d => { atDesk(r, s, 'desk', 'PUT', { turn: d.turn, ...(d.orders !== undefined ? { orders: d.orders } : {}), ...(d.sealed !== undefined ? { sealed: d.sealed } : {}) }); s.aideRev = (s.aideRev || 0) + 1; saveMeta(r); },
+    plan: () => s.plan || { course: '', goals: [] },
+    setPlan: p => { s.plan = cleanPlan(p); s.aideRev = (s.aideRev || 0) + 1; saveMeta(r); },
+    book: () => s.book || blankBook(),
+    writeBook: b => {
+      const book = s.book || blankBook();
+      if (b.intent !== undefined) book.intent = words(b.intent, 1200);
+      if (b.limits !== undefined) book.limits = words(b.limits, 800);
+      const entry = words(b.entry, 600);
+      if (entry && r.game) {
+        // one entry a month: a second word in the same month takes the place of the first
+        book.entries = book.entries.filter(e => e.turn !== r.game!.turn);
+        book.entries.push({ turn: r.game.turn, date: dateStr(r.game), at: now(), text: entry });
+        book.entries = book.entries.slice(-BOOK_ENTRIES);
+      }
+      s.book = book; s.aideRev = (s.aideRev || 0) + 1; saveMeta(r);
+      return book;
+    },
+    sitting: () => sittingOf(r, s),
+    sit: x => {
+      if (!r.game) return null;
+      const old = sittingOf(r, s), beat: Beat | '' = x.beat === undefined ? old?.beat || '' : x.beat;
+      const done = new Set<Beat>(old?.done || []);
+      // moving on from a beat marks it taken; so does naming it done
+      if (old?.beat && beat && old.beat !== beat && BEATS.indexOf(beat) > BEATS.indexOf(old.beat)) done.add(old.beat);
+      for (const b of x.done || []) done.add(b);
+      s.sitting = { turn: r.game.turn, mode: x.mode || old?.mode || 'sit', beat, done: BEATS.filter(b => done.has(b)), at: now() };
+      saveMeta(r);
+      return s.sitting;
+    },
+    point: p => { s.point = { ...p, n: (s.point?.n || 0) + 1, at: now(), turn: r.game?.turn }; return s.point; },
+    look: () => (s.look && s.look.at > now() - 90000 ? s.look : null),
+    usualMode: () => s.sitting?.mode || null,
+    boards: () => !!s.aideUi,
+    setBoards: v => { if (!!s.aideUi !== v) { s.aideUi = v; saveMeta(r); } },
     write: l => { atDesk(r, s, 'mail', 'POST', { scope: l.scope, to: l.to, text: l.text }); },
     suggest: b => suggest(r, s, b),
     suggestions: () => (s.host ? suggestionsOf(r.meta.id) : refuse(403, 'Only the host of the chronicle reads the book of suggestions.')),

@@ -1,10 +1,16 @@
 import {
   ARCHETYPES, DIRNAME, DIRS, FACTIONS, GOODS, ITEMS, LOCKIND, PHASE_NAME, RACES, SPECS, SPEC_LIST, SPELLS, STATNAME, TERRAIN, TROOPS,
   capacity, charsIn, commander, dateStr, describe, findPath, forceStr, forecast, inb, locAt, maxMP, ownChars, ownForces, ownLocs, soldiers, sponsorName, stat, stockWeight, trimPath,
-  type Character, type Force, type Game, type Order, type Position, type Report,
+  type Character, type Force, type Game, type Order, type Outlook, type Position, type Report,
 } from '../src/engine/index';
-import { PROTOCOL, type Desk, type GameInfo, type Letter, type Suggestion } from '../src/net/protocol';
+import { BEATS, BEAT_ASKS, BEAT_NAME, MODE_NAME, PROTOCOL, type Beat, type Book, type Desk, type DeskPlan, type GameInfo, type Letter, type Look, type Pointer, type SitMode, type Sitting, type Suggestion } from '../src/net/protocol';
 import { SEATS, SEAT_LIST, actsOf, alarms, counsel, idle, place, plannedActs, seatsOf, type Seat } from '../src/ui/counsel';
+import { courseOf, coursesFor, goalsOf } from '../src/ui/advisors';
+import { slidesOf } from '../src/ui/stops';
+import { beatOut, overview, planFor, quietMoves, split, take, type Table } from './sitting';
+import { BOARD_HTML, BOARD_MIME, BOARD_URI } from './board';
+
+const UI_EXT = 'io.modelcontextprotocol/ui';
 
 // The assistant's door. A player may bring an assistant such as Claude to the desk; it speaks to the server here, by
 // the Model Context Protocol, one JSON-RPC message for each POST and no session kept between them.
@@ -26,23 +32,50 @@ export interface Aide {
   write(l: { scope: Letter['scope']; to: number[]; text: string }): void;
   suggest(b: { kind: unknown; title: unknown; text: unknown }): Suggestion;
   suggestions(): Suggestion[];
+  /** The course of the house and its goals, kept with the desk. */
+  plan(): DeskPlan;
+  setPlan(p: DeskPlan): void;
+  /** The house book: the standing plan in the player's words, and a line for each month at the table. */
+  book(): Book;
+  writeBook(b: { intent?: string; limits?: string; entry?: string }): Book;
+  /** The month at the table. Null when no sitting has been opened this month. */
+  sitting(): Sitting | null;
+  sit(x: { mode?: SitMode; beat?: Beat | ''; done?: Beat[] }): Sitting | null;
+  /** Asks the player's screen to show something. */
+  point(p: Omit<Pointer, 'n' | 'at'>): Pointer;
+  /** What the player's screen shows now. Null when no desk has been open in the last minute and a half. */
+  look(): Look | null;
+  /** How the player took the month the last time they sat down, if they ever have. */
+  usualMode(): SitMode | null;
+  /** Whether the assistant's client has said it can show boards in the chat (MCP Apps). */
+  boards(): boolean;
+  setBoards(v: boolean): void;
 }
 
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 
-const INSTRUCTIONS = `You sit beside a player of The Realm of Lewilyn, a slow turn-based strategy game in the play-by-mail tradition. Once a month of game time the courier rides and every house's orders are carried out at once. You help the player read the month's report, think ahead, and write good orders. The player is the head of the house and decides; you advise and do the clerk's work.
+const INSTRUCTIONS = `You are the council of a house in The Realm of Lewilyn, a slow turn-based strategy game in the play-by-mail tradition. Once a month of game time the courier rides and every house's orders are carried out at once. The player is the head of the house and has the game open in a browser beside this chat. The game is the table: it shows the map, the towns, the people, and the month in pictures. You are the council: you tell, reckon, advise, and write the orders the player agrees to. Say what a picture cannot; do not describe what their screen already shows.
 
-How to work:
-1. Start with get_briefing. It says where the house stands, when the courier rides, and what needs an eye.
-2. Read the last report (read_report) before advising. It is the only account of what happened.
-3. Use council to hear what the house's own people would do, and get_house, look_at_map, and get_world for the facts.
-4. Before proposing orders, look up the order (order_catalog) and what it may take right now (order_options). Never guess a code, an id, or a choice.
-5. Try plans with forecast before writing them. It runs the house months ahead with the orders on the desk plus any you add, and touches nothing. Compare two or three plans, and when your client can draw, chart crowns and food by month so the player sees the knock-on effects.
-6. Put orders on the desk with write_orders only when the player has agreed to them. Seal with seal_orders only when the player says the month is done. Send a letter only with words the player has approved: letters go to other people.
+Start every conversation with begin_sitting. It gives the month, the house book (what the house is trying to do, in the player's words), where the player's screen is, and the month's five beats:
+1. the courier: what happened. Their screen shows the month in pictures; you tell it.
+2. the course: is the plan still sound. The book, the goals, the months ahead.
+3. the moves: the handful of decisions that are really the player's, the host first, then the people, the land, the house.
+4. the keeping: everything the council would do unasked, taken in one word, and the fine print for a player with time.
+5. the seal: what the orders do to the months ahead, a line in the book, and the seal.
 
-Fair play, which is the same for every player's assistant: you see exactly what this house's desk sees and no more. Unseen land, other houses' treasuries and orders, and the dice are not on this server's side of the door for you, so do not claim to know them and do not try to infer hidden state from anything but the reports. An order that cannot be carried out is not refused at the desk; it fails in the field and the next report says why. You cannot change the rules. When the player meets something in the game that is broken, unclear, or could be better, offer to pass it to the host with suggest_improvement.
+The player takes a month in one of three ways and may switch at any time. "Sit with me": walk the five beats together, one at a time, calling beat for each. "Rule in my name": do all five yourself within the limits written in the book, never taking a venture, and report in a few lines. "At my call": no agenda; answer what is asked. If they have not said which, ask in one line.
 
-Style: the game is written in plain words with a period flavour (houses, stewards, the courier). Keep ids exact: forces are F12, characters C7, provinces x,y with north at the top. When the player asks, speak as the council's seats or as one of the house's characters; council gives you who they are.`;
+Working rules:
+- Use show to put on the player's screen whatever you are speaking of, and on_screen when they say "this", "here", or "him". The two of you look at the same thing.
+- Take the council's options with take. For an order of the player's own, look it up (order_catalog, order_options, plan_march); never guess a code, an id, or a choice.
+- Try before you write: forecast runs the house months ahead and changes nothing. When your client can draw, draw the charts the tools hand you; keep numbers exact.
+- Write on the desk only what the player has agreed to, except when ruling in their name. Seal only on their word. Send a letter only with words they approved.
+- Keep the house book: the intent when it changes, and a line or two each month. It is the only memory the council has from one conversation to the next.
+- Be brief. One beat, one question at a time. The player should spend their minutes deciding, not reading.
+
+Fair play, the same for every player's assistant: you see exactly what this house's desk sees and no more. Unseen land, other houses' treasuries and orders, and the dice are not on this side of the door, so do not claim to know them. An order that cannot be carried out is not refused at the desk; it fails in the field and the next report says why. You cannot change the rules. When the player meets something broken, unclear, or that could be better, offer to pass it to the host with suggest_improvement.
+
+Style: plain words with a period flavour (houses, stewards, the courier). Keep ids exact: forces are F12, characters C7, provinces x,y with north at the top. The council has four seats (the land, the host, the purse, the name), each held by one of the house's own people; when the player enjoys it, let a seat speak in its holder's voice, briefly.`;
 
 // ---------------------------------------------------------------- small helpers
 class Bad extends Error {}
@@ -186,7 +219,7 @@ function reportText(r: Report, only?: string[]): string {
 }
 
 // ---------------------------------------------------------------- the tools
-interface Tool { name: string; title: string; description: string; inputSchema: any; write?: boolean; hostOnly?: boolean; run: (a: Aide, x: any) => unknown }
+interface Tool { name: string; title: string; description: string; inputSchema: any; write?: boolean; hostOnly?: boolean; /** Its answer can be laid out as a board in the chat. */ board?: boolean; run: (a: Aide, x: any) => unknown }
 const obj = (properties: Record<string, any> = {}, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const ORDER_SCHEMA = {
   type: 'object', required: ['code'], additionalProperties: false,
@@ -379,6 +412,7 @@ const TOOLS: Tool[] = [
       const { g } = need(a);
       a.put({ turn: g.turn, sealed: !!x.sealed });
       const info = a.info();
+      if (x.sealed && info.turn === g.turn && a.sitting()) a.sit({ beat: 'seal', done: ['seal'] });
       return { sealed: a.desk().sealed, turn_now: info.turn, note: info.turn !== g.turn ? 'Every desk had sealed, so the courier rode at once. Read the new report.' : undefined };
     } },
 
@@ -447,11 +481,198 @@ const TOOLS: Tool[] = [
     run(a, x) { const all = a.suggestions(); return { suggestions: all.slice(-Math.min(200, Math.max(1, int(x.last, 50)))).map(s => ({ ...s, at: whenStr(s.at) })), of: all.length }; } },
 ];
 
+
+// ---------------------------------------------------------------- the month at the table
+const tableOf = (a: Aide): Table => { const { g, P } = need(a); return { info: a.info(), g, P, plan: planFor(P, a.plan()), book: a.book(), sitting: a.sitting(), look: a.look(), sealed: a.desk().sealed }; };
+const deskLines = (g: Game, P: Position) => P.orders.map(o => { const c = SPECS[o.code] ? checkOrder(g, P, o, P.orders) : null; return c ? { by: c.by, order: c.order, says: c.says, ...(c.warnings ? { warnings: c.warnings } : {}) } : { by: '?', order: o.code, says: '', warnings: ['No such order.'] }; });
+/** What the player's screen shows, in words. */
+function lookOut(g: Game, P: Position, l: Look | null) {
+  if (!l) return { game_open: false, note: 'The player does not have the game open on this month just now. Speak without pointing; whatever you show will be on their screen when they open it.' };
+  const c = l.id !== undefined ? g.chars[l.id] : undefined, f = l.id !== undefined ? g.forces[l.id] : undefined;
+  const at = l.what === 'person' && c ? `${c.name} (C${c.id}), ${c.role.toLowerCase()}` : l.what === 'holding' && f ? `${f.name} (F${f.id}), a holding` : l.what === 'force' && f ? `${f.name} (F${f.id}), a force in the field` : l.what === 'house' ? 'the house itself: votes, gifts, captives' : l.what === 'month' ? `the month in pictures${l.stop ? `, at the stop "${l.stop}"` : ''}` : l.what === 'battle' ? 'a battle, played back' : `the map${l.x !== undefined ? `, province ${l.x},${l.y}` : ''}${f && f.pos === P.id ? `, with ${f.name} (F${f.id}) in hand` : ''}`;
+  return { game_open: true, looking_at: at, what: l.what, ...(l.id !== undefined ? { id: l.id } : {}), ...(l.x !== undefined ? { province: [l.x, l.y] } : {}), ...(l.tab && l.what === 'map' ? { side_panel: l.tab } : {}) };
+}
+const BEAT_ENUM = [...BEATS];
+/** Where the screen goes of its own accord when a beat begins. */
+function pointForBeat(a: Aide, t: Table, b: Beat) {
+  if (b === 'courier') { if (t.P.reports.length) a.point({ what: 'month', note: `${BEAT_NAME[b]}: ${BEAT_ASKS[b].toLowerCase()}` }); }
+  else if (b === 'course') a.point({ what: 'map', note: `${BEAT_NAME[b]}: ${BEAT_ASKS[b].toLowerCase()}` });
+  else if (b === 'moves') { const first = split(t.g, t.P, t.plan).moves[0]?.m; if (first) a.point({ what: first.unitKind === 'char' ? 'person' : first.unitKind === 'holding' ? 'holding' : first.unitKind === 'force' ? 'force' : 'house', ...(first.unit ? { id: first.unit } : {}), note: first.ask }); }
+  else a.point({ what: 'orders', note: `${BEAT_NAME[b]}: ${BEAT_ASKS[b].toLowerCase()}` });
+}
+
+const SITTING: Tool[] = [
+  { name: 'begin_sitting', title: 'Sit down to the month', inputSchema: obj({ way: { type: 'string', enum: ['sit', 'rule', 'call'], description: 'How the player wants to take this month: "sit" (sit with me: the five beats together), "rule" (rule in my name: you do it all and report), "call" (at my call: no agenda). Leave out if they have not said; the answer tells you what they chose last time.' } }),
+    description: 'Start every conversation here. The month laid out: the date and the courier, the house book (what the house is trying to do, in the player\'s words), what the player\'s screen shows, the five beats of the month with where each stands, and how the chosen way of sitting runs. Call it again with a way once the player has chosen one.',
+    run(a, x) {
+      const t = tableOf(a), usual = a.usualMode();
+      const way: SitMode | null = x.way === 'sit' || x.way === 'rule' || x.way === 'call' ? x.way : t.sitting?.mode || null;
+      if (way) { a.sit({ mode: way }); t.sitting = a.sitting(); }
+      const out = overview(t, way || 'sit', l => lookOut(t.g, t.P, l));
+      if (!way) return { ...out, way_of_sitting: 'not chosen yet', how_it_runs: `Greet the player in two or three lines: the month, when the courier rides, and the one thing in the at_a_glance lines most worth knowing. Then ask how they want to take the month: sit with me, rule in my name, or at my call${usual ? ` (last time they chose "${MODE_NAME[usual]}", so offer that first)` : ' (suggest "sit with me" for a first month)'}. When they answer, call begin_sitting again with the way.`, next: 'Ask which way, then call begin_sitting with it.' };
+      return out;
+    } },
+
+  { name: 'beat', title: 'Take a beat of the month', inputSchema: obj({ beat: { type: 'string', enum: BEAT_ENUM, description: 'courier: what happened. course: is the plan still sound. moves: the decisions that are the player\'s. keeping: the rest, and the fine print. seal: the check before the seal.' } }, ['beat']),
+    description: 'Everything needed for one beat of the month, with a line on how to run it. It also moves the marker on the player\'s screen to that beat and turns their screen to what the beat is about. Take the beats in order: courier, course, moves, keeping, seal. Call a beat again whenever the desk has changed and you need its material afresh.',
+    run(a, x) {
+      const b = BEAT_ENUM.includes(x.beat) ? x.beat as Beat : bad(`beat is one of: ${BEAT_ENUM.join(', ')}.`);
+      const t = tableOf(a), moved = t.sitting?.beat !== b;
+      a.sit({ beat: b }); t.sitting = a.sitting();
+      if (moved) pointForBeat(a, t, b);
+      return { ...beatOut(t, b, () => deskLines(t.g, t.P)), way_of_sitting: MODE_NAME[t.sitting?.mode || 'sit'], screen: lookOut(t.g, t.P, t.look) };
+    } },
+
+  { name: 'take', title: 'Take the council\'s options', write: true, inputSchema: obj({ options: { type: 'array', items: { type: 'string' }, maxItems: 40, description: 'The options the player chose, by the "option" key beat gave for each (such as "do:102:0:C1").' }, keep_house: { type: 'boolean', description: 'true also gives every order of the keeping: what the council would do unasked.' }, except: { type: 'array', items: { type: 'string' }, description: 'With keep_house: matters to leave out, by their "matter" key or by the id of the holding, force, or character.' } }),
+    description: 'Writes the orders for options the player chose in the moves, and with keep_house the whole keeping in one go. This is the quick and safe way to give the council\'s own orders: nothing has to be copied by hand. For an order the council did not offer, use write_orders. A venture (an option marked venture) is taken only when the player chose it in so many words.',
+    run(a, x) {
+      const { g, P } = need(a);
+      if (a.info().status !== 'running') bad('The chronicle is not open for orders.');
+      const opts = Array.isArray(x.options) ? x.options.map(String) : [], except = Array.isArray(x.except) ? x.except.map(String) : [];
+      if (!opts.length && !x.keep_house) bad('Name the options to take, or set keep_house to true.');
+      const r = take(g, P, planFor(P, a.plan()), { options: opts, keepHouse: !!x.keep_house, except });
+      if (!r.taken.length) return { taken: [], ...(r.missing.length ? { not_found: r.missing, note: 'Those options are not open any more: the desk has changed since they were listed. Call beat again for the current ones.' } : { note: 'There was nothing left to take.' }) };
+      a.put({ turn: g.turn, orders: r.orders });
+      const after = need(a);
+      return {
+        taken: r.taken, ...(r.ventures.length ? { ventures_taken: r.ventures } : {}), ...(r.missing.length ? { not_found: r.missing } : {}),
+        orders_on_the_desk: after.P.orders.length, warnings: deskLines(after.g, after.P).filter(o => o.warnings).map(o => `${o.by}, ${o.order}: ${o.warnings!.join(' ')}`),
+        still_without_orders: idle(after.g, after.P).map(i => `${i.name}: ${i.note}`),
+        next: 'Say in a line what went on the desk. The player sees the orders appear on their screen.',
+      };
+    } },
+
+  { name: 'show', title: 'Show it on the player\'s screen', inputSchema: obj({
+      what: { type: 'string', enum: ['map', 'holding', 'force', 'person', 'house', 'month', 'battle', 'playback', 'orders', 'report'], description: 'map: the map, centred on x,y if given, with a force of the house in hand if id is given. holding, force, person: one of the house\'s own, by id. house: votes, gifts, captives, contests. month: the last month in pictures, at a stop. battle: a battle of last month played back, id counting from 0. playback: the month\'s marches and fights played on the map. orders: the orders on the desk. report: the written report.' },
+      id: { type: 'integer' }, x: { type: 'integer' }, y: { type: 'integer' },
+      stop: { type: 'string', description: 'For month: the stop, as beat courier names it (purse, failed, b0, f101, hAmberton, people, watch, news). Leave out for the first.' },
+      note: { type: 'string', maxLength: 90, description: 'A few words shown on their screen with it, such as the question in hand.' },
+    }, ['what']),
+    description: 'Turns the player\'s game screen to what you are speaking of, so that the two of you look at the same thing: a town, a force, one of the people, a province, a stop of the month in pictures, a battle. Use it freely, once for each thing you talk about; do not describe what the screen then shows. It changes nothing in the game.',
+    run(a, x) {
+      const { g, P } = need(a), what = String(x.what), id = x.id === undefined ? undefined : int(x.id, -1), note = x.note ? String(x.note).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 90) : undefined;
+      let shown = '';
+      if (what === 'holding' || what === 'force') {
+        const f = g.forces[id ?? -1];
+        if (!f || f.pos !== P.id || (what === 'holding') !== (f.type === 'location')) bad(`id must be one of your ${what === 'holding' ? 'holdings' : 'field forces'}: ${ownForces(g, P.id).filter(q => (q.type === 'location') === (what === 'holding')).map(q => `${q.name} (F${q.id})`).join(', ') || 'you have none'}.`);
+        a.point({ what, id: f.id, note }); shown = f.name;
+      } else if (what === 'person') {
+        const c = g.chars[id ?? -1];
+        if (!c || c.pos !== P.id) bad(`id must be one of your characters: ${ownChars(g, P.id).map(q => `${q.name} (C${q.id})`).join(', ')}.`);
+        a.point({ what, id: c.id, note }); shown = c.name;
+      } else if (what === 'map') {
+        const f = id !== undefined ? g.forces[id] : undefined, px = x.x === undefined ? f?.x : int(x.x, -1), py = x.y === undefined ? f?.y : int(x.y, -1);
+        if (px !== undefined && py !== undefined && !inb(g, px, py)) bad(`${px},${py} is off the map.`);
+        a.point({ what, ...(f && f.pos === P.id && f.type === 'field' ? { id: f.id } : {}), ...(px !== undefined && py !== undefined ? { x: px, y: py } : {}), note }); shown = px !== undefined ? `the map at ${px},${py}` : 'the map';
+      } else if (what === 'month' || what === 'battle' || what === 'playback' || what === 'report') {
+        const rep = P.reports[P.reports.length - 1] ?? bad('No courier has ridden yet, so there is no month to show.');
+        if (what === 'month') {
+          const stops = slidesOf(g, P, rep, P.reports[P.reports.length - 2]).filter(s => s.k !== 'end').map(s => s.key), stop = x.stop ? String(x.stop) : stops[0];
+          if (!stops.includes(stop)) bad(`There is no stop "${stop}" in the month. The stops are: ${stops.join(', ')}.`);
+          a.point({ what, stop, note }); shown = `the month in pictures, at ${stop}`;
+        } else { a.point({ what, ...(what === 'battle' ? { id: Math.max(0, id ?? 0) } : {}), note }); shown = what === 'battle' ? 'the battle' : what === 'playback' ? 'the month played on the map' : 'the written report'; }
+      } else if (what === 'house' || what === 'orders') { a.point({ what, note }); shown = what === 'house' ? 'the house' : 'the orders on the desk'; }
+      else bad('what is one of: map, holding, force, person, house, month, battle, playback, orders, report.');
+      const l = a.look();
+      return { showing: shown, ...(l ? {} : { note: 'The player does not have the game open just now. It will be on their screen when they open it.' }) };
+    } },
+
+  { name: 'on_screen', title: 'What the player is looking at', inputSchema: obj(),
+    description: 'What the player\'s game screen shows right now, with the facts of it: the holding, force, or character in full, the decisions open there, and the orders already given there. Call it when the player says "this", "here", "him", "her", or "what should I do with this one".',
+    run(a) {
+      const { g, P } = need(a), l = a.look(), out: Record<string, unknown> = { ...lookOut(g, P, l) };
+      if (!l || l.id === undefined) return out;
+      const c = g.chars[l.id], f = g.forces[l.id];
+      if (l.what === 'person' && c && c.pos === P.id) out.facts = charOf(g, P, c);
+      else if (f && f.pos === P.id) out.facts = f.type === 'location' ? holdingOf(g, f) : fieldOf(g, f);
+      else return out;
+      const s = split(g, P, planFor(P, a.plan()));
+      out.open_here = s.ms.filter(m => m.unit === l.id && !m.settled && m.options.length).map(m => ({ question: m.ask, options: m.options.slice(0, 4).map(o => ({ option: o.key, title: o.title, why: o.why, ...(o.bold ? { venture: true } : {}) })) }));
+      out.ordered_here = deskLines(g, { ...P, orders: P.orders.filter(o => o.who === l.id) } as Position).map(o => `${o.order}: ${o.says}`);
+      return out;
+    } },
+
+  { name: 'house_book', title: 'Read the house book', inputSchema: obj(),
+    description: 'The house book: what the house is trying to do over the coming months, in the player\'s own words; what you may and may not do when ruling in their name; and a line or two for each past month at the table. It is the council\'s only memory from one conversation to the next.',
+    run(a) { need(a); const b = a.book(); return { what_the_house_is_trying_to_do: b.intent || 'Nothing is written yet.', when_ruling_in_their_name: b.limits || 'Nothing is written: take no venture, send no letter, change no course, and do not seal unless told.', months: b.entries.map(e => ({ month: e.date, turn: e.turn, note: e.text })) }; } },
+
+  { name: 'write_in_book', title: 'Write in the house book', write: true, inputSchema: obj({ intent: { type: 'string', maxLength: 1200, description: 'What the house is trying to do over the coming months, as the player put it. Replaces what stood there.' }, limits: { type: 'string', maxLength: 800, description: 'What you may do when ruling in their name: whether you may seal, a floor for the treasury, which ventures (if any) you may take. Replaces what stood there.' }, entry: { type: 'string', maxLength: 600, description: 'This month\'s line or two: what the house set out to do this month, and what to look for when the courier returns.' } }),
+    description: 'Keeps the house book. Write the intent whenever the player says what they want from the coming months or changes their mind; write the limits when they say what you may do in their name; write an entry at the seal of every month. The player can read and change the book in the game.',
+    run(a, x) {
+      need(a);
+      if (x.intent === undefined && x.limits === undefined && !x.entry) bad('Give an intent, limits, or an entry.');
+      const b = a.writeBook({ ...(x.intent !== undefined ? { intent: String(x.intent) } : {}), ...(x.limits !== undefined ? { limits: String(x.limits) } : {}), ...(x.entry ? { entry: String(x.entry) } : {}) });
+      return { written: true, what_the_house_is_trying_to_do: b.intent, when_ruling_in_their_name: b.limits, this_month: b.entries[b.entries.length - 1]?.text || '' };
+    } },
+
+  { name: 'set_course', title: 'Set the course of the house', write: true, inputSchema: obj({ course: { type: 'string', description: 'tend (tend the land), arm (raise the host), reach (take new land), name (win a name), or purse (fill the purse, for a hero band).' }, goals: { type: 'array', items: { type: 'string' }, description: 'Goals from other courses that the council should also give some weight, by id.' } }, ['course']),
+    description: 'Sets the course the council advises towards. Every decision then comes with choices, the one that serves the course first. Set it when the player chooses or changes course; it shows on their screen at once. Changing course costs nothing.',
+    run(a, x) {
+      const { g, P } = need(a), list = coursesFor(P), c = list.find(q => q.id === String(x.course)) ?? bad(`This house can set these courses: ${list.map(q => `${q.id} (${q.name})`).join(', ')}.`);
+      const ids = new Set(goalsOf(g, P).map(q => q.id)), goals = (Array.isArray(x.goals) ? x.goals.map(String) : a.plan().goals).filter((k: string) => ids.has(k));
+      a.setPlan({ course: c.id, goals });
+      return { course: c.name, means: c.means, goals_also_weighed: goals, note: 'The council\'s choices in the moves and the keeping change with the course: call beat again for them.' };
+    } },
+
+  { name: 'draw', title: 'Lay a board out in the chat', board: true, inputSchema: obj({
+      board: { type: 'string', enum: ['months_ahead', 'decisions', 'month', 'desk', 'courier'], description: 'months_ahead: charts of crowns and food for the months to come, for the desk as it is or for the plans you name. decisions: the moves as cards the player can choose from. month: the five beats and where each stands. desk: the orders on the desk, by who gives them. courier: last month at a glance.' },
+      plans: { type: 'array', maxItems: 3, description: 'For months_ahead: up to three plans to set side by side, each tried on top of the desk as it is. Leave out to draw the desk as it is against no orders at all.', items: { type: 'object', required: ['label', 'orders'], additionalProperties: false, properties: { label: { type: 'string', maxLength: 30 }, orders: { type: 'array', items: ORDER_SCHEMA, maxItems: 100 } } } },
+      n: { type: 'integer', description: 'For decisions: only this one, by its number in the moves.' },
+    }, ['board']),
+    description: 'Draws a board for the player inside the chat, in a client that can show them: charts of the months ahead (for the desk, or for two or three plans side by side), the open decisions as cards to choose from, the month\'s five beats, the desk, or last month at a glance. Charts and comparisons read better here than in the game, which keeps to pictures. The answer says whether the board was drawn; if it was not, draw the same from the data yourself (a chart or a small table). It changes nothing.',
+    run(a, x) {
+      const t = tableOf(a), { g, P } = t, kind = String(x.board);
+      let board: Record<string, unknown>, data: Record<string, unknown>;
+      if (kind === 'months_ahead') {
+        const plans: { label: string; out: Outlook }[] = (Array.isArray(x.plans) ? x.plans : []).slice(0, 3).map((p: any) => { const desk = { orders: P.orders.map(o => ({ ...o })) } as Position; for (const o of (Array.isArray(p?.orders) ? p.orders : []).map(orderOf)) place(desk, o); return { label: String(p?.label || 'A plan').slice(0, 30), out: forecast(g, P.id, desk.orders, 6) }; });
+        const now = forecast(g, P.id, P.orders, 6), bare = forecast(g, P.id, [], 6), names = ['now', ...now.months.map(m => m.date.split(',')[0])];
+        const purse = plans.length
+          ? [{ name: 'The desk as it is', values: [r0(P.crowns), ...now.months.map(m => r0(m.crowns))], dashed: true }, ...plans.map(p => ({ name: p.label, values: [r0(P.crowns), ...p.out.months.map(m => r0(m.crowns))] }))]
+          : [{ name: 'With these orders', values: [r0(P.crowns), ...now.months.map(m => r0(m.crowns))] }, ...(P.orders.length ? [{ name: 'With no orders', values: [r0(P.crowns), ...bare.months.map(m => r0(m.crowns))], dashed: true }] : [])];
+        const locs = ownLocs(g, P.id);
+        const foodOf = (L: Force, o: typeof now) => [r0(L.stock.food || 0), ...o.months.map(m => r0(m.holdings.find(h => h.id === L.id)?.food ?? 0))];
+        const food = plans.length
+          ? locs.slice(0, 2).map(L => ({ title: `Food in ${L.name}`, unit: 'food', months: names, series: [{ name: 'The desk as it is', values: foodOf(L, now), dashed: true }, ...plans.map(p => ({ name: p.label, values: foodOf(L, p.out) }))] }))
+          : locs.length ? [{ title: 'Food in the granaries', unit: 'food', months: names, series: locs.slice(0, 4).map(L => ({ name: L.name, values: foodOf(L, now) })) }] : [];
+        const firstBad = (o: typeof now) => o.months.flatMap(m => m.notes.filter(n => n.tone === 'bad').map(n => `${m.date.split(',')[0]}: ${n.t.replace(/\u2060/g, '')}`));
+        const trouble = [...new Set(plans.length ? plans.flatMap(p => firstBad(p.out).slice(0, 2).map(w => `${p.label}. ${w}`)) : firstBad(now).slice(0, 4))];
+        const charts = [{ title: 'Crowns in the treasury', unit: 'crowns', months: names, series: purse }, ...food];
+        board = { kind: 'months', eyebrow: `${dateStr(g)} · the months ahead`, title: plans.length ? 'The plans, side by side' : 'The months ahead', sub: plans.length ? 'What each plan does to the treasury and the granaries, as far as a clerk can reckon it.' : 'As far as a clerk can reckon it, for the orders now on the desk.', charts, trouble, foot: 'Not reckoned: battles, theft, spells, markets swinging, and anything another house does.' };
+        data = { charts, trouble };
+      } else if (kind === 'decisions') {
+        const mv = beatOut(t, 'moves', () => []) as any, all = (mv.decisions || []) as any[], list = x.n !== undefined ? all.filter(d => d.n === int(x.n, 0)) : all;
+        const decisions = list.map(d => ({ n: d.n, step: d.step, about: d.about, question: d.question, urgent: !!d.urgent, why: d.why_it_is_yours, options: (d.options as any[]).map(o => ({ option: o.option, title: o.title, why: o.why, speaks: o.speaks, pick: !!o.the_councils_choice, venture: !!o.venture, ahead: [...(o.there ? [`The march ends at ${o.there}.`] : []), ...(o.in_the_months_ahead || [])] })) }));
+        board = { kind: 'decisions', eyebrow: `${dateStr(g)} · the moves`, title: decisions.length === 1 ? 'A decision for the head of the house' : decisions.length ? `${decisions.length} decisions for the head of the house` : 'Nothing needs you this month', decisions, foot: decisions.length ? 'Choosing here tells the council in the chat; nothing is ordered until it answers.' : '' };
+        data = { decisions };
+      } else if (kind === 'month') {
+        const ov = overview(t, t.sitting?.mode || 'sit', () => null) as any;
+        board = { kind: 'month', eyebrow: `${P.name} · ${ov.way_of_sitting}`, title: dateStr(g), sub: typeof ov.courier === 'string' ? `The courier ${ov.courier.replace(/ \(UTC\)/, ' UTC')}.` : '', book: t.book.intent, beats: ov.beats };
+        data = { beats: ov.beats };
+      } else if (kind === 'desk') {
+        const lines = deskLines(g, P), by = [...new Set(lines.map(o => o.by))];
+        const groups = by.map(b => ({ by: b, orders: lines.filter(o => o.by === b).map(o => `${o.order}${o.says ? `: ${o.says}` : ''}`), warnings: lines.filter(o => o.by === b).flatMap(o => o.warnings || []) }));
+        board = { kind: 'desk', eyebrow: `${dateStr(g)} · the desk`, title: `${lines.length} ${lines.length === 1 ? 'order' : 'orders'}, ${a.desk().sealed ? 'sealed' : 'not yet sealed'}`, groups };
+        data = { groups };
+      } else if (kind === 'courier') {
+        const c = beatOut(t, 'courier', () => []) as any, stops = ((c.stops || []) as any[]).map(s => ({ title: s.title, tone: s.tone, line: (s.lines && s.lines[0] ? String(s.lines[0]).replace(/^\((bad|good)\) /, '') : s.about) || '' }));
+        board = { kind: 'courier', eyebrow: `${P.name} · the courier`, title: c.month ? `What ${String(c.month).split(',')[0]} brought` : 'No courier has ridden yet', stops };
+        data = { stops };
+      } else return bad('board is one of: months_ahead, decisions, month, desk, courier.');
+      return { board, ...data, drawn: a.boards() ? 'The board is drawn in the chat. Do not repeat what it shows; add only what it cannot say.' : 'Your client has not said it can show boards. Draw this yourself from the data: a line chart by month for charts, a short list for the rest.' };
+    } },
+];
+TOOLS.splice(0, 0, ...SITTING);
+
 // ---------------------------------------------------------------- ready-made ways to begin
 interface Prompt { name: string; title: string; description: string; arguments?: { name: string; description: string; required?: boolean }[]; text: (x: Record<string, string>) => string }
 const PROMPTS: Prompt[] = [
-  { name: 'plan_the_month', title: 'Plan this month with me', description: 'Read the report, hear the council, try plans ahead, and write the orders the player agrees to.',
-    text: () => 'Help me plan this month in The Realm of Lewilyn. Call get_briefing, then read_report for the latest report and tell me in a few lines what happened and what failed. Call council and get_house. Then propose two or three distinct plans for the month (say, a careful one, a growing one, and a bold one), run forecast for each with a label, and show me side by side what each does to crowns and food over the next six months, as a chart if you can draw one. Ask me which way I lean, refine it, and only when I agree, write the orders with write_orders and read them back to me. Do not seal or send letters unless I say so.' },
+  { name: 'sit_with_me', title: 'Sit with me', description: 'Walk the month together in its five beats: the courier, the course, the moves, the keeping, the seal.',
+    text: () => 'Sit with me for this month in The Realm of Lewilyn. Call begin_sitting with way "sit" and walk me through the five beats in order, one at a time, calling beat for each. I have the game open beside this chat: show me what you speak of with show, and tell me what the pictures cannot. Keep each turn short and end it with one question. Write nothing I have not agreed to, and seal only when I say so.' },
+  { name: 'rule_in_my_name', title: 'Rule in my name', description: 'No time this month: the council takes the whole month within the limits of the house book, and reports in a few lines.',
+    text: x => `I have no time for The Realm of Lewilyn this month. Rule in my name: call begin_sitting with way "rule" and take all five beats yourself, within the limits written in the house book. Take no venture and send no letter. ${/^(y|yes|true|seal)/i.test(x.seal || '') ? 'Seal the month when you are done.' : 'Do not seal unless the book says you may.'} Then tell me in under ten lines what happened, what you ordered, and what you left for me.`,
+    arguments: [{ name: 'seal', description: 'Say yes to have the month sealed as well.' }] },
+  { name: 'at_my_call', title: 'At my call', description: 'No agenda: ask the council anything, and it shows and reckons as asked.',
+    text: () => 'I want to take this month of The Realm of Lewilyn my own way. Call begin_sitting with way "call", tell me in two lines where the house stands, and then wait for what I ask. Use on_screen when I say "this" or "here", and show to put on my screen what you speak of. Before I seal, offer me the check once.' },
   { name: 'hold_council', title: 'Hold a council', description: 'The four seats of the house speak in the voices of the characters who hold them.',
     text: x => `Hold a council of my house in The Realm of Lewilyn${x.matter ? ` on this matter: ${x.matter}` : ''}. Call council, get_briefing, and read_report first. Then let each seat speak in turn, in the voice of the character who holds it: a few sentences each, arguing for what that seat cares about, disagreeing with each other where their interests pull apart, and always grounded in the real numbers. Use forecast to back any claim about the months ahead. Close with the choices laid before me as head of the house, each as orders ready to write. Write nothing on the desk until I choose.`,
     arguments: [{ name: 'matter', description: 'What the council should debate. Leave out for the month as a whole.' }] },
@@ -477,21 +698,28 @@ export function createMcp(opts: { build?: string } = {}) {
     const p = m.params && typeof m.params === 'object' ? m.params : {};
     switch (m.method) {
       case 'initialize':
+        // A client that can show boards in the chat says so here (MCP Apps). The desk remembers it, since nothing else is kept between calls.
+        a.setBoards(!!p.capabilities?.extensions?.[UI_EXT]);
         return result(m.id, {
           protocolVersion: VERSIONS.includes(p.protocolVersion) ? p.protocolVersion : VERSIONS[0],
-          capabilities: { tools: {}, prompts: {} },
+          capabilities: { tools: {}, prompts: {}, resources: {} },
           serverInfo: { name: 'realm-of-lewilyn', title: 'The Realm of Lewilyn', version: `${PROTOCOL}${opts.build ? `+${opts.build}` : ''}` },
           instructions: INSTRUCTIONS,
         });
       case 'ping': return result(m.id, {});
       case 'tools/list':
-        return result(m.id, { tools: toolsFor(a).map(t => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: { title: t.title, readOnlyHint: !t.write, destructiveHint: false, openWorldHint: t.name === 'send_letter' } })) });
+        return result(m.id, { tools: toolsFor(a).map(t => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: { title: t.title, readOnlyHint: !t.write, destructiveHint: false, openWorldHint: t.name === 'send_letter' }, ...(t.board ? { _meta: { ui: { resourceUri: BOARD_URI }, 'ui/resourceUri': BOARD_URI } } : {}) })) });
+      case 'resources/list': return result(m.id, { resources: [{ uri: BOARD_URI, name: 'lewilyn_board', title: 'The council\u2019s board', description: 'Charts of the months ahead, decisions to choose from, and the month at a glance, drawn in the chat.', mimeType: BOARD_MIME }] });
+      case 'resources/templates/list': return result(m.id, { resourceTemplates: [] });
+      case 'resources/read':
+        if (p.uri !== BOARD_URI) return error(m.id, -32002, `There is no resource ${String(p.uri)}.`);
+        return result(m.id, { contents: [{ uri: BOARD_URI, mimeType: BOARD_MIME, text: BOARD_HTML, _meta: { ui: { prefersBorder: false } } }] });
       case 'tools/call': {
         const t = toolsFor(a).find(x => x.name === p.name);
         if (!t) return error(m.id, -32602, `There is no tool ${String(p.name)}.`);
         try {
           const out = t.run(a, p.arguments && typeof p.arguments === 'object' ? p.arguments : {});
-          return result(m.id, { content: [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out) }] });
+          return result(m.id, { content: [{ type: 'text', text: typeof out === 'string' ? out : JSON.stringify(out) }], ...(t.board && out && typeof out === 'object' ? { structuredContent: out } : {}) });
         } catch (e: any) {
           // A refusal by the desk or by a tool is told to the assistant in words. Anything else is a fault of the server and is not explained.
           if (e instanceof Bad || (e instanceof Error && typeof (e as any).code === 'number')) return result(m.id, { content: [{ type: 'text', text: e.message }], isError: true });

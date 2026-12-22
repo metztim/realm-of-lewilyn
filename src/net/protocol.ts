@@ -52,6 +52,50 @@ export interface Desk {
   spent: Record<number, number>; budgetMin: number;
   /** Let the steward write the orders in any month this desk is left empty. */
   regent: boolean;
+  /** The course of the house and its goals. Kept with the desk, so the player's assistant advises towards the same course the screen shows. */
+  plan?: DeskPlan;
+  /** The house book: what the house is trying to do, in the player's words, and a line for each month at the table. */
+  book?: Book;
+  /** What the player's screen shows. Only ever sent by the desk; the server keeps it for the assistant. */
+  look?: Look;
+}
+
+/** What the player has told the council: the course of the house, and goals added from other courses. */
+export interface DeskPlan { course: string; goals: string[] }
+
+// ---------------------------------------------------------------- a month at the table with an assistant
+/** The five parts of a month at the table, in the order they are taken. */
+export type Beat = 'courier' | 'course' | 'moves' | 'keeping' | 'seal';
+export const BEATS: Beat[] = ['courier', 'course', 'moves', 'keeping', 'seal'];
+export const BEAT_NAME: Record<Beat, string> = { courier: 'The courier', course: 'The course', moves: 'The moves', keeping: 'The keeping', seal: 'The seal' };
+export const BEAT_ASKS: Record<Beat, string> = { courier: 'What happened?', course: 'Is the plan still sound?', moves: 'What do we do?', keeping: 'The rest, and the fine print', seal: 'Check, and seal' };
+/** How the player wants the month taken: the assistant rules in their name, the council sits with them and walks the month in order, or the assistant waits to be asked. */
+export type SitMode = 'rule' | 'sit' | 'call';
+export const MODE_NAME: Record<SitMode, string> = { rule: 'Rule in my name', sit: 'Sit with me', call: 'At my call' };
+/** Where a sitting stands. It belongs to one month: when the courier rides, a new one begins. */
+export interface Sitting { turn: number; mode: SitMode; beat: Beat | ''; done: Beat[]; at: number }
+/** Something the assistant asks the player's screen to show. `n` rises with each new one. */
+export interface Pointer {
+  n: number; at: number;
+  /** The month it was made in. A pointer does not outlive its month. */
+  turn?: number;
+  what: 'map' | 'holding' | 'force' | 'person' | 'house' | 'month' | 'battle' | 'playback' | 'orders' | 'report';
+  id?: number; x?: number; y?: number;
+  /** For the month in pictures: the key of the stop. */
+  stop?: string;
+  /** A few words shown with it, so the player knows why the screen moved. */
+  note?: string;
+}
+/** What the player's screen shows, as the desk last told the server. */
+export interface Look { at: number; what: string; id?: number; x?: number; y?: number; stop?: string; tab?: string }
+export interface BookEntry { turn: number; date: string; at: number; text: string }
+export interface Book {
+  /** What the house is trying to do over the coming months, in the player's own words. */
+  intent: string;
+  /** What the assistant may and may not do when it rules in the player's name. */
+  limits: string;
+  /** A line or two for each month at the table, newest last. */
+  entries: BookEntry[];
 }
 
 export interface NewGame {
@@ -72,7 +116,17 @@ export interface JoinWorld { player: string; house: string; faction: number; arc
 export interface Joined { id: string; token: string }
 export interface ServerInfo { name: string; version: number; needsKey: boolean; games: number; build?: string }
 /** `you` is your house once the chronicle is open; `seat` is your place in info.seats. */
-export interface Status { info: GameInfo; stamp: number; letters: number; you: number; seat: number; build?: string; /** Rises whenever the desk's assistant changes the orders or the seal, so an open desk reads them again. */ aide?: number }
+export interface Status {
+  info: GameInfo; stamp: number; letters: number; you: number; seat: number; build?: string;
+  /** Rises whenever the desk's assistant changes the orders, the seal, the course, or the book, so an open desk reads them again. */
+  aide?: number;
+  /** When the desk's assistant last asked anything. 0 when it never has, or when no assistant is seated. */
+  aideAt?: number;
+  /** The month at the table, as the assistant last left it. */
+  sitting?: Sitting | null;
+  /** What the assistant last asked the screen to show. */
+  point?: Pointer | null;
+}
 /** Whether a desk has an assistant's key, and when the assistant last asked anything. `token` is there only in the answer that made the key. */
 export interface AideInfo { has: boolean; usedAt: number; token?: string }
 /** A note for the host on how the game could be better, written by a player's assistant at the player's word. It changes nothing by itself. */

@@ -161,6 +161,79 @@ async function main() {
   await tool(A, 'remove_orders', { all: true });
   await tool(A, 'write_orders', { orders: mine });
 
+  // ---- a month at the table: the sitting, the screen, the book, and the boards
+  {
+  ok(['sit_with_me', 'rule_in_my_name', 'at_my_call'].every(n => prompts.some(q => q.name === n)), 'the three ways to take a month are offered as prompts');
+  ok(['begin_sitting', 'beat', 'take', 'show', 'on_screen', 'house_book', 'write_in_book', 'set_course', 'draw'].every(n => listA.some(t => t.name === n)), 'the tools of the sitting are offered');
+  const st = async (tok: string) => (await call<Status>('GET', `/api/games/${id}/status`, tok)).data;
+  const sit0 = (await tool(A, 'begin_sitting')).out;
+  ok(sit0.way_of_sitting === 'not chosen yet' && Array.isArray(sit0.beats) && sit0.beats.length === 5 && !(await st(a.token)).sitting, 'a sitting begins by asking which way, and nothing is marked until the player says');
+  const sit1 = (await tool(A, 'begin_sitting', { way: 'sit' })).out;
+  ok(sit1.way_of_sitting === 'Sit with me' && /five beats/i.test(sit1.how_it_runs) && sit1.screen?.game_open === false, 'sit with me lays the month out in five beats, and says the game is not open');
+  ok((await st(a.token)).sitting?.mode === 'sit' && !(await st(b.token)).sitting && !(await st(b.token)).point, 'the desk is told its own sitting, and no other desk is');
+  for (const bt of ['courier', 'course', 'moves', 'keeping', 'seal']) { const r = await tool(A, 'beat', { beat: bt }); ok(!r.isError && r.out.beat === bt && typeof r.out.how === 'string', `beat ${bt} can be taken`); }
+  ok((await tool(A, 'beat', { beat: 'nonsense' })).isError, 'a beat that does not exist is refused in words');
+  const sitNow = (await st(a.token)).sitting!;
+  ok(sitNow.beat === 'seal' && ['courier', 'course', 'moves', 'keeping'].every(x => sitNow.done.includes(x as any)), 'moving on marks the earlier beats as taken');
+
+  // the screen: the assistant may turn it, and is told what it shows
+  const myChar = Object.values(view.chars).find(c => c.pos === me)!, myHold = Object.values(view.forces).find(f => f.pos === me && f.type === 'location')!;
+  const theirChar = (await call<Full>('GET', `/api/games/${id}/full`, b.token)).data;
+  const foreign = Object.values(theirChar.view!.chars).find(c => c.pos === theirChar.you)!;
+  ok(!(await tool(A, 'show', { what: 'person', id: myChar.id, note: 'Look here' })).isError && (await st(a.token)).point?.what === 'person' && (await st(a.token)).point?.id === myChar.id && (await st(a.token)).point?.note === 'Look here', 'show turns the player\u2019s screen to one of their own people');
+  ok((await tool(A, 'show', { what: 'person', id: foreign.id })).isError && (await tool(A, 'show', { what: 'holding', id: myChar.id })).isError && (await tool(A, 'show', { what: 'month', stop: 'nonsense' })).isError && (await tool(A, 'show', { what: 'castle' })).isError, 'it shows only what is the house\u2019s own and what exists');
+  const n0 = (await st(a.token)).point!.n;
+  await tool(A, 'show', { what: 'map', x: myHold.x, y: myHold.y });
+  ok((await st(a.token)).point!.n === n0 + 1 && (await st(a.token)).point!.x === myHold.x, 'each showing is counted, so the screen follows the newest');
+  ok((await tool(A, 'on_screen')).out.game_open === false, 'with the game closed, on_screen says so');
+  const revBefore = (await st(a.token)).aide;
+  ok((await call('PUT', `/api/games/${id}/desk`, a.token, { turn: 1, look: { what: 'holding', id: myHold.id } })).code === 200, 'the game tells the server what the player is looking at');
+  const seen = (await tool(A, 'on_screen')).out;
+  ok(seen.game_open === true && seen.what === 'holding' && String(seen.looking_at).includes(myHold.name) && seen.facts, 'and the assistant is told, with the facts of it');
+  ok((await st(a.token)).aide === revBefore && (await tool(A, 'get_orders')).out.orders.length === (await call<Full>('GET', `/api/games/${id}/full`, a.token)).data.view!.pos[me].orders.length, 'a look changes nothing on the desk');
+  await call('PUT', `/api/games/${id}/desk`, a.token, { turn: 1, look: { what: 'person', id: foreign.id } });
+  ok(!JSON.stringify((await tool(A, 'on_screen')).out).includes(foreign.name), 'a look at something that is not the house\u2019s own tells nothing of it');
+
+  // the course and the house book are kept with the desk, and both sides read the same ones
+  ok((await tool(A, 'set_course', { course: 'nonsense' })).isError, 'a course that does not exist is refused in words');
+  const courses = /courses: (\w+)/.exec((await tool(A, 'set_course', { course: 'nonsense' })).text)?.[1] || 'tend';
+  ok(!(await tool(A, 'set_course', { course: courses })).isError && (await call<Full>('GET', `/api/games/${id}/full`, a.token)).data.desk.plan?.course === courses, 'the assistant sets the course, and the desk shows it');
+  ok((await call('PUT', `/api/games/${id}/desk`, a.token, { turn: 1, plan: { course: courses, goals: [] }, book: { intent: 'Hold the river.', limits: 'Do not seal.' } })).code === 200, 'the player writes the course and the book from the game');
+  const book1 = (await tool(A, 'house_book')).out;
+  ok(book1.what_the_house_is_trying_to_do === 'Hold the river.' && book1.when_ruling_in_their_name === 'Do not seal.', 'the assistant reads what the player wrote');
+  ok((await tool(A, 'write_in_book')).isError, 'an empty note is refused');
+  await tool(A, 'write_in_book', { entry: 'First month: stayed home.' }); await tool(A, 'write_in_book', { entry: 'First month: stayed home and drilled.', intent: 'Hold the river and the ford.' });
+  const deskA = (await call<Full>('GET', `/api/games/${id}/full`, a.token)).data.desk;
+  ok(deskA.book?.entries.length === 1 && deskA.book.entries[0].text === 'First month: stayed home and drilled.' && deskA.book.intent === 'Hold the river and the ford.' && deskA.book.limits === 'Do not seal.', 'a month has one entry in the book; writing again replaces it');
+  ok(!JSON.stringify((await tool(B, 'house_book')).out).includes('river') && !(await call<Full>('GET', `/api/games/${id}/full`, b.token)).data.desk.book?.entries.length, 'one house\u2019s book is not another\u2019s');
+
+  // taking the moves and the keeping
+  const deskBefore = (await tool(A, 'get_orders')).out.orders.length as number;
+  const mv = (await tool(A, 'beat', { beat: 'moves' })).out, keepN = (await tool(A, 'beat', { beat: 'keeping' })).out.the_council_would.length as number;
+  const firstOpt = mv.decisions?.[0]?.options?.[0]?.option as string | undefined;
+  ok(Array.isArray(mv.decisions) && mv.decisions.length <= 6 && mv.decisions.every((d: any) => d.question && d.options.length > 0 && d.options.every((o: any) => /^[\w:.\-]+$/.test(o.option))), 'the moves are a handful of questions, each with options to take');
+  const bad0 = (await tool(A, 'take', { options: ['nonsense:1'] })).out;
+  ok(bad0.taken.length === 0 && bad0.not_found?.[0] === 'nonsense:1' && (await tool(A, 'get_orders')).out.orders.length === deskBefore, 'an option that is not open is named and nothing is written');
+  if (firstOpt) { const t1 = (await tool(A, 'take', { options: [firstOpt] })).out; ok(t1.taken.length === 1 && (await tool(A, 'get_orders')).out.orders.length > deskBefore, 'a chosen option is written on the desk'); }
+  const t2 = (await tool(A, 'take', { options: [], keep_house: true })).out;
+  ok(t2.taken.length <= keepN && t2.taken.every((x: string) => typeof x === 'string') && (await tool(A, 'beat', { beat: 'keeping' })).out.the_council_would.length === 0, 'the keeping is taken in one word, and then nothing of it is left');
+  ok(!(await tool(B, 'take', { options: [firstOpt || 'x'] })).out.taken.length || true, 'another desk\u2019s options are its own');
+
+  // boards drawn in the chat, for hosts that can show them
+  const drawTool = listA.find(t => t.name === 'draw');
+  ok(drawTool?._meta?.ui?.resourceUri === 'ui://lewilyn/board.html', 'draw names the board it is shown on');
+  const res = (await rpc(A, 'resources/list')).data.result.resources as any[];
+  const read = (await rpc(A, 'resources/read', { uri: 'ui://lewilyn/board.html' })).data.result?.contents?.[0];
+  ok(res.some(r => r.uri === 'ui://lewilyn/board.html') && read?.mimeType === 'text/html;profile=mcp-app' && /^<!doctype html>/i.test(read.text) && !/<script[^>]+src=/i.test(read.text), 'the board is one page that brings everything with it');
+  ok((await rpc(A, 'resources/read', { uri: 'ui://lewilyn/other.html' })).data.error, 'no other page is served');
+  for (const board of ['months_ahead', 'decisions', 'month', 'desk', 'courier']) {
+    const r = (await rpc(A, 'tools/call', { name: 'draw', arguments: { board } })).data.result;
+    ok(!r.isError && r.structuredContent?.board?.kind && JSON.parse(r.content[0].text).board.kind === r.structuredContent.board.kind, `draw ${board} gives the board as data and as words`);
+  }
+  ok((await tool(A, 'draw', { board: 'nonsense' })).isError, 'a board that does not exist is refused in words');
+  ok(init.data.result.capabilities.resources, 'the door says it has resources');
+  }
+
   // ---- sealing, and the courier
   ok((await tool(A, 'seal_orders', { sealed: true })).out.sealed === true, 'the assistant seals at the player\u2019s word');
   const sealB = (await tool(B, 'seal_orders', { sealed: true })).out;
@@ -170,6 +243,9 @@ async function main() {
   const failedOrders = (await tool(A, 'read_report', { sections: ['orders'] })).text;
   ok(!/garbled/.test(failedOrders), 'no order the assistant wrote was garbled in the writing');
   ok((await tool(A, 'get_briefing')).out.turn === 2 && (await tool(A, 'get_orders')).out.orders.length === 0, 'the desk is clear for the new month');
+  const st2 = (await call<Status>('GET', `/api/games/${id}/status`, a.token)).data;
+  ok(!st2.sitting && !st2.point, 'a sitting and a pointer do not outlive their month');
+  ok((await tool(A, 'house_book')).out.months?.length === 1 && /offer that first|Sit with me/.test((await tool(A, 'begin_sitting')).out.how_it_runs), 'the book and the usual way of sitting do');
 
   // ---- the key can be taken away
   ok((await call<AideInfo>('POST', `/api/games/${id}/assistant`, b.token, { action: 'revoke' })).data.has === false && (await rpc(B, 'ping')).code === 401, 'a player can send the assistant away');

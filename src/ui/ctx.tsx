@@ -1,7 +1,7 @@
 import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { DIRS, SPECS, type Character, type Ev, type Force, type Game, type Order, type Position } from '../engine';
-import type { GameInfo, Letter } from '../net/protocol';
+import type { Book, DeskPlan, GameInfo, Letter, Look, Pointer, Sitting } from '../net/protocol';
 import type { SeatRef } from './remote';
 import type { Matter, Plan, Seat } from './advisors';
 import type { Ahead } from './ahead';
@@ -30,6 +30,22 @@ export interface Net {
   send: (scope: Letter['scope'], to: number[], text: string) => Promise<void>;
   host: (action: string, pos?: number) => Promise<void>;
   leave: () => Promise<void>;
+  /** The player's assistant, when one is seated at this desk. */
+  aide: {
+    /** An assistant has a key to this desk. */
+    has: boolean;
+    /** It has asked something in the last few minutes: it is at the table now. */
+    here: boolean;
+    /** The month at the table, as the assistant last left it. */
+    sitting: Sitting | null;
+    /** What the assistant last asked the screen to show. */
+    point: Pointer | null;
+  };
+  /** The course of the house and the house book, kept with the desk on the server so the assistant reads the same ones. */
+  plan: DeskPlan; setPlan: (p: DeskPlan) => void;
+  book: Book; setBook: (b: { intent?: string; limits?: string }) => void;
+  /** Tells the server what the screen shows, for the assistant. */
+  look: (l: Omit<Look, 'at'>) => void;
 }
 export interface Pick { type: 'path' | 'spot'; key: string }
 
@@ -68,6 +84,10 @@ export interface UI {
   recap: { rep: number; i: number } | null; tour: (rep: number | null, i?: number) => void;
   /** Asks whether to end the month. */
   seal: () => void;
+  /** The desk is kept quiet: the council sits in the chat, so its advice, the forecasts, and the explaining words are left off the screen. */
+  quiet: boolean;
+  /** Orders the assistant has just written, to be marked where the orders are listed. */
+  fresh: number[];
   /** Plays a month's events back on the map. */
   play: (evs: Ev[]) => void;
   playing: { evs: Ev[]; n: number } | null;
@@ -107,7 +127,7 @@ export function orderSlot(o: Order): number {
 }
 export const SLOT_NAMES = ['Basic orders', 'Character actions and trade, before the march', 'Military orders, before the march', 'The march', 'Military orders, after the march', 'Character actions and trade, after the march', 'Production'];
 
-export const sponsorForce = (g: Game, who: number): Force | undefined => g.forces[who] || g.forces[g.chars[who]?.force];
+export { sponsorForce } from './can';
 
 /** Wraps province coordinates in the text in links that show them on the map. */
 export function Linked(p: { t: string }) {

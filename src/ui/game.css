@@ -830,3 +830,56 @@ button.sight:hover { background: var(--on-bg); }
   .cry p { font-size: 15.500px; }
 }
 @media print { .recap { display: none !important; } }
+
+/* ---- the council in the chat: the bar that says where the month at the table stands, and the panel that explains it */
+.presence { flex: none; width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--lead); background: var(--well); }
+.presence.on { background: var(--leaf); animation: lamp 2.6s ease-in-out infinite alternate; }
+.sitting { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-height: 40px; padding: 5px 12px 5px 14px; background: var(--vault2); border-bottom: 3px solid var(--lead); }
+.sitting .t { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
+.sitting .grow { flex: 1; }
+.sitting-who { display: flex; align-items: center; gap: 9px; padding: 6px 2px; border: 0; background: none; color: var(--bright); cursor: pointer; font: 700 14.500px/1 var(--sans); }
+.sitting-hint { font-size: 14px; line-height: 1; color: var(--soft); }
+.sitting-hint q { color: var(--text); font-weight: 600; }
+.sitting-note { max-width: 44ch; overflow: hidden; text-overflow: ellipsis; padding: 7px 11px; background: var(--well); border: 2px solid var(--lead); box-shadow: inset 4px 0 0 var(--amber); font-size: 14px; line-height: 1; color: var(--text); }
+.sitting-follow { display: flex; align-items: center; gap: 6px; font: 600 13.500px/1 var(--sans); color: var(--text); cursor: pointer; }
+.sitting-follow input { margin: 0; }
+.beats { display: flex; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.beats li { display: flex; align-items: center; gap: 6px; padding: 4px 10px 4px 4px; border: 2px solid transparent; color: var(--soft); font: 600 13.500px/1 var(--sans); }
+.beats li i { display: grid; place-items: center; width: 20px; height: 20px; border: 2px solid var(--lead); border-radius: 50%; background: var(--well); font: 700 11px/1 var(--sans); font-style: normal; color: var(--soft); }
+.beats li.done { color: var(--text); }
+.beats li.done i { background: var(--leaf); color: var(--lead); }
+.beats li.at { border-color: var(--lead); background: var(--well); color: var(--bright); }
+.beats li.at i { background: var(--amber); color: var(--lead); }
+.beats li + li::before { content: ""; width: 10px; height: 2px; margin: 0 2px 0 -8px; background: var(--came); }
+.beats .t { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
+.chat-council > * + * { margin-top: 14px; }
+.table-card { padding: 14px 16px; background: var(--vault2); border: 2px solid var(--lead); }
+.table-card.here { box-shadow: inset 4px 0 0 var(--leaf); }
+.table-card .beats { flex-wrap: wrap; margin: 10px 0 2px; }
+.table-head { display: flex; align-items: center; gap: 10px; }
+.table-head h3 { margin: 0; font-size: 20px; }
+.table-card p { margin: 8px 0 0; line-height: 1.45; }
+.ways { display: grid; gap: 8px; }
+.way { display: grid; gap: 6px; padding: 11px 14px; background: var(--well); border: 2px solid var(--lead); line-height: 1.4; font-size: 14.500px; color: var(--body2); }
+.way.on { box-shadow: inset 4px 0 0 var(--amber); }
+.way-head { display: flex; align-items: center; gap: 10px; }
+.way-head b { font: 600 19px/1.1 var(--display); color: var(--bright); }
+.way-head .small { font-size: 13px; margin-right: auto; }
+.book-card { display: grid; gap: 10px; padding: 14px 16px; background: var(--vault2); border: 2px solid var(--lead); }
+.book-card .eyebrow { margin-top: 0; }
+.book-l { display: grid; gap: 6px; }
+.book-l b { font: 700 14px/1.2 var(--sans); color: var(--text); }
+.book-l textarea { width: 100%; resize: vertical; padding: 9px 11px; background: var(--well); border: 2px solid var(--lead); color: var(--text); font: 400 15px/1.45 var(--serif); }
+.book-months { margin: 4px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.book-months li { display: grid; gap: 3px; line-height: 1.4; font-size: 14.500px; color: var(--body2); }
+.book-months b { font: 700 12px/1 var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--hi); }
+.chat-door { display: flex; align-items: center; gap: 10px; width: calc(100% - 32px); margin: 14px 16px 0; padding: 10px 14px; background: var(--vault2); border: 2px solid var(--lead); color: var(--body2); font: 400 14px/1.35 var(--sans); text-align: left; cursor: pointer; }
+.chat-door b { color: var(--bright); }
+.given-row.fresh { box-shadow: inset 4px 0 0 var(--amber); animation: rise .3s ease-out; }
+@media (max-width: 1100px) { .beats.named li:not(.at) .t { display: none; } .beats.named li:not(.at) { padding-right: 4px; } .sitting-note { max-width: 26ch; } }
+
+/* The quiet desk. With the council in the chat, the screen keeps to what can be seen: the words that explain a picture,
+   repeat a number, or argue for an order are left to the chat, where they can be asked for. */
+.app.quiet .plaque p.muted.small, .app.quiet .form-key, .app.quiet .dial-note, .app.quiet .whois, .app.quiet .act-why, .app.quiet .plaque-note, .app.quiet .scene-hint, .app.quiet .scene-sub { display: none; }
+.way-head > :last-child { margin-left: auto; }
+.way-head .small { margin-right: 0; }

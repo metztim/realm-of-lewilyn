@@ -5,27 +5,11 @@ import {
 } from '../engine';
 import { Btn, SLOT_NAMES, orderSlot, sponsorForce, useUI, walk, type UI } from './ctx';
 import { tell } from './counsel';
+import { settle } from './can';
+export { settle };
 
 const sponsorKind = (g: Game, who: number): 'char' | 'field' | 'loc' | 'pos' => g.chars[who] ? 'char' : g.forces[who] ? (g.forces[who].type === 'field' ? 'field' : 'loc') : 'pos';
 const fits = (s: Spec, k: string) => s.sponsor === k || (s.sponsor === 'force' && (k === 'field' || k === 'loc'));
-
-/** Fills defaults and drops choices that are no longer on offer. */
-export function settle(g: Game, o: Order): Order {
-  const s = SPECS[o.code]; if (!s) return o;
-  const p = { ...o.p }, out = { ...o, p };
-  for (let pass = 0; pass < 2; pass++) for (const q of s.params) {
-    if (q.show && !q.show(out)) continue;
-    if (q.type === 'choice') {
-      const opts = q.opts!(g, out);
-      if (!opts.some(x => String(x.v) === String(p[q.key]))) p[q.key] = opts.some(x => String(x.v) === String(q.def)) ? q.def : opts[0]?.v;
-    } else if (p[q.key] === undefined) {
-      if (q.type === 'num') p[q.key] = q.def ?? q.min ?? 0;
-      else if (q.type === 'text') p[q.key] = q.def ?? '';
-      else if (q.type === 'alloc') p[q.key] = { ...(g.forces[o.who]?.loc?.alloc || {}) };
-    }
-  }
-  return out;
-}
 
 export function planned(ui: UI, c: Character): number {
   return ui.P.orders.filter(o => o.who === c.id && o.uid !== ui.editing && SPECS[o.code]?.acts).reduce((s, o) => s + (SPECS[o.code].acts || 0), 0);
@@ -38,7 +22,8 @@ export function OrdersTab() {
     <div class="tabbody">
       {ui.locked && <div class="note">{g.over ? 'The chronicle is closed. No more orders can be given.' : ui.net && !P.alive ? 'Your house has fallen. You can still read the reports and write letters.' : 'Your orders are sealed and wait for the courier. Break the seal in the top bar to change them.'}</div>}
       <Sheet />
-      {P.orders.length === 0 && <p class="muted">Nothing is ordered yet. Enter a holding, inspect a force, or open a character from the roster on the left and give orders there. Holdings keep their settings from month to month, and forces keep their standing orders, so you only order what should change.</p>}
+      {P.orders.length === 0 && ui.quiet && <p class="muted">Nothing is ordered yet. Say what you want in the chat, or open a town, a force, or one of your people and order it there.</p>}
+      {P.orders.length === 0 && !ui.quiet && <p class="muted">Nothing is ordered yet. Enter a holding, inspect a force, or open a character from the roster on the left and give orders there. Holdings keep their settings from month to month, and forces keep their standing orders, so you only order what should change.</p>}
       {!ui.locked && <Finder />}
     </div>
   );

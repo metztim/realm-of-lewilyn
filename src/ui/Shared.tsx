@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { ARCHETYPES, FACTIONS } from '../engine';
-import { courierAfter, type Desk, type Full, type Letter, type Status } from '../net/protocol';
+import { courierAfter, type Book, type Desk, type DeskPlan, type Full, type Letter, type Look, type Status } from '../net/protocol';
 import { glassOf } from './art';
 import { Btn, type Net } from './ctx';
 import { GameScreen } from './Game';
@@ -10,6 +10,8 @@ import { ReturnLink, SaveLink } from './Guide';
 import { cadenceName, fmtWhen } from './store';
 
 const readKey = (s: SeatRef) => `lewilyn-read:${s.server}#${s.id}`;
+/** The assistant asked something within the last few minutes: it is at the table. */
+const hereNow = (at: number | undefined, within = 4 * 60000) => !!at && Date.now() - at < within;
 
 /** A seat in a shared chronicle: keeps the desk in step with the server, and shows the lobby or the game. */
 export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
@@ -24,7 +26,8 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
   const [read, setRead] = useState(() => +(localStorage.getItem(readKey(seat)) || 0));
   const cur = useRef<Full | null>(null); cur.current = full;
   const reg = useRef(false);
-  const timer = useRef<any>(null), busy = useRef(false), dirty = useRef(false), dead = useRef(false);
+  const timer = useRef<any>(null), busy = useRef(false), dirty = useRef(false), dead = useRef(false), seen = useRef('');
+  const [plan, setPlanState] = useState<DeskPlan | null>(null), [book, setBookState] = useState<Book | null>(null);
 
   const fail = (e: unknown) => {
     if (e instanceof Refused && (e.code === 401 || e.code === 404)) { setGone(e.message); dead.current = true; }
@@ -43,7 +46,8 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
       seats.keep({ ...seat, name: f.info.name, house: f.view.pos[f.you].name });
     }
     reg.current = f.desk.regent; setRegentState(f.desk.regent);
-    setOffline(false); setFull(f);
+    setPlanState(f.desk.plan || { course: '', goals: [] }); setBookState(f.desk.book || { intent: '', limits: '', entries: [] });
+    seen.current = ''; setOffline(false); setFull(f);
   };
   const onStatus = async (st: Status) => {
     const f = cur.current; setOffline(false);
@@ -57,8 +61,17 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
     const now = cur.current;
     if (now && now.info.turn === st.info.turn) {
       if (now.view) now.view.nextAt = st.info.nextAt;
-      setFull({ ...now, info: st.info, stamp: st.stamp, letters: st.letters, seat: st.seat, mail });
+      // With an assistant at the table this is asked every second or two. The desk is drawn again only when something changed.
+      const sig = JSON.stringify([st.info, st.stamp, st.letters, st.seat, st.sitting || 0, st.point?.n || 0, hereNow(st.aideAt), mail.length]);
+      if (sig === seen.current) return;
+      seen.current = sig;
+      setFull({ ...now, info: st.info, stamp: st.stamp, letters: st.letters, seat: st.seat, mail, aideAt: st.aideAt, sitting: st.sitting, point: st.point });
     }
+  };
+  /** Sends one part of the desk that is not the orders: the course, the book, or where the player is looking. */
+  const tell = (part: Partial<Desk>, quiet = false) => {
+    const g = cur.current?.view; if (!g || dead.current || cur.current?.info.status !== 'running') return;
+    api.desk(seat, { turn: g.turn, ...part }).then(st => { if (!quiet) onStatus(st); }).catch(() => { /* the next one will do */ });
   };
   const deskNow = (): Partial<Desk> | null => {
     const g = cur.current?.view; if (!g) return null;
@@ -90,11 +103,20 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
       if (dead.current) return;
       try { await onStatus(await api.status(seat)); if (dirty.current && !busy.current) push(); } catch (e) { fail(e); }
     };
-    const id = setInterval(poll, 15000);
+    // Alone at the desk, a look every quarter minute is enough. With an assistant at the table the desk listens closely,
+    // so that what the assistant writes and shows is on the screen while it is still speaking of it.
+    let id: any, stop = false;
+    const loop = async () => {
+      await poll();
+      if (stop) return;
+      const f = cur.current, quick = !!f && document.visibilityState === 'visible' && hereNow(f.aideAt, 10 * 60000);
+      id = setTimeout(loop, quick ? 1500 : 15000);
+    };
+    id = setTimeout(loop, 1500);
     const wake = () => { if (document.visibilityState === 'visible') poll(); };
     document.addEventListener('visibilitychange', wake); window.addEventListener('focus', wake);
     // Leaving the desk: whatever is still unsent goes to the server now, not at the next visit.
-    return () => { clearInterval(id); clearTimeout(timer.current); if (dirty.current && !dead.current) push(); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
+    return () => { stop = true; clearTimeout(id); clearTimeout(timer.current); if (dirty.current && !dead.current) push(); document.removeEventListener('visibilitychange', wake); window.removeEventListener('focus', wake); };
   }, [seat.server, seat.id, seat.token]);
 
   const you = full?.you || 0;
@@ -107,7 +129,13 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
     send: async (scope: Letter['scope'], to: number[], text: string) => { await onStatus(await api.write(seat, { scope, to, text })); },
     host: async (action: string, pos?: number) => { await onStatus(await api.host(seat, action, pos)); },
     leave: async () => { await api.leave(seat); seats.drop(seat); dead.current = true; p.onClose(); },
-  } : undefined, [full, offline, regent, read, stale]);
+    aide: { has: !!full.info.seats[full.seat]?.aide, here: hereNow(full.aideAt), sitting: full.sitting || null, point: full.point || null },
+    plan: plan || { course: '', goals: [] },
+    setPlan: (v: DeskPlan) => { setPlanState(v); tell({ plan: v }); },
+    book: book || { intent: '', limits: '', entries: [] },
+    setBook: (b: { intent?: string; limits?: string }) => { setBookState(o => ({ intent: b.intent ?? o?.intent ?? '', limits: b.limits ?? o?.limits ?? '', entries: o?.entries || [] })); tell({ book: b as Book }); },
+    look: (l: Omit<Look, 'at'>) => tell({ look: l as Look }, true),
+  } : undefined, [full, offline, regent, read, stale, plan, book]);
 
   if (gone) return (
     <div class="menu"><div class="menu-inner">

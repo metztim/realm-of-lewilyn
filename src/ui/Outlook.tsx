@@ -87,7 +87,8 @@ export function OutlookCard() {
 /** The months ahead for one holding or one force, small enough to sit beside its orders. */
 export function UnitAhead(p: { unit: number }) {
   const ui = useUI(), { g } = ui, o = ui.ahead.outlook, M = o.months;
-  if (!M.length || g.over) return null;
+  // With the council in the chat, the months ahead are reckoned and drawn there.
+  if (!M.length || g.over || ui.quiet) return null;
   const h = M[0].holdings.find(x => x.id === p.unit), f = M[0].forces.find(x => x.id === p.unit);
   if (!h && !f) return null;
   const warn = warningsOf(o).filter(w => w.unit === p.unit), end = M[M.length - 1];

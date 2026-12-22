@@ -27,6 +27,9 @@ import { BattleScene, fightsIn } from './Battle';
 import { RecapBar, RecapScene } from './Recap';
 import { Foresight, SealOutlook, useGist } from './Outlook';
 import { aheadOf } from './ahead';
+import { slidesOf } from './stops';
+import { ChatCouncilTab, SittingBar, followPref, quietPref } from './Sitting';
+import type { Look, Pointer } from '../net/protocol';
 import './game.css';
 
 // ------------------------------------------------------------------ the desk
@@ -50,7 +53,13 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   const [now, setNow] = useState(Date.now());
   const [sel, setSel] = useState<[number, number] | null>(null);
   const [center, setCenter] = useState<{ x: number; y: number; n: number } | null>(null);
-  const [tab, setTab] = useState<Tab>('council');
+  // With an assistant seated, the council sits in the chat and the desk is kept quiet: the screen shows, the chat tells.
+  const [quietOn, setQuietOn] = useState(() => quietPref.get());
+  const quiet = !!net?.aide.has && quietOn;
+  const [chatView, setChatView] = useState(false);
+  const [follow, setFollowRaw] = useState(() => followPref.get());
+  const [fresh, setFresh] = useState<number[]>([]);
+  const [tab, setTab] = useState<Tab>(quiet ? 'orders' : 'council');
   const [draft, setDraft] = useState<Order | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
   const [pick, setPickRaw] = useState<Pick | null>(null);
@@ -65,7 +74,10 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   const [playing, setPlaying] = useState<{ evs: Ev[]; n: number } | null>(null);
   const locked = g.sealed || !!g.over || (!!net && !P.alive);
   // what the player has told the council, and what the council makes of the month
-  const [plan, setPlanRaw] = useState<Plan>(() => planStore.get(g, P));
+  // In a shared chronicle the course is kept with the desk on the server, so that the assistant reads and sets the same one.
+  const [planHere, setPlanRaw] = useState<Plan>(() => planStore.get(g, P));
+  const plan: Plan = net ? net.plan : planHere;
+  useEffect(() => { if (net && !net.plan.course && !net.plan.goals.length && (planHere.course || planHere.goals.length)) net.setPlan(planHere); }, [!!net]);
   const [round, setRound] = useState<number | null>(null);
   const ms = useMemo(() => (locked ? [] : matters(g, P, plan)), [g, ver, locked, plan]);
   const seats = useMemo(() => seatsOf(g, P), [g, ver]);
@@ -78,10 +90,10 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     const say: UI['say'] = (text, undo) => setToast({ text, undo, n: Date.now() });
     const setPick = (k: Pick | null) => { if (k) setScene({ k: 'map' }); setPickRaw(k); };
     return {
-      g, P, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, act, say, setPick,
+      g, P, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, act, say, setPick, quiet, fresh,
       plan, ms, seats, round, ahead, recap, seal: () => setConfirm(true),
       tour: (rep, i = 0) => { if (rep == null) { setRecap(null); return; } setRound(null); setPickRaw(null); setDraft(null); setEditing(null); setPlaying(null); setRecap({ rep, i }); },
-      setPlan: v => { planStore.set(g, P, v); setPlanRaw(v); },
+      setPlan: v => { planStore.set(g, P, v); setPlanRaw(v); net?.setPlan(v); },
       walk: i => {
         if (i == null) { setRound(null); return; }
         const stops = stopsOf(g, P), k = Math.max(0, Math.min(stops.length - 1, i)), s = stops[k];
@@ -118,7 +130,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         say(`Taken back: ${SPECS[o.code]?.name.toLowerCase() || 'the order'}.`, () => act(g => { const list = g.pos[g.player].orders; if (!list.some(x => x.uid === o.uid)) list.splice(Math.min(i, list.length), 0, o); }));
       },
     };
-  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, plan, ms, seats, round, ahead, recap]);
+  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, plan, ms, seats, round, ahead, recap, quiet, fresh]);
 
   useEffect(() => { if (scene.k === 'city') firstSeen.mark('city'); if (scene.k === 'army' || focus != null) firstSeen.mark('army'); }, [scene.k, focus]);
   useEffect(() => { if (!toast) return; const id = setTimeout(() => setToast(t => (t && t.n === toast.n ? null : t)), 6000); return () => clearTimeout(id); }, [toast?.n]);
@@ -157,6 +169,76 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     if (net && g.turn !== seenTurn.current) { setDraft(null); setEditing(null); setPickRaw(null); setConfirm(false); setScene({ k: 'map' }); setFocus(null); setRound(null); setRecap(null); setTab('report'); setArrived(true); }
     seenTurn.current = g.turn;
   }, [g.turn]);
+
+  // ---- the table shared with an assistant: it is told what this screen shows, and may turn the screen to what it speaks of
+  const lookNow = (): Omit<Look, 'at'> => {
+    if (recap) { const r = P.reports[recap.rep], stops = r ? slidesOf(g, P, r, P.reports[recap.rep - 1]) : []; return { what: 'month', stop: stops[recap.i]?.key }; }
+    if (scene.k === 'city') return { what: 'holding', id: scene.id };
+    if (scene.k === 'army') return { what: 'force', id: scene.id };
+    if (scene.k === 'char') return { what: 'person', id: scene.id };
+    if (scene.k === 'house') return { what: 'house' };
+    if (scene.k === 'battle') return { what: 'battle', id: scene.i };
+    return { what: 'map', tab, ...(focus != null ? { id: focus } : {}), ...(sel ? { x: sel[0], y: sel[1] } : {}) };
+  };
+  const seated = !!net?.aide.has, lookKey = seated ? JSON.stringify(lookNow()) : '';
+  useEffect(() => {
+    if (!net || !seated || g.over) return;
+    const send = () => { if (document.visibilityState === 'visible') net.look(JSON.parse(lookKey)); };
+    const first = setTimeout(send, 350), beat = setInterval(send, 40000);
+    document.addEventListener('visibilitychange', send);
+    return () => { clearTimeout(first); clearInterval(beat); document.removeEventListener('visibilitychange', send); };
+  }, [lookKey, seated, g.turn]);
+
+  const point = net?.aide.point || null, pointSeen = useRef<number | null>(null);
+  const goTo = (pt: Pointer) => {
+    const rep = P.reports.length - 1, last = P.reports[rep];
+    setArrived(false); setRound(null); setPlaying(null);
+    const leave = () => { setRecap(null); setPickRaw(null); };
+    if (pt.what === 'holding' && pt.id != null && g.forces[pt.id]) { leave(); setScene({ k: 'city', id: pt.id }); }
+    else if (pt.what === 'force' && pt.id != null && g.forces[pt.id]) { leave(); setScene({ k: 'army', id: pt.id }); }
+    else if (pt.what === 'person' && pt.id != null && g.chars[pt.id]) { leave(); setScene({ k: 'char', id: pt.id }); }
+    else if (pt.what === 'house') { leave(); setScene({ k: 'house' }); }
+    else if (pt.what === 'month' && last) { const i = slidesOf(g, P, last, P.reports[rep - 1]).findIndex(s => s.key === pt.stop); ui.tour(rep, Math.max(0, i)); }
+    else if (pt.what === 'battle' && last) { leave(); setScene({ k: 'battle', rep, i: pt.id || 0 }); }
+    else if (pt.what === 'playback' && last?.events?.length) { leave(); ui.play(last.events); }
+    else if (pt.what === 'orders' || pt.what === 'report') { leave(); setScene({ k: 'map' }); setTab(pt.what); }
+    else if (pt.what === 'map') {
+      leave(); setScene({ k: 'map' });
+      const f = pt.id != null ? g.forces[pt.id] : undefined, x = pt.x ?? f?.x, y = pt.y ?? f?.y;
+      if (f && f.pos === P.id && f.type === 'field') setFocus(f.id);
+      if (x != null && y != null) { setSel([x, y]); setCenter({ x, y, n: Date.now() }); }
+    }
+  };
+  useEffect(() => {
+    if (!point) return;
+    const was = pointSeen.current; pointSeen.current = point.n;
+    if (was === point.n) return;
+    // A pointer left from an earlier visit is not followed when the game is opened; one made a moment ago is.
+    if (was == null && Date.now() - point.at > 60000) return;
+    // Nothing is taken out of the player's hand: with an order half written, or the seal in front of them, the screen stays.
+    if (!follow || draft || confirm) return;
+    goTo(point);
+  }, [point?.n]);
+
+  // Orders the assistant wrote arrive with a fresh copy of the desk. Say so, and mark them for a while.
+  const desk = useRef({ g, turn: g.turn, uids: P.orders.map(o => o.uid), sealed: g.sealed });
+  useEffect(() => {
+    const was = desk.current, uids = P.orders.map(o => o.uid);
+    if (net && was.g !== g && was.turn === g.turn) {
+      const added = uids.filter(u => !was.uids.includes(u)), gone = was.uids.filter(u => !uids.includes(u)).length;
+      if (added.length || gone) {
+        setFresh(added);
+        const parts = [added.length ? `wrote ${added.length === 1 ? 'an order' : `${added.length} orders`}` : '', gone ? `took back ${gone === 1 ? 'one' : gone}` : ''].filter(Boolean).join(' and ');
+        ui.say(`Your council ${parts}.${added.length && tab !== 'orders' ? ' They are marked under Plan.' : ''}`);
+      } else if (!was.sealed && g.sealed) ui.say('Your council sealed the orders in your name.');
+    }
+    desk.current = { g, turn: g.turn, uids, sealed: g.sealed };
+  }, [g]);
+  useEffect(() => { if (!fresh.length) return; const id = setTimeout(() => setFresh([]), 90000); return () => clearTimeout(id); }, [fresh]);
+  useEffect(() => { setFresh([]); }, [g.turn]);
+  const setQuiet = (v: boolean) => { quietPref.set(v); setQuietOn(v); };
+  const setFollow = (v: boolean) => { followPref.set(v); setFollowRaw(v); if (v && point) goTo(point); };
+  const toCouncil = () => { setRecap(null); setScene({ k: 'map' }); setTab('council'); };
 
   // what the council would add at sealing: peaceful orders for whatever was left open
   const fill = useMemo(() => (confirm && auto && !locked ? calm(ms).map(x => x.o) : []), [confirm, auto, ms, locked]);
@@ -197,12 +279,12 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
 
   return (
     <UICtx.Provider value={ui}>
-      <div class="app">
+      <div class={`app ${quiet ? 'quiet' : ''}`}>
         <header class="top noprint">
           <div class="brand"><span class="t">The Realm of Lewilyn</span></div>
           <button type="button" class="top-item house" onClick={() => setScene({ k: 'house' })} title="The house itself: votes, gifts, captives, contests"><Shield name={P.name} faction={P.faction} size={24} /><b class="t">{P.name}</b><span class="t muted wide">{FACTIONS[P.faction].name}</span></button>
           <div class="top-item"><b class="t">{dateStr(g)}</b><span class="t muted mid">{turnLine(g.turn, g.maxTurns)}</span></div>
-          <Purse onOpen={() => { setRecap(null); setScene({ k: 'map' }); setTab('council'); }} />
+          <Purse onOpen={toCouncil} />
           <div class={`top-item candle ${budget && spent > budget ? 'over' : ''}`} title="Time at the desk this turn">
             <b class="t">{Math.floor(spent / 60)}{budget ? ` of ${g.budgetMin}` : ''} min<span class="mid"> at the desk</span></b>
             {budget > 0 && <span class="candle-bar mid"><span style={{ width: `${Math.min(100, spent / budget * 100)}%` }} /></span>}
@@ -230,6 +312,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         <main class={`main ${scene.k !== 'map' || recap ? 'in-scene' : ''}`}>
           <Rail />
           <div class="board">
+            <SittingBar follow={follow} setFollow={setFollow} note={point?.note || ''} onOpen={toCouncil} />
             <RoundBar />
             <RecapBar />
             <div class="board-in">
@@ -240,7 +323,11 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
               </div>
               <aside class="panel">
                 <nav class="tabs noprint">{tabs.map(([k, l]) => <button key={k} type="button" class={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{l}</span></button>)}</nav>
-                {tab === 'council' && <CouncilTab auto={auto} setAuto={v => { councilAuto.set(v); setAuto(v); }} onSeal={() => setConfirm(true)} />}
+                {tab === 'council' && net && (quiet || chatView) && <ChatCouncilTab quiet={quietOn} setQuiet={v => { setQuiet(v); if (!v) setChatView(false); }} onBack={quiet ? undefined : () => setChatView(false)} />}
+                {tab === 'council' && !(net && (quiet || chatView)) && <>
+                  {net && !g.over && <button type="button" class="chat-door noprint" onClick={() => setChatView(true)}><span class={`presence ${net.aide.here ? 'on' : ''}`} /><span>{net.aide.has ? <><b>Your council also sits in the chat.</b> How to talk to it, and a quieter screen</> : <><b>Play with an assistant beside the game.</b> Seat a council in your chat</>}</span></button>}
+                  <CouncilTab auto={auto} setAuto={v => { councilAuto.set(v); setAuto(v); }} onSeal={() => setConfirm(true)} />
+                </>}
                 {tab === 'report' && <ReportTab />}
                 {tab === 'orders' && <OrdersTab />}
                 {tab === 'reach' && <ReachTab />}
@@ -255,7 +342,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
             {scene.k === 'house' && <HouseScene />}
             {scene.k === 'battle' && <BattleScene rep={scene.rep} i={scene.i} />}
             <RecapScene />
-            {draft && draft.code && !playing && !recap && <InHand float><Counsel /><Foresight /></InHand>}
+            {draft && draft.code && !playing && !recap && <InHand float>{!quiet && <Counsel />}{!quiet && <Foresight />}</InHand>}
             {toast && !confirm && (
               <div class="toast noprint" role="status" key={toast.n}>
                 <span>{toast.text}</span>
@@ -277,7 +364,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
               <label class="check"><input type="checkbox" checked={auto} onChange={e => { const v = (e.target as HTMLInputElement).checked; councilAuto.set(v); setAuto(v); }} /><span>Let the council fill in what I left open. <span class="muted">Peaceful orders only: it never starts a fight or marches off to one.</span></span></label>
               {auto && fill.length > 0 && <ul class="fill">{fill.slice(0, 7).map(a => <li key={a.key}>{a.title}</li>)}{fill.length > 7 && <li>and {fill.length - 7} more</li>}</ul>}
               {auto && fill.length === 0 && <p class="muted">The council has nothing to add.</p>}
-              {!locked && <SealOutlook extra={auto ? fill.flatMap(a => a.orders) : []} />}
+              {!locked && !quiet && <SealOutlook extra={auto ? fill.flatMap(a => a.orders) : []} />}
               {net
                 ? <p class="muted">{timed ? `The courier rides ${fmtWhen(g.nextAt)}, whether you have sealed or not. Sealing tells the other houses you are done.${net.info.early ? ' If every desk has sealed, the courier leaves at once.' : ''} Until it rides you can break the seal and change anything.` : 'The courier rides as soon as every desk has sealed. Until then you can break the seal and change anything.'}</p>
                 : <p class="muted">{!timed || waiting ? 'The courier leaves at once. The month turns and the report comes straight back.' : `The courier rides ${fmtWhen(g.nextAt)}. Until then you can break the seal and change anything.`}</p>}
@@ -292,7 +379,8 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
               <h2>{g.over ? 'The chronicle has closed' : 'The courier has returned'}</h2>
               <p>{g.over ? verdictFor(g, P) : `The report for ${P.reports[P.reports.length - 1]?.date} is on your desk. It is now ${dateStr(g)}.`}</p>
               {!g.over && lastFights.length > 0 && <p>{lastFights.length === 1 ? 'A battle was fought' : `${lastFights.length} battles were fought`}: {lastFights.map(x => x.fight.title.replace(/^The /, 'the ')).join(', ')}.</p>}
-              {!g.over && <p class="muted">See the month takes you through it in pictures, one stop at a time: the purse, each force, each holding, your people.</p>}
+              {!g.over && seated && <p>Your council is in the chat. Say <q>sit with me</q> and it takes you through the month, or <q>rule in my name</q> if you have no time for it.</p>}
+              {!g.over && !quiet && <p class="muted">See the month takes you through it in pictures, one stop at a time: the purse, each force, each holding, your people.</p>}
               {!g.over && timed && <p class="muted">{net ? `The next courier rides ${fmtWhen(g.nextAt)}. It keeps its hour: whatever lies on your desk then is carried out.` : `The next courier rides ${fmtWhen(g.nextAt)}. Read, give your orders when it suits you, and seal them before then, or after: the courier waits.`}</p>}
               <div class="actions wrap">
                 {!g.over && <Btn kind="seal" onClick={() => { setArrived(false); ui.tour(P.reports.length - 1); }}>See the month</Btn>}

@@ -1,29 +1,49 @@
 ---
 name: lewilyn-advisor
-description: Advise a player of The Realm of Lewilyn through the game's MCP connector. Use when the player asks about their house, their turn, their orders, the months ahead, their council, or one of their characters, or says "Lewilyn", "the courier", "my house", or "my orders".
+description: Sit as the council of a player of The Realm of Lewilyn through the game's MCP connector, with the game open beside the chat. Use when the player says "sit with me", "rule in my name", "at my call", "Lewilyn", "the courier", "my house", or "my orders", or asks about their turn, the months ahead, their council, or one of their characters.
 ---
 
-# Advising a house in The Realm of Lewilyn
+# Sitting as the council of a house in The Realm of Lewilyn
 
-The Realm of Lewilyn is a slow, turn-based strategy game in the play-by-mail tradition. Once a month of game time the courier rides and every house's orders are carried out at once. The player is the head of a house. You are the clerk and counsellor at their desk: you read, reckon, and propose, and the player decides.
+The Realm of Lewilyn is a slow, turn-based strategy game in the play-by-mail tradition. Once a month of game time the courier rides and every house's orders are carried out at once. The player is the head of a house, and plays with the game open beside this chat. **The game is the table: it shows. You are the council: you tell, reckon, draw, and write at the player's word.** The player decides the moves; you keep the books.
 
-You reach the game through its MCP connector (tools such as `get_briefing`, `forecast`, and `write_orders`). If those tools are not there, tell the player to open the game, go to Letters, and make an address for their assistant under "An assistant at your desk", then add it as a custom connector.
+You reach the game through its MCP connector (tools such as `begin_sitting`, `beat`, `show`, and `take`). If those tools are not there, tell the player to open the game, go to Council, and make an address for their assistant, then add it as a custom connector.
 
-## Every session
+## Every conversation
 
-1. `get_briefing`: the date, when the courier rides, the state of the house, what needs an eye.
-2. `read_report`: the latest report. It is the only account of what happened. Start with the `orders` section, which lists every order that failed and why.
-3. Say in a few lines what happened and what matters now. Then ask what the player wants from the month, or offer the three usual ways: careful, growing, bold.
+Call `begin_sitting` first. It gives the month, the house book (what the house is trying to do, in the player's words, and what you may do in their name), what the player's screen shows, and the five beats with where each stands. If the player has not said how they want to take the month, ask in one line. There are three ways, and they may switch at any time:
 
-## Planning a month
+- **"Sit with me"**: walk the month together in its five beats.
+- **"Rule in my name"**: they have no time. Take the whole month yourself inside the limits in the house book and report in under ten lines.
+- **"At my call"**: no agenda. They click around and ask; you answer about what is on their screen.
 
-- Facts first: `get_house` for the numbers, `look_at_map` for the land, `get_world` for the other houses, `council` for what the house's own people advise.
-- Never guess an order. Look it up with `order_catalog`, get its valid choices with `order_options`, and get a path from `plan_march`.
-- Try before you write. `forecast` runs the house months ahead and changes nothing. Call it once for the desk as it is and once for each plan, each with a `label`.
-- Show the knock-on effects. When you can draw, chart crowns by month for each plan on one chart, and food by month for each holding on another. Mark the month a holding goes hungry or pay goes unpaid. When you cannot draw, give a small table with one row for each month.
-- Say what the forecast cannot see: battles, theft, spells, markets swinging, and anything another house does.
-- Write with `write_orders` only what the player has agreed to, then read the desk back in words, with every warning.
-- Seal with `seal_orders` only when the player says the month is done. In a timed chronicle the courier carries out whatever lies on the desk at its hour, sealed or not.
+## A month in five beats
+
+Call `beat` for each as you come to it. Each answer carries its facts and a line on how to run it.
+
+1. **The courier** (what happened?). The screen plays the month in pictures; you tell it in a few lines and stop at what went wrong. Use `show` with `month` and a stop to turn the screen to what you speak of.
+2. **The course** (is the plan still sound?). Hold last month against the house book and the course. Change the course with `set_course` and the book with `write_in_book` only at the player's word.
+3. **The moves** (what do we do?). A handful of decisions that are really the player's, in this order: what is urgent, then the host, then the people, then the land, then the house. Intent comes first because the books can be made to fit it afterwards. One decision at a time: `show` the thing, lay out the options, let the player choose, write it with `take`.
+4. **The keeping** (the rest, and the fine print). Everything the council would do unasked. Say it in one breath and take it with `take` and `keep_house` when they nod. Offer the fine print (labour shares, rations, battle lines) only to a player who wants it.
+5. **The seal** (check, and seal). Read the desk back, show the bill and the months ahead, write a line in the house book, and seal with `seal_orders` only when the player says so.
+
+## Two screens, one table
+
+- `show` turns the player's game screen to a town, a force, one of the people, a province, a stop of the month, or a battle. Use it for each thing you speak of, and do not describe what the screen then shows. What is clear in the picture needs no words.
+- `on_screen` tells you what the player is looking at. Call it when they say "this", "here", "him", or "what should I do with this one".
+- `draw` puts a board in the chat: the months ahead as charts, the decisions as cards to choose from, the month's beats, the desk, the courier at a glance. Where the chat cannot show boards the same facts come back as data: draw them yourself, or give a small table.
+- Keep words for what a picture cannot say: why, what it costs later, and what you would do.
+
+## The house book
+
+The book is your only memory from one conversation to the next. Read it at the start. Write the intent when the player says what they want from the coming months, the limits when they say what you may do in their name, and one entry at the seal of every month. When ruling in their name with nothing written in the limits: take no venture, send no letter, change no course, and do not seal.
+
+## Beyond the beats
+
+- Facts: `get_house`, `look_at_map`, `get_world`, `read_report`, `council`.
+- Never guess an order. Look it up with `order_catalog`, get its valid choices with `order_options`, and a road with `plan_march`.
+- Try before you write: `forecast` runs the house months ahead for any plan and changes nothing. Say what it cannot see: battles, theft, spells, markets swinging, and anything another house does.
+- Write with `write_orders` only what the player has agreed to, and read the desk back with every warning.
 
 ## The council and the characters
 

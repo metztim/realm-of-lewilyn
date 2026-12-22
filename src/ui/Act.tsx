@@ -4,6 +4,8 @@ import { SPECS, SPEC_LIST, charsIn, describe, forcesAt, hostile, locAt, oddsWord
 import { Btn, sponsorForce, useUI, type UI } from './ctx';
 import { actsOf, milOf, ordersOf, plannedActs, tell } from './counsel';
 import { Field, settle } from './Orders';
+import { blocked } from './can';
+export { blocked };
 import { advised } from './advisors';
 
 // Orders as things to click: a card for every order a character, force, or holding can give where it stands,
@@ -71,37 +73,6 @@ export function Icon(p: { name: string; size?: number; tone?: string; flat?: boo
 // ---------- what an order needs before it can be given where its sponsor stands ----------
 const kindOf = (g: Game, who: number): 'char' | 'field' | 'loc' | 'pos' => g.chars[who] ? 'char' : g.forces[who] ? (g.forces[who].type === 'field' ? 'field' : 'loc') : 'pos';
 const fits = (s: Spec, k: string) => s.sponsor === k || (s.sponsor === 'force' && (k === 'field' || k === 'loc'));
-const HERE: Record<string, (g: Game, P: Position, who: number) => string> = {
-  B2: (g, P, w) => { const f = sponsorForce(g, w), L = f && locAt(g, f.x, f.y); return L && L.pos === P.id ? (L.loc!.steward === w && g.chars[w]?.force === L.id ? 'Already the steward here' : '') : 'Needs a holding of yours here'; },
-  C2: (g, P, w) => { const f = sponsorForce(g, w), L = f && locAt(g, f.x, f.y); return L && L.pos === P.id ? '' : 'Needs a holding of yours here'; },
-  C4: (g, P, w) => HERE.C2(g, P, w),
-  C5: (g, P, w) => { const c = g.chars[w], f = sponsorForce(g, w), L = f && locAt(g, f.x, f.y); return stat(c, 'faith') <= 0 ? 'Needs Faith' : L && L.loc!.guilds.some(x => x.kind === 'shrine') && !hostile(g, P.id, L.pos) ? '' : 'No shrine here'; },
-  C18: (g, _P, w) => g.chars[w].wounds > 0 ? '' : 'Not wounded',
-  C19: (g, _P, w) => stat(g.chars[w], 'wood') >= 3 ? '' : 'Needs Woodcraft 3',
-  C20: (g, _P, w) => { const f = sponsorForce(g, w); return stat(g.chars[w], 'lore') <= 0 ? 'Needs Lore' : f && locAt(g, f.x, f.y) ? '' : 'Needs a settlement here'; },
-  C21: (g, _P, w) => stat(g.chars[w], 'wood') + stat(g.chars[w], 'engineer') > 0 ? '' : 'Needs Woodcraft or Engineering',
-  C22: (g, P, w) => { const f = sponsorForce(g, w), L = f && locAt(g, f.x, f.y); return !f || soldiers(f) > 0 ? 'Only a party without soldiers' : L && !hostile(g, P.id, L.pos) && L.pos !== P.id ? '' : 'Needs a free or friendly settlement here'; },
-  E1: (g, _P, w) => { const L = g.forces[w]; return L.loc!.walls >= 5 ? 'The walls stand as high as walls can' : L.loc!.works.some(x => x.kind === 'walls') ? 'Already in hand' : (L.stock.stone || 0) < 60 * (L.loc!.walls + 1) ? `Needs ${60 * (L.loc!.walls + 1)} stone in store` : ''; },
-  E4: (g, P, w) => { const L = g.forces[w]; return L.loc!.market ? 'A marketplace stands here' : L.loc!.works.some(x => x.kind === 'market') ? 'Already in hand' : P.crowns < 350 ? 'Needs 350 crowns' : (L.stock.timber || 0) < 40 ? 'Needs 40 timber in store' : ''; },
-  K3: (g, P, w) => { const f = g.forces[w], L = f && locAt(g, f.x, f.y); return !Object.keys(f.wares).length ? 'No wares to sell' : L && L.loc!.market && !hostile(g, P.id, L.pos) ? '' : 'No market here'; },
-  M5: (g, _P, w) => soldiers(g.forces[w]) ? '' : 'Needs soldiers',
-  M7: (g, _P, w) => soldiers(g.forces[w]) ? '' : 'Needs soldiers',
-  M8: (g, _P, w) => soldiers(g.forces[w]) ? '' : 'Needs soldiers',
-  M11: (g, _P, w) => soldiers(g.forces[w]) >= 50 ? '' : 'Needs fifty soldiers',
-  M12: (g, P, w) => { const f = g.forces[w], L = locAt(g, f.x, f.y); return L && L.pos !== P.id && !hostile(g, P.id, L.pos) ? '' : 'Needs a settlement that will have you'; },
-  B8: (g, _P, w) => g.forces[w].type === 'field' ? '' : 'Holdings never retreat',
-};
-/** Why an order cannot be given now, or nothing when it can. */
-export function blocked(ui: UI, s: Spec, who: number): string {
-  const { g, P } = ui, c = g.chars[who];
-  if (s.only && P.arch !== s.only) return 'Only a band without a hall';
-  if (c && c.state !== 'ok') return 'Cannot act';
-  if (s.acts && c && plannedActs(P, c, ui.editing) + s.acts > actsOf(c)) return 'No actions left this month';
-  const h = HERE[s.code]?.(g, P, who); if (h) return h;
-  const o: Order = settle(g, { uid: 0, code: s.code, who, p: {} });
-  for (const q of s.params) { if (q.type !== 'choice' || q.key === 'when' || (q.show && !q.show(o))) continue; if (!q.opts!(g, o).length) return 'Nothing here to use it on'; }
-  return '';
-}
 /** What an order does, in a breath: the line under its name on a card. The full account is in the order's own help. */
 const BRIEF: Record<string, string> = {
   B1: 'Lead a company in battle, or command the whole force.', B2: 'Keep the holding here: more is made, and unrest stays down.', B3: 'Move into another force of yours in this province.',
@@ -276,7 +247,7 @@ export function Given(p: { who: number; also?: number[]; empty?: ComponentChildr
   return (
     <div class="given">
       {list.map(o => (
-        <div class="given-row" key={o.uid}>
+        <div class={`given-row ${ui.fresh.includes(o.uid) ? 'fresh' : ''}`} key={o.uid} title={ui.fresh.includes(o.uid) ? 'Written by your council just now' : undefined}>
           <Icon name={ICON_OF[o.code] || 'star'} size={22} />
           <span class="given-text"><b>{SPECS[o.code]?.name}</b>{tell(g, o) ? <span class="muted"> · {tell(g, o)}</span> : null}{p.also?.includes(o.who) && g.chars[o.who] ? <span class="muted"> · {g.chars[o.who].name}</span> : null}</span>
           {!ui.locked && <button type="button" class="x" title="Take this order back" aria-label="Take this order back" onClick={() => ui.strike(o.uid)}><Icon name="cross" flat size={12} /></button>}

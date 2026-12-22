@@ -153,7 +153,7 @@ function Portrait(p: { c: Character; free: number; all: number }) {
 
 function Dial(p: { name: string; v: number; max?: number; note?: string }) {
   const max = p.max ?? 10;
-  return <><div class="dial"><span class="dial-l">{p.name}</span><span class="pips">{Array.from({ length: max }, (_, i) => <i key={i} class={i < p.v ? 'on' : ''} />)}</span><b class="dial-n">{p.v}</b></div>{p.note && <p class="dial-note">{p.note}</p>}</>;
+  return <><div class="dial" title={p.note}><span class="dial-l">{p.name}</span><span class="pips">{Array.from({ length: max }, (_, i) => <i key={i} class={i < p.v ? 'on' : ''} />)}</span><b class="dial-n">{p.v}</b></div>{p.note && <p class="dial-note">{p.note}</p>}</>;
 }
 
 /** What each attribute and skill is good for, as the rules have it. */

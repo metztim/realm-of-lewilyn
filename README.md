@@ -129,37 +129,70 @@ Open the address the host gave you in a browser, or start the desktop app and ty
 
 ## Playing with an assistant
 
-Every player of a shared chronicle can bring an AI assistant such as Claude to the desk. It reads the reports, hears the council, reckons the months ahead for any plan the player wants to try, and writes the orders the player agrees on. The assistant talks to the game server, never to the code, and it gets the same view as the player's own desk.
+The game is made to be played with an AI assistant such as Claude open beside it. The two share the work: **the game is the table and shows; the assistant is the council and tells.** The assistant reads the reports, walks the player through the month, reckons and charts the months ahead, and writes the orders the player agrees on. The screen keeps to pictures. The assistant talks to the game server, never to the code, and it gets the same view as the player's own desk.
 
 ### Seating one
 
-1. Open the game, go to Letters, and under "An assistant at your desk" make an address for your assistant. It looks like `https://your.server/mcp/ABC123.a-long-key` and is shown once.
+1. Open the game, go to Council (or Letters), and make an address for your assistant. It looks like `https://your.server/mcp/ABC123.a-long-key` and is shown once.
 2. Give the address to your assistant as a remote MCP server:
    - **Claude (web, desktop, phone):** Settings, Connectors, add a custom connector, paste the address.
    - **Claude Code:** `claude mcp add --transport http lewilyn "ADDRESS"`
    - **Codex:** `codex mcp add lewilyn --url "ADDRESS"`
    - Any other assistant that speaks the Model Context Protocol over HTTP takes the same address.
-3. Ask it to plan the month with you.
+3. Keep the game open in one window and the chat in another, and say how you want to take the month.
 
 The server must be reachable from where the assistant runs. Claude's connectors call from the internet, so the server needs a public HTTPS address; a server on your own computer works with Claude Code and other assistants that run there.
 
 To send the assistant away, press "Send the assistant away" in the same place. Making a new address puts the old one out.
 
+### Three ways to take a month
+
+| Say | What happens |
+|---|---|
+| "Sit with me" | The council walks the month with you in five beats. You decide; it shows, reckons, and writes. |
+| "Rule in my name" | No time this month. The council takes the whole month inside the limits in the house book and reports in a few lines. Unless the book says otherwise it takes no venture, sends no letter, and does not seal. |
+| "At my call" | No agenda. Click around the game and ask about whatever is on your screen. |
+
+### A month in five beats
+
+1. **The courier**: what happened. The screen plays the month in pictures; the chat tells it.
+2. **The course**: is the plan still sound. Last month is held against the house book and the course of the house.
+3. **The moves**: the handful of decisions that are really yours, taken in the order urgent, the host, your people, the land, the house. Intent first: the books can be made to fit it afterwards.
+4. **The keeping**: everything the council would do unasked, taken in one word, and the fine print for those who want it.
+5. **The seal**: the desk read back, the bill and the months ahead, a line in the house book, and the seal.
+
+The bar across the top of the board shows where the month stands. The **house book** (under Council) holds what the house is trying to do in the player's own words, what the assistant may do when it rules in their name, and a line for each month. It is kept on the server, so a new conversation picks up where the last one stopped.
+
+### Two screens, one table
+
+- The assistant can **turn the game screen** to what it speaks of (`show`): a town, a force, one of the people, a province, a stop of the month in pictures, a battle. A note says why the screen moved, and "Follow" switches this off.
+- The game **tells the assistant what the player is looking at** (`on_screen`), so "what should I do with this one?" has an answer.
+- Orders the assistant writes appear on the desk within a second or two and are marked for a while.
+- Where the chat can show MCP Apps, `draw` puts **boards in the chat**: the months ahead as charts, decisions as cards with a Choose button, the month's beats, the desk. Elsewhere the same facts come back as data for the assistant to draw or tabulate.
+
+### The quiet desk
+
+While an assistant is seated the screen drops what the chat now carries: the council's advice boxes, the forecasts beside each town and force, and the words that explain a picture or argue for an order. What is clear in the picture is not said again in text. "Keep the council on the screen as well" under Council brings it all back, and a desk with no assistant is unchanged.
+
 ### What the assistant can do
 
 | Tool | What it does |
 |---|---|
-| `get_briefing` | Where the house stands, when the courier rides, what needs an eye. |
-| `read_report` | Any monthly report the house has, whole or by section. |
+| `begin_sitting`, `beat` | The month laid out, the way of sitting, and each of the five beats with its facts and how to run it. |
+| `take` | Writes the options the player chose, and on a word the whole keeping. |
+| `show`, `on_screen` | Turns the player's screen to something; says what the player is looking at. |
+| `house_book`, `write_in_book`, `set_course` | The standing plan, the limits for ruling in the player's name, a line a month, and the course of the house. |
+| `draw` | A board in the chat: months ahead, decisions, the month, the desk, the courier at a glance. |
+| `get_briefing`, `read_report` | Where the house stands, and any monthly report, whole or by section. |
 | `get_house`, `get_world`, `look_at_map` | The house's holdings, forces, and characters; the houses it has met, the wars, the Seats, the contests; the land it has mapped. |
 | `council` | The four seats of the council, who holds each, how each speaks, and what each advises, with orders ready to write. |
 | `order_catalog`, `order_options`, `plan_march` | Every order, the valid choices of one order as things stand, and a road for a march. |
-| `forecast` | The months ahead for the desk as it is, or for any set of orders the player wants to try, without writing anything. Made for comparing plans and drawing charts. |
+| `forecast` | The months ahead for the desk as it is, or for any set of orders the player wants to try, without writing anything. |
 | `get_orders`, `write_orders`, `remove_orders`, `seal_orders` | The desk: read it, write on it, clear it, seal it. |
 | `read_letters`, `send_letter` | Letters between the players. |
 | `suggest_improvement` | A note to the host on how the game could be better. |
 
-The server also offers ready-made prompts (plan the month, hold a council, speak as one of my people, what if, after the courier), and [`assistant/lewilyn-advisor`](assistant/lewilyn-advisor/SKILL.md) is a skill for Claude with the same working method, for players who want to install it.
+The server also offers ready-made prompts (sit with me, rule in my name, at my call, hold a council, speak as one of my people, what if, after the courier), and [`assistant/lewilyn-advisor`](assistant/lewilyn-advisor/SKILL.md) is a skill for Claude with the same working method, for players who want to install it.
 
 ### Why it cannot cheat
 
@@ -241,10 +274,14 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 | `src/net/protocol.ts` | The shapes the server and the game exchange, and the courier's timetable. |
 | `server/` | The game server: plain Node HTTP with no dependencies, JSON files on disk, and seats held by a key that is stored hashed. |
 | `server/mcp.ts` | The assistant's door: the Model Context Protocol over HTTP, the tools an assistant is given, and the ready-made prompts. It works only on the view of the house the assistant's key belongs to. |
-| `assistant/` | A skill for Claude on how to advise a house through that door. |
+| `server/sitting.ts` | A month at the table with an assistant: the five beats, which decisions are the player's and which the council keeps, and what each beat tells. |
+| `server/board.ts` | The board the assistant draws in the chat (an MCP App): charts of the months ahead, decisions as cards, the month's beats. One page that brings everything with it. |
+| `assistant/` | A skill for Claude on how to sit as the council of a house through that door. |
 | `src/ui/` | The interface in Preact: start screen, lobby, relief map with playback and marching, the views of a holding, a force, a character, the house, and a battle, the council, the report, the month's plan, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
 | `src/ui/counsel.ts` | The council's advice, built on the same code that writes a steward-run house's orders, and the helpers that place and describe orders given from the picture. |
 | `src/ui/advisors.ts` | The council's seats, the courses and their goals, the choices in each decision, the opinion on an order in hand, and the stops of the inspection. |
+| `src/ui/Sitting.tsx` | What the game shows of the assistant: the bar with the five beats, the three ways to take a month, the house book. `Game.tsx` follows the assistant's pointer and tells the server what the screen shows. |
+| `src/ui/can.ts`, `src/ui/fights.ts` | The parts of the interface's reckoning that the server shares, kept free of anything that needs a browser. |
 | `electron/` | The desktop shell. The page runs sandboxed and reaches save files through a four-call bridge. |
 | `site/` | The game's page, a single HTML file that lists the servers in `servers.json` and the worlds on each. |
 | `deploy/` | What a host needs to keep the server running on a Mac. |
