@@ -830,3 +830,66 @@ button.sight:hover { background: var(--on-bg); }
   .cry p { font-size: 15.500px; }
 }
 @media print { .recap { display: none !important; } }
+
+/* ---------- people as stained glass: the window a character stands in ---------- */
+.glass-wall { fill: #1d1e28; }
+.glass-courses path { fill: none; stroke: #000; stroke-width: 1.6; opacity: .22; }
+.glass-sill { fill: #4a4b58; stroke: #0b0d15; stroke-width: 1.6; }
+.glass-head { transform-box: fill-box; transform-origin: 50% 90%; transform: rotate(var(--tilt, 0deg)); }
+:root[data-theme="dark"] .glass-wall { fill: #0b0c12; }
+.glass-win { display: block; width: 100%; height: auto; overflow: visible; }
+/* the nave: the dark wall the windows are set in, with what is known of a person written on it */
+.scene-stage.court.nave { background: radial-gradient(120% 90% at 50% 40%, #23242f, #17181f); }
+:root[data-theme="dark"] .scene-stage.court.nave { background: radial-gradient(120% 90% at 50% 40%, #10111a, #07080d); }
+.city-pic.glass { overflow: visible; }
+.scene.portrait { container-type: size; }
+.scene.portrait .scene-stage.court.side { flex: 0 0 auto; }
+.scene.portrait .court-view.tall { flex: none; width: clamp(240px, 46cqh, 40cqw); height: 100%; }
+.court-view .scene-bar.bare { padding: 6px; background: none; border: 0; box-shadow: none; }
+.court-sheet.wall { position: relative; flex: 0 0 330px; width: 330px; padding: 30px 30px 28px 6px; background: none; border-left: 0; color: #e9e2cf; }
+.wall-name { font: 600 34px/1.05 var(--display); letter-spacing: .01em; color: #f8e9b9; text-wrap: balance; }
+.wall-role { margin: 10px 0 20px; font-size: 15px; line-height: 1.35; color: #b9b3a2; }
+.court-sheet.wall .folk { margin-bottom: 26px; }
+.court-sheet.wall .person { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.2); color: #efe8d6; }
+.court-sheet.wall .person:hover:not(:disabled) { background: rgba(255,255,255,.12); }
+.court-sheet.wall .person i { color: #b9b3a2; }
+.court-sheet.wall .dial { grid-template-columns: 104px auto 1fr; margin-bottom: 12px; cursor: help; }
+.court-sheet.wall .dial-l { color: #d8d1bf; }
+.court-sheet.wall .dial-n { color: #f8e9b9; }
+.court-sheet.wall .pips { gap: 2px; }
+.court-sheet.wall .pips i { width: 12px; height: 12px; border: 1.500px solid #07080d; background: #32333f; transform: rotate(45deg) scale(.82); }
+.court-sheet.wall .pips i.on { background: linear-gradient(135deg, #fbe39a, #e8a81c); box-shadow: 0 0 7px rgba(240,180,41,.55); }
+.court-sheet.wall hr { border: 0; border-top: 1px solid rgba(255,255,255,.13); margin: 16px 0; }
+.court-sheet.wall .gauge { margin-top: 14px; grid-template-columns: 104px 1fr auto; }
+.court-sheet.wall .gauge-l { color: #b9b3a2; }
+.court-sheet.wall .gauge-bar { border-color: #07080d; background: #32333f; }
+.court-sheet.wall .tags { margin-top: 22px; }
+.court-sheet.wall .tags:empty { display: none; }
+.scene.portrait .plaque { flex: 1 1 0; width: auto; min-width: min(400px, 100%); }
+.scene.portrait .plaque > * { max-width: 780px; }
+.scene.sheet .plaque > h4:first-child { margin-top: 4px; }
+/* the house: a wall of windows, one for each of its people */
+.court-view.windows { container-type: size; display: flex; flex-direction: column; justify-content: center; gap: 14px; padding: 62px 18px 16px; overflow-y: auto; }
+.win-row { display: flex; justify-content: center; align-items: flex-end; gap: 14px; }
+.win { --w: min(calc((100cqw - 36px) / var(--cols) - 14px), calc(((100cqh - 78px) / var(--rows) - 62px) * .46), 300px); width: var(--w); min-width: 92px; flex: none; display: grid; justify-items: center; padding: 0; border: 0; background: none; color: #efe8d6; font: inherit; cursor: pointer; }
+.win .glass-win { transition: filter .15s, transform .15s; }
+.win:hover .glass-win, .win:focus-visible .glass-win { filter: brightness(1.14); transform: translateY(-3px); }
+.win b, .win i { display: block; }
+.win b { margin-top: -2px; font: 600 19px/1.1 var(--serif); color: #f8e9b9; }
+.win i { margin-top: 5px; font: 400 13px/1.1 var(--sans); font-style: normal; color: #b9b3a2; }
+/* the house's numbers and the powers of the realm, without boxes */
+.scene.house .bigstats { gap: 18px 10px; margin: 2px 0 20px; }
+.scene.house .bigstats > div { padding: 0 0 0 12px; border: 0; border-left: 2px solid var(--came2); background: none; box-shadow: none; }
+.scene.house .bigstats b { font-size: 28px; }
+.powers { list-style: none; margin: 0 0 20px; padding: 14px 0 0; border-top: 1px solid var(--came2); display: flex; flex-wrap: wrap; gap: 10px 20px; }
+.powers li { display: flex; align-items: center; gap: 8px; font-size: 14.500px; line-height: 1; }
+.powers b { font-weight: 600; }
+.powers i { font-style: normal; color: var(--soft); }
+@media (max-width: 820px) {
+  .scene.portrait { container-type: normal; }
+  .scene.portrait .court-view.tall { width: auto; height: 66vh; }
+  .court-sheet.wall { width: auto; flex: none; padding: 8px 16px 22px; }
+  .court-view.windows { container-type: inline-size; padding-top: 58px; }
+  .win { --w: min(calc((100cqw - 36px) / min(var(--cols), 3) - 14px), 200px); }
+  .win-row { flex-wrap: wrap; }
+}

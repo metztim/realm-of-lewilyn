@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { dateStr, fmt, type Character, type Ev } from '../engine';
 import { Btn, useUI } from './ctx';
 import { Shield, glassOf, lookOf } from './art';
-import { Bust } from './figure';
+import { Bust } from './glass';
 import { ICONS, Icon } from './Act';
 import { Picture, TRADE_ICON } from './Town';
 import { BattleScene } from './Battle';

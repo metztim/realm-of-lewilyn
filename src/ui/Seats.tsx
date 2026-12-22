@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { dateStr, fmt, openContests, type Character } from '../engine';
 import { Btn, useUI } from './ctx';
 import { lookOf } from './art';
-import { Bust } from './figure';
+import { Bust } from './glass';
 import { ICON_OF, Icon } from './Act';
 import { settle } from './Orders';
 import { actsOf, councilAuto, follow, marchOf, milOf, plannedActs } from './counsel';
