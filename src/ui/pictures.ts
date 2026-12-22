@@ -1,0 +1,24 @@
+// The painted pictures of places and soldiers: found by name, fetched and unpacked once, and kept for as long
+// as the game is open. They are made ahead of time by the scripts in design/studio.
+
+/** A piece on a sheet: where it lies, where its foot is, and by how much it was shrunk against its neighbours. */
+export type Cut = [x: number, y: number, w: number, h: number, footX: number, footY: number, scale?: number];
+
+const base = (k: string) => k.split('/').pop()!.replace(/\.\w+$/, '');
+const named = <T,>(all: Record<string, unknown>) => Object.fromEntries(Object.entries(all).map(([k, v]) => [base(k), v])) as Record<string, T>;
+export const ART = named<string>({
+  ...import.meta.glob('../art/town/*.webp', { eager: true, query: '?url', import: 'default' }),
+  ...import.meta.glob('../art/land/*.webp', { eager: true, query: '?url', import: 'default' }),
+  ...import.meta.glob('../art/host/*.webp', { eager: true, query: '?url', import: 'default' }),
+});
+export const CUTS = named<Record<string, Cut>>({ ...import.meta.glob('../art/town/*.json', { eager: true, import: 'default' }), ...import.meta.glob('../art/host/*.json', { eager: true, import: 'default' }) });
+
+const shelf = new Map<string, Promise<HTMLImageElement | null>>();
+/** A picture by name, or nothing if there is none. */
+export function picture(name: string): Promise<HTMLImageElement | null> {
+  if (!ART[name]) return Promise.resolve(null);
+  let p = shelf.get(name);
+  if (!p) { p = new Promise(done => { const im = new Image(); im.onload = () => im.decode().then(() => done(im), () => done(im)); im.onerror = () => { shelf.delete(name); done(null); }; im.src = ART[name]; }); shelf.set(name, p); }
+  return p;
+}
+export const blank = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };

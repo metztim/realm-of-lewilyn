@@ -12,7 +12,7 @@ const FACES = files(import.meta.glob('../art/faces/*.webp', { eager: true, query
 const ROOMS = files(import.meta.glob('../art/rooms/*.webp', { eager: true, query: '?url', import: 'default' }));
 
 /** The dyed wool of each power: quieter than the glass on the map, as cloth is. */
-const CLOTH = ['#8d8878', '#c28d30', '#99332c', '#3a6e4e', '#3f639f', '#624785'];
+const CLOTH = ['#a09a88', '#dca23a', '#b23a32', '#46845d', '#4a74b8', '#7656a0'];
 export const clothOf = (faction: number) => CLOTH[faction] || CLOTH[0];
 
 /** Endings that are women's names among each people. A name tells which of the portraits belongs to it, always the same one. */
