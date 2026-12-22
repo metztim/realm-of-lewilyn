@@ -7,6 +7,8 @@ interface Step { label: string; text: string; loss: [number, number]; gone: [num
 export interface Fight { title: string; intro: string; units: Unit[]; steps: Step[]; names: [string, string]; n0: [number, number]; left: [number, number]; end: string; walls: number; atkWon: boolean }
 
 const START = /^(The storming of|The assault on|The battle at) /;
+/** The clerks' line without what only clerks need: the numbers of forces and of places in the line. */
+const told = (t: string) => t.replace(/ \([FL]\d+\)/g, '').replace(/ \([^()]*slot \d+\)/g, '').replace(/ in slot \d+/g, '').replace(/ at \u2060?\d+,\d+/g, '');
 /** Every battle told in a report, with where its account begins. */
 export function fightsIn(r: Report | undefined): { sec: number; at: number; fight: Fight }[] {
   const out: { sec: number; at: number; fight: Fight }[] = [];
@@ -31,10 +33,10 @@ export function fightsIn(r: Report | undefined): { sec: number; at: number; figh
         if (l) { st.loss = [+l[2], +l[4]]; st.text = l[5]; }
         for (const x of t.matchAll(/in slot (\d+) of (.+?) (are destroyed|break and run)/g)) { const sd = sideOf(x[2]); if (sd >= 0) (x[3] === 'are destroyed' ? st.gone : st.ran).push([sd, +x[1]]); }
         for (const x of t.matchAll(/The reserve \([^)]*?slot (\d+)\) of (.+?) moves up/g)) { const sd = sideOf(x[2]); if (sd >= 0) st.up.push([sd, +x[1]]); }
-        steps.push(st);
+        steps.push({ ...st, text: told(st.text) });
       }
       const walls = +(/walls of level (\d+)/.exec(intro)?.[1] || 0);
-      out.push({ sec: si, at: i, fight: { title: h.t, intro, units, steps, names, n0: [+tally.rows[0][1] || 0, +tally.rows[1][1] || 0], left: [+tally.rows[0][3] || 0, +tally.rows[1][3] || 0], end, walls, atkWon: new RegExp(`${names[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} holds the field|without a blow`).test(end) } });
+      out.push({ sec: si, at: i, fight: { title: h.t, intro: told(intro), units, steps, names, n0: [+tally.rows[0][1] || 0, +tally.rows[1][1] || 0], left: [+tally.rows[0][3] || 0, +tally.rows[1][3] || 0], end: told(end), walls, atkWon: new RegExp(`${names[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} holds the field|without a blow`).test(end) } });
       i = j;
     }
   });

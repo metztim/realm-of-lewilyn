@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fmt, type Character, type Ev } from '../engine';
 import { Btn, useUI } from './ctx';
 import { Shield, glassOf } from './art';
-import { Face } from './paint';
+import { Face, Room } from './paint';
 import { ICONS, Icon } from './Act';
 import { Fact } from './Parts';
 import { Picture, TRADE_ICON } from './Town';
@@ -123,6 +123,8 @@ function Route(p: { points: number[][]; marches: { pts: number[][]; own: boolean
 const dotOf = (e: Ev): Dot | null => (e.k === 'battle' ? { x: e.x, y: e.y, icon: 'sword', tone: e.won ? 'emerald' : 'ruby' } : e.k === 'mark' ? { x: e.x, y: e.y, icon: 'star', tone: e.tone === 'bad' ? 'ruby' : e.tone === 'good' ? 'emerald' : 'gold' } : null);
 
 // ---------- the stops ----------
+/** The house's own hall, behind whatever is told there. */
+const InHall = () => <div class="backdrop" aria-hidden="true"><Room kind="hall" faction={useUI().P.faction} /></div>;
 function Purse(p: { s: Of<'purse'>; latest: boolean }) {
   const ui = useUI(), { P } = ui, s = p.s, earned = s.made.reduce((a, x) => a + x.n, 0), other = s.income == null ? 0 : s.income - earned + s.pay;
   const rows: { label: string; n: number }[] = [...s.made.map(x => ({ label: x.name, n: x.n })), ...(other ? [{ label: other > 0 ? 'Spoils, sales, gifts' : 'Works, purchases, fees', n: other }] : []), ...(s.pay ? [{ label: 'Pay', n: -s.pay }] : [])];
@@ -132,6 +134,7 @@ function Purse(p: { s: Of<'purse'>; latest: boolean }) {
   useTold(left < 0 ? '' : left === 0 ? 'As things stand we cannot pay everyone this month.' : `At this rate we cannot pay everyone in ${left} ${left === 1 ? 'month' : 'months'}.`, undefined, 'purse');
   return (
     <div class="scene recap-scene">
+      <InHall />
       <div class="scene-stage ledger">
         <div class="ledger-in">
           <Shield name={P.name} faction={P.faction} size={84} />
@@ -157,7 +160,7 @@ function Purse(p: { s: Of<'purse'>; latest: boolean }) {
 }
 
 function Failed(p: { s: Of<'failed'> }) {
-  return <div class="scene recap-scene"><div class="scene-stage ledger"><div class="cries"><h2>{p.s.title}</h2>{p.s.lines.map((l, i) => <div class="cry t-bad" key={i}><Icon name="cross" size={40} tone="ruby" /><p>{l.t}</p></div>)}</div></div></div>;
+  return <div class="scene recap-scene"><InHall /><div class="scene-stage ledger"><div class="cries"><h2>{p.s.title}</h2>{p.s.lines.map((l, i) => <div class="cry t-bad" key={i}><Icon name="cross" size={40} tone="ruby" /><p>{l.t}</p></div>)}</div></div></div>;
 }
 
 function ForceStop(p: { s: Of<'force'>; latest: boolean }) {
@@ -210,6 +213,7 @@ function People(p: { s: Of<'people'>; latest: boolean }) {
   const folk = [...s.folk].sort((a, b) => +!!b.lines.length - +!!a.lines.length);
   return (
     <div class="scene recap-scene">
+      <InHall />
       <div class="scene-stage court">
         <div class="folk-wall">
           {folk.map(x => {
@@ -256,6 +260,7 @@ function News(p: { s: Of<'news'> }) {
   const s = p.s, icon = (t: string): [string, string] => (/^WAR\./.test(t) ? ['sword', 'ruby'] : /^PEACE\./.test(t) ? ['heart', 'emerald'] : /deed|rolls|renown/i.test(t) ? ['crown', 'gold'] : /contest|purse|tourney|hunt|fair|crusade|heralds/i.test(t) ? ['flag', 'gold'] : ['scroll', '']);
   return (
     <div class="scene recap-scene">
+      <InHall />
       <div class="scene-stage ledger"><div class="cries">
         {s.cries.map((l, i) => { const [ic, tone] = icon(l.t); return <div class={`cry ${l.tone ? `t-${l.tone}` : ''}`} key={i}><Icon name={ic} size={40} tone={tone} /><p>{l.t}</p></div>; })}
         {s.standing.length > 0 && <div class="signs">{s.standing.map((r, i) => <span class="fact" key={i} title={`${r.Faction}: ${String(r.Standing).toLowerCase()}`}><Icon name={r.Standing === 'At war' ? 'sword' : 'heart'} size={26} tone={r.Standing === 'At war' ? 'ruby' : 'emerald'} /><b>{String(r.Faction)}</b></span>)}</div>}

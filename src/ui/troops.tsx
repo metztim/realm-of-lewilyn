@@ -41,13 +41,15 @@ export function piece(p: { key?: string | number; n: string; x: number; y: numbe
 }
 
 const KIND = Object.fromEntries(Object.entries(TROOPS).map(([k, t]) => [t.name.toLowerCase(), k]));
+/** What a company is, whether or not its people are named before it: "riders" or "Marchfolk riders". */
+const kindOf = (what: string) => { const w = what.toLowerCase(); return KIND[w] || KIND[Object.keys(KIND).find(k => w.endsWith(' ' + k)) ?? ''] || 'guards'; };
 /** The few that have no picture of their own borrow a likeness, at their own size. */
 const LIKE: Record<string, [string, number]> = { giant: ['ogre', 1.7], wyvern: ['harpy', 2], drake: ['serpent', 2.4] };
 const BIG = /^(riders|knights|revenant|bear|serpent|troll|ogre|spider|harpy|giant|wyvern|drake)$/;
 
 /** A company in ranks about its own middle. `up` faces it up the picture, so its ranks fall away below. */
 export function ranks(p: { full: number; alive: number; glass: string; up: boolean; night: boolean; fight?: boolean; what: string }) {
-  const kind = KIND[p.what.toLowerCase()] || 'guards', [n, s] = LIKE[kind] || [kind, 1], big = BIG.test(kind);
+  const kind = kindOf(p.what), [n, s] = LIKE[kind] || [kind, 1], big = BIG.test(kind);
   const cols = Math.min(6, p.full), rows = Math.ceil(p.full / 6), back = p.up ? 1 : -1, CW = big ? 23 : 18, RH = big ? 21 : 15, figs: [number, ComponentChildren][] = [];
   for (let i = 0; i < p.full; i++) {
     const r = Math.floor(i / 6), k = i % 6, x = (k - (cols - 1) / 2) * CW + (r % 2 ? 3 : -3), y = back * r * RH + (k % 2) * 1.5;

@@ -98,7 +98,13 @@
 .made .made-item b { display: block; text-box: trim-both cap alphabetic; font: 700 14px/1 var(--sans); color: var(--good); }
 .ledger-story { margin: 0; font: 400 16.5px/1.5 var(--serif); color: var(--body2); }
 .cries h2 { font: 600 34px/1.05 var(--display); color: var(--bright); }
-.recap .scene-stage.court { background: var(--lattice), linear-gradient(180deg, var(--proclaim-top), var(--vault)); background-size: 26px 45px, 26px 45px, auto; }
+.recap-scene > .backdrop { position: absolute; inset: 0; }
+.recap-scene > .backdrop::after { content: ''; position: absolute; inset: 0; background: rgba(14, 11, 9, .34); }
+.recap-scene > .backdrop ~ .scene-stage { background: none; }
+.recap .ledger-in { padding: 28px 30px; background: var(--vault); border: 2px solid var(--lead); box-shadow: var(--card-ring); }
+.recap .ledger-in > .flow { padding: 0; background: none; border: 0; box-shadow: none; }
+.recap .cries h2 { color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
+.recap .cries > .signs { justify-self: start; padding: 12px 14px; background: var(--vault); border: 2px solid var(--lead); }
 .folk-also { grid-column: 1 / -1; padding: 14px 16px; background: var(--vault); border: 2px solid var(--lead); }
 
 /* ---------- everyone, and what they do ---------- */

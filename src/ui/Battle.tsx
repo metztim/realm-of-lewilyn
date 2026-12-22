@@ -90,11 +90,13 @@ export function BattleScene(p: { rep: number; i: number; /** Shown as a stop of 
   const missiles = at > 0 && /missile/i.test(f.label), company = (u: Unit, i: number) => { const [x, y] = place(u); return <Company key={`${u.side}-${u.slot}`} u={u} n={f.n[i]} n0={u.n} per={per} glass={glass[u.side]} x={x} y={y} ran={f.ran[i]} out={f.out[i]} hit={at > 0 && f.loss[u.side] > 0 && f.front[i] && !f.out[i]} fight={met && !over && f.front[i] && !f.out[i]} up={u.side === 0} night={night} />; };
   // the field lies where the fight was, if the clerks named a place the house knows
   const [px, py] = (() => { const l = Object.values(g.forces).find(x => x.type === 'location' && F.title.includes(x.name)), h = l || Object.values(g.forces).find(x => x.name === F.names[0] || x.name === F.names[1]); return h ? [h.x, h.y] : [0, 0]; })();
+  // with nobody waiting behind the lines the picture comes closer
+  const tall = F.walls || U.some(u => u.slot > 5) ? H : 660;
   const winner = F.atkWon ? 0 : 1, yours = pa === P.id ? 0 : pd === P.id ? 1 : -1;
   return (
     <div class="scene battle">
       <div class="scene-stage field">
-        <svg class="battle-pic" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={F.title}>
+        <svg class="battle-pic" viewBox={`0 ${MID - tall / 2} ${W} ${tall}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={F.title}>
           <defs><radialGradient id="bt-dust"><stop offset="0" stop-color="#e2cfa6" stop-opacity="0.75" /><stop offset="1" stop-color="#cdb486" stop-opacity="0" /></radialGradient></defs>
           <Ground g={g} x={px} y={py} cx={W / 2} cy={H / 2} tall={H} />
           {U.map((u, i) => u.side === 1 && company(u, i))}

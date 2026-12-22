@@ -32,6 +32,20 @@ function table(es: Entry[], first: string): Row[] {
 const worst = (ls: Line[]): Base['tone'] => (ls.some(l => l.tone === 'bad') ? 'bad' : ls.some(l => l.tone === 'good') ? 'good' : undefined);
 const line = (e: { t: string; tone?: Line['tone'] }): Line => ({ t: plain(e.t), tone: e.tone });
 
+const DEED = /^The heralds record that (.+) of (House .+) has earned the deed (.+?)(, and close its roll)?\.$/;
+/** The heralds cry every name alone. People of one house who earned the same deed are told in one breath. */
+function together(cries: Line[]): Line[] {
+  const out: Line[] = [], seen = new Map<string, { at: number; names: string[]; house: string; deed: string }>();
+  for (const l of cries) {
+    const m = DEED.exec(l.t); if (!m) { out.push(l); continue; }
+    const had = seen.get(`${m[2]}|${m[3]}`);
+    if (!had) { seen.set(`${m[2]}|${m[3]}`, { at: out.length, names: [m[1]], house: m[2], deed: m[3] }); out.push(l); continue; }
+    had.names.push(m[1]);
+    out[had.at] = { ...l, t: `${had.names.slice(0, -1).join(', ')} and ${had.names[had.names.length - 1]} of ${had.house} earned the deed ${had.deed}.` };
+  }
+  return out;
+}
+
 /** The stops of the tour through one report. `prev` is the report before it, for what changed. */
 export function slidesOf(g: Game, P: Position, r: Report, prev?: Report): Slide[] {
   const out: Slide[] = [], ov = sec(r, 'overview'), ovPrev = sec(prev, 'overview');
@@ -92,7 +106,7 @@ export function slidesOf(g: Game, P: Position, r: Report, prev?: Report): Slide[
 
   // ---- tidings, contests, the reckoning
   const cries = [...paras(sec(r, 'reckoning')), ...paras(sec(r, 'tidings')), ...paras(sec(r, 'contests'))].map(line);
-  if (cries.length) out.push({ k: 'news', key: 'news', cries, standing: table(sec(r, 'council'), 'Faction'), title: 'Tidings', kicker: 'What the heralds cry', tone: cries.some(c => /^WAR\./.test(c.t)) ? 'bad' : 'info' });
+  if (cries.length) out.push({ k: 'news', key: 'news', cries: together(cries), standing: table(sec(r, 'council'), 'Faction'), title: 'Tidings', kicker: 'What the heralds cry', tone: cries.some(c => /^WAR\./.test(c.t)) ? 'bad' : 'info' });
   return out;
 }
 
