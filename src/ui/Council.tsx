@@ -1,9 +1,9 @@
-import { useState } from 'preact/hooks';
+import { useMemo, useState } from 'preact/hooks';
 import { dateStr, ownChars, ownForces } from '../engine';
 import { Btn, useUI } from './ctx';
 import { Icon } from './Act';
 import { alarms, firstSeen, idle, plannedActs } from './counsel';
-import { advised, calm, takeAll } from './advisors';
+import { advised, takeAll, wouldAdd } from './advisors';
 import { CourseCard, MatterCards, OptionCard, useGo } from './Seats';
 import { OutlookCard } from './Outlook';
 
@@ -16,7 +16,7 @@ function First(p: { onSeal: () => void; onHide: () => void }) {
   const band = ownForces(g, P.id).find(f => f.type === 'field'), head = ownChars(g, P.id).find(c => c.main && c.state === 'ok') || ownChars(g, P.id).find(c => c.state === 'ok');
   const steps: { done: boolean; title: string; text: string; btn?: string; run?: () => void }[] = [];
   if (home) steps.push({ done: !!seen.city, title: `Walk through ${home.name}`, text: 'Your seat, drawn as a place. Click the fields, the smithy, the walls, or the hall to see what is done there and change it.', btn: `Enter ${home.name}`, run: () => go(home.id) });
-  if (band) steps.push({ done: !!seen.army, title: `Take command of ${band.name}`, text: 'Click its banner on the map, then click a province to march there. Inspect it to see its battle line.', btn: 'Show it on the map', run: () => go(band.id) });
+  if (band) steps.push({ done: !!seen.army, title: `Take command of ${band.name}`, text: 'Click its banner on the map, then click a province to march there.', btn: 'Show it on the map', run: () => go(band.id) });
   if (head) steps.push({ done: plannedActs(P, head) > 0, title: `Give ${head.name} something to do`, text: `${head.main ? 'The head of your house has three actions a month' : 'A character has two actions a month'}: study, muster soldiers, pray, parley, spy.`, btn: `Open ${head.name.split(' ')[0]}`, run: () => go(head.id) });
   steps.push({ done: P.orders.length > 0, title: 'Hear the council', text: 'Set a course below, and your own people offer choices for every decision. Take all of it, some of it, or none.' });
   steps.push({ done: g.sealed, title: 'End the month', text: 'The courier carries the orders off. What you left open, the council can fill in.', btn: 'End the month', run: p.onSeal });
@@ -40,7 +40,7 @@ function First(p: { onSeal: () => void; onHide: () => void }) {
 export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; onSeal: () => void }) {
   const ui = useUI(), { g, P } = ui, go = useGo();
   const [hidden, setHidden] = useState(() => !!firstSeen.get().hide);
-  const open = ui.ms.filter(m => !m.settled && m.options.length), peace = calm(ui.ms), ventures = open.flatMap(m => m.options.filter(o => o.bold && advised(o)));
+  const open = ui.ms.filter(m => !m.settled && m.options.length), peace = useMemo(() => (ui.locked ? [] : wouldAdd(g, P, ui.plan)), [ui.ms, ui.plan, ui.locked]), ventures = open.flatMap(m => m.options.filter(o => o.bold && advised(o)));
   const warn = alarms(g, P), wait = ui.locked ? [] : idle(g, P);
   const all = () => {
     const before = P.orders.map(o => ({ ...o, p: { ...o.p } })), n = peace.length;
@@ -54,14 +54,6 @@ export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; on
 
       {!g.over && <CourseCard />}
       {!g.over && <OutlookCard />}
-
-      {!ui.locked && ui.round == null && (
-        <div class="advice">
-          <Icon name="march" size={30} tone="gold" />
-          <div class="advice-text"><b>Walk the month in order</b><span>The inspection takes you past the report, every holding, every person, every force, and the house, with the council’s choices at each stop.</span></div>
-          <div class="advice-acts"><Btn small kind="seal" onClick={() => ui.walk(0)}>Begin the inspection</Btn></div>
-        </div>
-      )}
 
       {warn.length > 0 && (
         <>

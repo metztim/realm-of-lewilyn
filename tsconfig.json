@@ -21,6 +21,7 @@
   ],
   "exclude": [
     "scripts/mp.ts",
-    "scripts/mcp.ts"
+    "scripts/mcp.ts",
+    "scripts/table.ts"
   ]
 }

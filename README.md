@@ -129,17 +129,34 @@ Open the address the host gave you in a browser, or start the desktop app and ty
 
 ## Playing with an assistant
 
-Every player of a shared chronicle can bring an AI assistant such as Claude to the desk. It reads the reports, hears the council, reckons the months ahead for any plan the player wants to try, and writes the orders the player agrees on. The assistant talks to the game server, never to the code, and it gets the same view as the player's own desk.
+The game is made to be played with an AI assistant such as Claude open beside it. The two share one table. The assistant is the voice: it says what happened and what it means, lets the council argue, and keeps the forecasts, the charts, and the long reports in its own chat. The game is the stage: it shows the land, the people, and what moved, and it turns to whatever the assistant is talking about. A decision can be made on either side, with a word in the chat or a click on the screen, and the other side knows at once.
+
+Without an assistant the same month can be played alone. The council then puts the questions on the screen, and the reports, the forecast, and the reckoning are in the books (the book at the top of the screen).
+
+### A month at the table
+
+There are four ways to play a month, and a player may change from one to another at any time:
+
+| Way | What it is |
+|---|---|
+| **Just the big question** | What happened, the one decision that matters, and the council does the rest. |
+| **Walk me through it** | Six stops in order, a question at each. |
+| **Take the month for me** | Everything peaceful is ordered by the strategy the house has written down. It never starts a war. |
+| **Freestyle** | Any order, any subject. |
+
+The six stops go from the outside in: **last month**, the **course** of the house and the question of the month, the **host**, the **people**, the **land**, and the **seal**. The host comes before the people and the people before the land, because where the force goes decides who is free, and both decide what must be fed, armed, and paid.
+
+To try it on your own computer without touching any other chronicle, run `npm run table`. It opens a practice chronicle on a port of its own and prints a link for the browser and an address for the assistant.
 
 ### Seating one
 
-1. Open the game, go to Letters, and under "An assistant at your desk" make an address for your assistant. It looks like `https://your.server/mcp/ABC123.a-long-key` and is shown once.
+1. Open the game, press Assistant at the top of the screen, and make an address for your assistant. It looks like `https://your.server/mcp/ABC123.a-long-key` and is shown once.
 2. Give the address to your assistant as a remote MCP server:
    - **Claude (web, desktop, phone):** Settings, Connectors, add a custom connector, paste the address.
    - **Claude Code:** `claude mcp add --transport http lewilyn "ADDRESS"`
    - **Codex:** `codex mcp add lewilyn --url "ADDRESS"`
    - Any other assistant that speaks the Model Context Protocol over HTTP takes the same address.
-3. Ask it to plan the month with you.
+3. Say: "Let's play the month."
 
 The server must be reachable from where the assistant runs. Claude's connectors call from the internet, so the server needs a public HTTPS address; a server on your own computer works with Claude Code and other assistants that run there.
 
@@ -149,6 +166,12 @@ To send the assistant away, press "Send the assistant away" in the same place. M
 
 | Tool | What it does |
 |---|---|
+| `sit_down` | Opens a sitting: how the player wants to play, the strategy and the journal, what happened, what lies ahead, and the question of the month. |
+| `turn_to`, `show` | Turn the player's screen to a stop of the month, or to a place, a force, a person, or a moment of last month, with a line spoken by someone of the house. |
+| `propose`, `decide` | Lay up to three plans on the table, as cards on the screen and side by side over six months in the chat, and carry out the one the player takes. |
+| `fill_in` | The council gives its peaceful orders for whatever is still open. It passes over anything that would empty the chest. |
+| `set_strategy` | Writes down the course, the goals, and the strategy in the player's own words, and keeps a journal with a line a month. |
+| `look_at_table` | What the player sees and what they have done with their own hands. |
 | `get_briefing` | Where the house stands, when the courier rides, what needs an eye. |
 | `read_report` | Any monthly report the house has, whole or by section. |
 | `get_house`, `get_world`, `look_at_map` | The house's holdings, forces, and characters; the houses it has met, the wars, the Seats, the contests; the land it has mapped. |
@@ -159,7 +182,9 @@ To send the assistant away, press "Send the assistant away" in the same place. M
 | `read_letters`, `send_letter` | Letters between the players. |
 | `suggest_improvement` | A note to the host on how the game could be better. |
 
-The server also offers ready-made prompts (plan the month, hold a council, speak as one of my people, what if, after the courier), and [`assistant/lewilyn-advisor`](assistant/lewilyn-advisor/SKILL.md) is a skill for Claude with the same working method, for players who want to install it.
+In a chat that shows MCP apps, a proposal comes with a card that draws the plans side by side.
+
+The server also offers ready-made prompts (walk me through it, just the big question, take the month for me, hold a council, speak as one of my people, what if), and [`assistant/lewilyn-advisor`](assistant/lewilyn-advisor/SKILL.md) is a skill for Claude with the same working method, for players who want to install it.
 
 ### Why it cannot cheat
 
@@ -254,7 +279,7 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 
 - The assistant's address carries its key, as the return link carries the seat's. Anyone who has it can write that player's orders and letters until the player makes a new one.
 - An assistant is as honest as its player. The server keeps hidden things hidden from it, but it cannot know what a player tells their assistant from outside the game.
-- The assistant's door has been tested by script and with the protocol's own client library. The panel under Letters has been type-checked and built but not yet used by a real table.
+- The table shared with an assistant has been tested by script and in a browser on a practice chronicle, and not yet by several players at once.
 - Shared play has no accounts. The return link is the seat, so anyone who has a player's link can write that player's orders.
 - The server has no rate limiting and speaks plain HTTP. It needs a reverse proxy or tunnel in front of it for HTTPS. See the note under Hosting before you put it on the internet.
 - The courier's hour is fixed to the host's clock offset on the day the chronicle was made. When daylight saving time changes, the hour shifts by one.

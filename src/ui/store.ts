@@ -1,4 +1,5 @@
-import { dateStr, type Game } from '../engine';
+import { dateStr, type Game, type Position } from '../engine';
+import type { Plan } from './advisors';
 
 /** Where chronicles are kept: files in the desktop app, localStorage in a browser. */
 export interface Desk {
@@ -77,3 +78,9 @@ export function fmtWhen(t: number): string {
 export const cadenceName = (h: number) => h <= 0 ? 'Untimed' : h <= 24 ? 'One turn a day' : h <= 72 ? 'One turn every three days' : h <= 84 ? 'Two turns a week' : 'One turn a week';
 /** "turn 4 of 36", or just "turn 4" in a living world, which has no last turn. */
 export const turnLine = (turn: number, max: number) => max > 0 ? `turn ${Math.min(turn, max)} of ${max}` : `turn ${turn}`;
+
+const planKey = (g: Game, P: Position) => `lewilyn-plan:${g.name}:${P.name}`;
+/** The course and goals an older build kept in this browser. They now stand with the strategy of the house. */
+export const planStore = {
+  get: (g: Game, P: Position): Plan => { try { const v = JSON.parse(localStorage.getItem(planKey(g, P)) || 'null'); return { course: String(v?.course || ''), goals: Array.isArray(v?.goals) ? v.goals.map(String) : [] }; } catch { return { course: '', goals: [] }; } },
+};

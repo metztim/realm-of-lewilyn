@@ -7,7 +7,8 @@ import { GameScreen } from './Game';
 import { DeskPill, Twice } from './Letters';
 import { Refused, api, saved, seats, unsent, type SeatRef } from './remote';
 import { ReturnLink, SaveLink } from './Guide';
-import { cadenceName, fmtWhen } from './store';
+import { useServerLink } from './link';
+import { cadenceName, fmtWhen, planStore } from './store';
 
 const readKey = (s: SeatRef) => `lewilyn-read:${s.server}#${s.id}`;
 
@@ -98,6 +99,13 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
   }, [seat.server, seat.id, seat.token]);
 
   const you = full?.you || 0;
+  // the table shared with an assistant: when it wrote on the desk itself, the desk is read again
+  const table = useServerLink(seat, !!full?.view && !gone, !!full?.info.seats[full.seat]?.aide, full?.info.turn || 0, aide => {
+    const f = cur.current; if (!f || aide === (f.aide || 0) || dirty.current) return;
+    load().catch(fail);
+  }, async () => { if (dirty.current) { clearTimeout(timer.current); await push(); } });
+  // a course that an older build kept in this browser moves to the house's own strategy, once
+  useEffect(() => { const g = full?.view; if (!g || !table || table.strategy.course) return; const old = planStore.get(g, g.pos[g.player]); if (old.course) table.tell({ strategy: old }); }, [!!table, !!full?.view]);
   const net: Net | undefined = useMemo(() => full ? {
     seat, info: full.info, mail: full.mail, offline, regent, stale,
     unread: full.mail.filter(l => l.id > read && l.from !== you).length,
@@ -125,7 +133,7 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
   );
   const keep = nudge && <SaveLink seat={{ ...seat, name: full.info.name }} onDone={() => setNudge(false)} />;
   if (!full.view) return <><Lobby net={net} seat={full.seat} onClose={p.onClose} />{keep}</>;
-  return <><GameScreen key={seat.id} g={full.view} net={net} onClose={p.onClose} hold={!!keep} />{keep}</>;
+  return <><GameScreen key={seat.id} g={full.view} net={net} table={table} onClose={p.onClose} hold={!!keep} />{keep}</>;
 }
 
 /** Before the chronicle opens: who has sat down, and the host's button to begin. */

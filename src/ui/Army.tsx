@@ -7,10 +7,10 @@ import { Btn, useNarrow, useUI, walk } from './ctx';
 import { Seal, glassOf } from './art';
 import { INK, V, hash, makeIso, tone } from './iso';
 import { J, S, rampart, ranks } from './troops';
-import { Actions, Given, Icon, Stepper } from './Act';
+import { Actions, Icon, Stepper } from './Act';
 import { actsOf, marchOf, plannedActs } from './counsel';
-import { Ask } from './Seats';
 import { UnitAhead } from './Outlook';
+import { Fact, Ordered, Plaque } from './Parts';
 
 // A force as something to look at: the host drawn up on a field as it will stand in battle, with its commander's
 // pavilion behind the line and its camp behind that. A leader is placed by dragging their seal onto a company,
@@ -176,7 +176,6 @@ function Muster(p: { f: Force }) {
       </svg></div>
       <div class="muster-tray">
         {cs.length > 0 && <div class="camp-list">{cs.map(token)}</div>}
-        <p class="form-key">{cs.length > 0 && mine ? 'Drag a leader onto a company, the pavilion, or the camp, or click the leader and then the place. ' : ''}Each figure stands for about {per} soldiers. Slots 1 to 5 meet the enemy first; 6 to 8 are the reserve and step up when a slot falls. A leader lends their Tactics to the soldiers they stand with.</p>
       </div>
     </>
   );
@@ -204,15 +203,14 @@ export function ArmyScene(p: { id: number }) {
     <div class="scene army">
       <div class="scene-stage muster">
         <div class="scene-bar">
-          <Btn small onClick={() => ui.open({ k: 'map' })}>To the map</Btn>
           <span class="scene-title">{f.name}</span>
-          <span class="scene-sub">{forceKind(f)} · {fmt(n)} soldiers · strength {fmt(field ? forceStr(g, f) : defStr(g, f))}</span>
+          <span class="signs"><Fact icon="people" what={`Soldiers: ${forceKind(f)}`} n={n} /><Fact icon="sword" what="Strength" n={field ? forceStr(g, f) : defStr(g, f)} />{field && n > 0 && <Fact icon="wheat" tone="emerald" what="Months of food carried" n={(food / mouths).toFixed(1)} bad={food < n} />}{w > cap && <Fact icon="crate" tone="ruby" what="Carrying more than it can bear" n={`${fmt(w)}/${fmt(cap)}`} bad />}</span>
         </div>
+        <Ordered who={f.id} also={cs.map(c => c.id)} />
         <Muster f={f} />
       </div>
-      <aside class="plaque">
+      <Plaque label="Orders of march">
         <div class="plaque-head"><Icon name={field ? 'flag' : 'shield'} size={38} tone="ruby" /><div><h3>{f.name}</h3><span class="muted">{field ? <>In the field{here ? ` at ${here.name}` : ''}, province {coord(f.x, f.y).replace('⁠', '')}</> : 'The garrison of the holding'}</span></div></div>
-        <Ask unit={f.id} quiet={!field} fams={field ? undefined : ['soldiers', 'supply']} />
         {field && (
           <>
             <Gauge label="Food" value={food} max={mouths * 4} text={n ? `${fmt(food)} · ${(food / mouths).toFixed(1)} months` : `${fmt(food)}`} tone={n && food < n ? 'bad' : 'good'} />
@@ -231,17 +229,14 @@ export function ArmyScene(p: { id: number }) {
             {(enc.resp === 'attack' || enc.resp === 'block') && <div class="pickrow"><span class="lbl">Up to</span><div><Stepper value={enc.max} min={10} max={400} onChange={v => ui.give('B9', f.id, { resp: enc.resp, max: v }, '')} unit="% of its own strength" /></div></div>}
             <h4>When it gives ground</h4>
             <div class="share"><div class="share-n"><b>{retreat}%</b><span>of its strength lost</span></div><div class="share-ctl"><input type="range" min={10} max={90} step={5} value={retreat} disabled={ui.locked} aria-label="Losses at which the force withdraws" onInput={e => ui.give('B8', f.id, { pct: +(e.target as HTMLInputElement).value }, '')} /></div></div>
-            <p class="muted small">A low mark saves lives and loses battles. A high one wins or dies.</p>
           </>
         )}
         {cs.length > 0 && <><h4>Its people</h4><div class="folk">{cs.map(c => <button type="button" key={c.id} class="person" onClick={() => ui.open({ k: 'char', id: c.id })}><Seal c={c} g={g} size={30} /><span><b>{c.name}</b><i>{c.role} · {actsOf(c) - plannedActs(P, c)} of {actsOf(c)} actions free</i></span></button>)}</div></>}
         {caps.length > 0 && <p class="plaque-note">Held captive here: {caps.map(c => c.name).join(', ')}.</p>}
         <h4>{field ? 'Baggage' : 'In store'}</h4>
         <div class="store">{Object.entries(f.stock).filter(([, x]) => x > 0).map(([k, x]) => <span key={k}><b>{fmt(x)}</b> {label(k).toLowerCase()}</span>)}{Object.keys(f.wares).length > 0 && <span><b>{fmt(Object.values(f.wares).reduce((s, x) => s + x, 0))}</b> wares</span>}{!Object.keys(f.stock).length && <span class="muted">Nothing.</span>}</div>
-        <h4>Ordered this month</h4>
-        <Given who={f.id} also={cs.map(c => c.id)} empty={<span class="muted">{field ? 'Nothing yet. The force holds its ground.' : 'Nothing new.'}</span>} />
         {field ? <Actions who={f.id} title="What the force can do" /> : <><div class="actions"><Btn onClick={() => ui.open({ k: 'city', id: f.id })}>To the holding</Btn></div><Actions who={f.id} /></>}
-      </aside>
+      </Plaque>
     </div>
   );
 }

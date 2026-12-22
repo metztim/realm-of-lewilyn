@@ -295,8 +295,9 @@ function draw(c: CanvasRenderingContext2D, W: number, H: number, v: View, ui: UI
   }
   // route being written
   const d = ui.draft, df = d && d.code === 'V1' ? sponsorForce(g, d.who) : undefined;
-  const routes: { f: Force; path: string; mode: string; live: boolean }[] = [];
+  const routes: { f: Force; path: string; mode: string; live: boolean; ghost?: boolean }[] = [];
   for (const o of P.orders) if (o.code === 'V1' && g.forces[o.who] && o.uid !== ui.editing) routes.push({ f: g.forces[o.who], path: String(o.p.path || ''), mode: o.p.mode, live: false });
+  for (const o of ui.ghost) if (o.code === 'V1' && g.forces[o.who]) routes.push({ f: g.forces[o.who], path: String(o.p.path || ''), mode: o.p.mode, live: false, ghost: true });
   if (df && d!.p.path) routes.push({ f: df, path: String(d!.p.path), mode: d!.p.mode, live: true });
   for (const r of routes) {
     const reach = trimPath(g, r.f, r.path, r.mode === 'forced' ? 1.3 : r.mode === 'stealth' ? 0.7 : 1).length, pts = walk(r.f, r.path);
@@ -304,7 +305,7 @@ function draw(c: CanvasRenderingContext2D, W: number, H: number, v: View, ui: UI
     pts.forEach(([x, y], i) => {
       const nx = x * s - v.ox + s / 2, ny = y * s - v.oy + s / 2;
       c.beginPath(); c.moveTo(px, py); c.lineTo(nx, ny);
-      c.strokeStyle = r.live ? RUBY : 'rgba(194,38,46,0.55)'; c.lineWidth = Math.max(2, s * 0.08); c.setLineDash(i < reach ? [] : [s * 0.14, s * 0.14]); c.stroke(); c.setLineDash([]);
+      c.strokeStyle = r.ghost ? AMBER : r.live ? RUBY : 'rgba(194,38,46,0.55)'; c.lineWidth = Math.max(2, s * 0.08); c.setLineDash(i < reach ? [] : [s * 0.14, s * 0.14]); c.stroke(); c.setLineDash([]);
       if (i === reach - 1 || i === pts.length - 1) { c.beginPath(); c.fillStyle = i === reach - 1 ? RUBY : '#fffaf0'; c.arc(nx, ny, s * 0.11, 0, 7); c.fill(); c.strokeStyle = RUBY; c.lineWidth = 1.5; c.stroke(); }
       px = nx; py = ny;
     });
@@ -321,13 +322,14 @@ function draw(c: CanvasRenderingContext2D, W: number, H: number, v: View, ui: UI
   if (ui.sel) { ring(ui.sel[0], ui.sel[1], '#fffaf0', 4); ring(ui.sel[0], ui.sel[1], INK, 2); }
   const spot = d && Object.values(d.p).find(x => Array.isArray(x) && x.length === 2);
   if (spot) ring(spot[0], spot[1], RUBY, 3);
+  for (const o of ui.ghost) { const t = 'target' in o.p ? g.forces[+o.p.target] : undefined; if (t && t.x >= 0) ring(t.x, t.y, RUBY, 3); }
 }
 
 /** A stretch of the known world as a picture: the provinces from ax,ay to bx,by, each `s` pixels wide. */
 export function landImage(ui: UI, ax: number, ay: number, bx: number, by: number, s = 64): string {
   const cols = bx - ax + 1, rows = by - ay + 1, cv = document.createElement('canvas'); cv.width = cols * s; cv.height = rows * s;
   const c = cv.getContext('2d'); if (!c) return '';
-  draw(c, cv.width, cv.height, { s, ox: ax * s, oy: ay * s }, { ...ui, sel: null, draft: null, playing: null, pick: null, focus: null }, null, null);
+  draw(c, cv.width, cv.height, { s, ox: ax * s, oy: ay * s }, { ...ui, sel: null, draft: null, playing: null, pick: null, focus: null, ghost: [] }, null, null);
   return cv.toDataURL('image/jpeg', 0.9);
 }
 
@@ -370,10 +372,9 @@ function FlatMap(p: MapProps) {
   const [caption, setCaption] = useState('');
 
   const clampView = () => {
-    const v = view.current, { w, h } = size.current, m = v.s * 2;
-    v.ox = Math.max(-m, Math.min(g.w * v.s - w + m, v.ox)); v.oy = Math.max(-m, Math.min(g.h * v.s - h + m, v.oy));
-    if (g.w * v.s + 2 * m < w) v.ox = (g.w * v.s - w) / 2;
-    if (g.h * v.s + 2 * m < h) v.oy = (g.h * v.s - h) / 2;
+    // a little of the view may lie past the edge of the realm, so a home on the coast does not sit in the corner
+    const v = view.current, { w, h } = size.current, mx = Math.max(v.s * 2, w * 0.28), my = Math.max(v.s * 2, h * 0.28);
+    v.ox = Math.max(-mx, Math.min(g.w * v.s - w + mx, v.ox)); v.oy = Math.max(-my, Math.min(g.h * v.s - h + my, v.oy));
   };
   const centerOn = (x: number, y: number) => { const v = view.current; v.ox = (x + 0.5) * v.s - size.current.w / 2; v.oy = (y + 0.5) * v.s - size.current.h / 2; clampView(); bump(n => n + 1); };
   const paint = () => {
@@ -620,8 +621,9 @@ function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding
     }
     // marches already ordered, and the one being written
     const d = ui.draft, df = d && d.code === 'V1' ? sponsorForce(g, d.who) : undefined;
-    const routes: { f: Force; path: string; mode: string; live: boolean }[] = [];
+    const routes: { f: Force; path: string; mode: string; live: boolean; ghost?: boolean }[] = [];
     for (const o of P.orders) if (o.code === 'V1' && g.forces[o.who] && o.uid !== ui.editing) routes.push({ f: g.forces[o.who], path: String(o.p.path || ''), mode: o.p.mode, live: false });
+    for (const o of ui.ghost) if (o.code === 'V1' && g.forces[o.who]) routes.push({ f: g.forces[o.who], path: String(o.p.path || ''), mode: o.p.mode, live: false, ghost: true });
     if (df && d!.p.path) routes.push({ f: df, path: String(d!.p.path), mode: d!.p.mode, live: true });
     for (const r of routes) {
       const reach = trimPath(g, r.f, r.path, r.mode === 'forced' ? 1.3 : r.mode === 'stealth' ? 0.7 : 1).length, pts = walk(r.f, r.path);
@@ -629,10 +631,17 @@ function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding
       pts.forEach((p, i) => {
         trail([prev, p]);
         c.lineCap = 'round'; c.strokeStyle = K.halo; c.lineWidth = Math.max(4, s * 0.15); c.stroke();
-        c.strokeStyle = RUBY; c.globalAlpha = r.live ? 1 : 0.7; c.lineWidth = Math.max(2, s * 0.075); c.setLineDash(i < reach ? [] : [s * 0.14, s * 0.16]); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; c.lineCap = 'butt';
+        c.strokeStyle = r.ghost ? AMBER : RUBY; c.globalAlpha = r.live || r.ghost ? 1 : 0.7; c.lineWidth = Math.max(2, s * 0.075); c.setLineDash(i < reach ? [] : [s * 0.14, s * 0.16]); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; c.lineCap = 'butt';
         if (i === reach - 1 || i === pts.length - 1) { const q = at(p[0], p[1], 0.035); if (q[2] > 0) { c.beginPath(); c.fillStyle = i === reach - 1 ? RUBY : '#fcfdfd'; c.arc(q[0], q[1], Math.max(3.5, s * 0.11), 0, 7); c.fill(); c.strokeStyle = i === reach - 1 ? '#fcfdfd' : RUBY; c.lineWidth = 1.5; c.stroke(); } }
         prev = p;
       });
+    }
+    // what a plan being weighed goes after, ringed
+    for (const o of ui.ghost) {
+      const t = 'target' in o.p ? g.forces[+o.p.target] : undefined; if (!t || t.x < 0) continue;
+      const q = at(t.x, t.y, 0.03); if (!inView(q)) continue;
+      const r = R.unit(q[2]) * 0.62, flat = Math.max(0.35, Math.sin(R.pitch()));
+      c.beginPath(); c.ellipse(q[0], q[1], r, r * flat, 0, 0, 7); c.lineWidth = 6; c.strokeStyle = K.halo; c.stroke(); c.lineWidth = 3; c.strokeStyle = RUBY; c.stroke();
     }
     // contests the house can see: a pennon where the heralds have called one
     for (const k of g.contests || []) {

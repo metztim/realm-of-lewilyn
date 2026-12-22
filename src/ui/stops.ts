@@ -1,5 +1,5 @@
 import type { Entry, Ev, Game, Position, Report } from '../engine';
-import { fightsIn, type Fight } from './Battle';
+import { fightsIn, type Fight } from './fights';
 
 // A month's report, sorted into stops for the tour: the purse, each battle, each force, each holding, the people,
 // what the watchers saw, and the tidings. Every number and line here is read from the report itself, so the tour
@@ -16,8 +16,7 @@ export type Slide = Base & (
   | { k: 'holding'; id: number; row: Row; prev?: Row; lines: Line[]; made: { what: string; n: number }[]; eaten: number; grew: number; work: { what: string; pct: number } | null; labour: number; at: [number, number] | null }
   | { k: 'people'; folk: { id: number; row: Row; lines: Line[] }[]; lines: Line[] }
   | { k: 'watch'; rows: Row[]; marches: number[][][]; marks: Ev[] }
-  | { k: 'news'; cries: Line[]; standing: Row[] }
-  | { k: 'end' });
+  | { k: 'news'; cries: Line[]; standing: Row[] });
 
 /** A report's words without the clerks' marks: no "(F12)" after a name, no unseen mark before a province. */
 export const plain = (t: string) => t.replace(/ \((?:F|C)\d+\)/g, '').replace(/⁠/g, '');
@@ -85,7 +84,7 @@ export function slidesOf(g: Game, P: Position, r: Report, prev?: Report): Slide[
   const folk = crows.map(row => { const id = idIn(row.Character, 'C'), mine = [...charLines, ...deedLines].filter(e => e.ref === `C${id}` || e.t.includes(`(C${id})`)); mine.forEach(e => used.add(e)); return { id, row, lines: mine.map(line) }; });
   const strayChar = [...charLines, ...deedLines].filter(e => !used.has(e)).map(line);
   const peopleLines = [...strayChar, ...strayForce, ...strayHold];
-  if (folk.length || peopleLines.length) out.push({ k: 'people', key: 'people', folk, lines: peopleLines, title: 'Your people', kicker: `What each of them did in ${month}`, tone: worst([...folk.flatMap(x => x.lines), ...peopleLines]) });
+  if (folk.some(x => x.lines.length) || peopleLines.length) out.push({ k: 'people', key: 'people', folk, lines: peopleLines, title: 'Your people', kicker: `What each of them did in ${month}`, tone: worst([...folk.flatMap(x => x.lines), ...peopleLines]) });
 
   // ---- what the watchers saw
   const seen = table(sec(r, 'sightings'), 'Force'), foreign = evs.filter(e => e.k === 'march' && !e.own) as Extract<Ev, { k: 'march' }>[];
@@ -94,8 +93,6 @@ export function slidesOf(g: Game, P: Position, r: Report, prev?: Report): Slide[
   // ---- tidings, contests, the reckoning
   const cries = [...paras(sec(r, 'reckoning')), ...paras(sec(r, 'tidings')), ...paras(sec(r, 'contests'))].map(line);
   if (cries.length) out.push({ k: 'news', key: 'news', cries, standing: table(sec(r, 'council'), 'Faction'), title: 'Tidings', kicker: 'What the heralds cry', tone: cries.some(c => /^WAR\./.test(c.t)) ? 'bad' : 'info' });
-
-  out.push({ k: 'end', key: 'end', title: first ? 'Your first month' : 'Now, your orders', kicker: 'What needs you' });
   return out;
 }
 

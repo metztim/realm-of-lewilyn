@@ -1,17 +1,17 @@
 import { useState } from 'preact/hooks';
-import { dateStr, fmt, openContests, type Character } from '../engine';
+import { fmt, type Character } from '../engine';
 import { Btn, useUI } from './ctx';
 import { lookOf } from './art';
 import { Bust } from './figure';
 import { ICON_OF, Icon } from './Act';
-import { settle } from './Orders';
-import { actsOf, councilAuto, follow, marchOf, milOf, plannedActs } from './counsel';
+import { settle } from './rules';
+import { councilAuto, follow } from './counsel';
 import { Effects } from './Outlook';
 import { AHEAD, whenOf } from './ahead';
-import { SEATS, SEAT_LIST, askOpen, calm, pickOf, courseOf, coursesFor, first, goalsOf, opine, pursued, stopsOf, takeFor, type Goal, type Matter, type Option, type Seat, type Stop } from './advisors';
+import { SEATS, SEAT_LIST, pickOf, courseOf, coursesFor, first, goalsOf, opine, pursued, type Goal, type Matter, type Option, type Seat } from './advisors';
 
-// The council on the screen: the faces of the four seats, the course and the goals of the house, the choices in
-// every decision, a view on any order in hand, and the inspection that walks the month in order.
+// The council in full, as the books hold it: the faces of the four seats, the course and the goals of the house, every
+// choice with its reasons, and a view on any order in hand.
 
 /** Goes to whatever a piece of advice is about. */
 export function useGo() {
@@ -89,34 +89,6 @@ export function MatterCards(p: { m: Matter; show?: boolean; ask?: boolean }) {
         </details>
       )}
     </div>
-  );
-}
-
-/** The council, on call beside a holding, a force, a character, or the house: every decision there, with its choices. */
-export function Ask(p: { unit: number; fams?: string[]; quiet?: boolean }) {
-  const ui = useUI();
-  const [open, setOpen] = useState(() => askOpen.get());
-  if (ui.locked) return null;
-  const list = ui.ms.filter(m => m.unit === p.unit && (!p.fams || p.fams.includes(m.key.split(':')[0])) && (m.options.length > 0 || m.settled));
-  const todo = list.filter(m => pickOf(m)).length;
-  if (p.quiet && !list.some(m => m.options.length)) return null;
-  const seats = [...new Set(list.flatMap(m => m.options.slice(0, 1).map(o => o.seat)))].slice(0, 3);
-  const flip = () => { askOpen.set(!open); setOpen(!open); };
-  return (
-    <section class={`ask ${open ? 'open' : ''}`}>
-      <button type="button" class="ask-head" aria-expanded={open} onClick={flip}>
-        <span class="ask-faces">{(seats.length ? seats : SEAT_LIST.slice(0, 1)).map(s => <SeatFace key={s} seat={s} size={30} />)}</span>
-        <b>Ask the council</b>
-        <span class={`ask-n ${todo ? 'todo' : ''}`}>{todo ? `${todo} ${todo === 1 ? 'decision' : 'decisions'} open here` : 'Nothing open here'}</span>
-        <span class="chev" />
-      </button>
-      {open && (
-        <div class="ask-body">
-          {list.map(m => <MatterCards key={m.key} m={m} ask />)}
-          {!list.length && <p class="ask-done">The council has nothing to add here this month.</p>}
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -202,51 +174,6 @@ export function CourseCard() {
       )}
       <h4>Your council</h4>
       {bench}
-    </div>
-  );
-}
-
-// ---------- the inspection ----------
-/** What stands open at a stop of the inspection, in a few words, and whether anything does. */
-function stopState(ui: ReturnType<typeof useUI>, s: Stop): { sub: string; open: number } {
-  const { g, P } = ui, n = ui.ms.filter(m => m.unit === s.id && pickOf(m)).length;
-  const decisions = n ? `${n} ${n === 1 ? 'decision' : 'decisions'} open` : 'nothing open';
-  if (s.kind === 'report') return { sub: `what ${P.reports[P.reports.length - 1]?.date || 'last month'} brought`, open: 0 };
-  if (s.kind === 'course') { const c = courseOf(P, ui.plan); return { sub: c ? c.name.toLowerCase() : 'not yet set', open: c ? 0 : 1 }; }
-  if (s.kind === 'holding') return { sub: decisions, open: n };
-  if (s.kind === 'char') { const c = g.chars[s.id], free = actsOf(c) - plannedActs(P, c); return { sub: `${free} of ${actsOf(c)} actions free`, open: free > 0 && n ? 1 : 0 }; }
-  if (s.kind === 'force') { const busy = !!marchOf(P, s.id) || !!milOf(P, s.id); return { sub: busy ? 'ordered' : 'no orders yet', open: busy ? 0 : 1 }; }
-  if (s.kind === 'house') { const k = openContests(g, P.id).length; return { sub: k ? `${k} ${k === 1 ? 'contest' : 'contests'} open` : 'votes, gifts, captives', open: 0 }; }
-  return { sub: `${P.orders.length} ${P.orders.length === 1 ? 'order' : 'orders'} on the desk`, open: 0 };
-}
-
-/** The bar across the board while the inspection is under way: where the player is, what is left, and the way on. */
-export function RoundBar() {
-  const ui = useUI(), { g, P } = ui;
-  if (ui.round == null || ui.locked) return null;
-  const stops = stopsOf(g, P), i = Math.min(ui.round, stops.length - 1), s = stops[i], st = stopState(ui, s), next = stops[i + 1];
-  const adv = s.id >= 0 ? calm(ui.ms).filter(x => x.m.unit === s.id).length : 0;
-  const asAdvised = () => {
-    const before = P.orders.map(o => ({ ...o, p: { ...o.p } }));
-    let n = 0;
-    ui.act(g => { n = takeFor(g, g.pos[g.player], ui.plan, s.id); });
-    ui.say(`${s.title}: ${n === 1 ? 'the council’s order is' : `the council’s ${n} orders are`} given.`, () => ui.act(g => { g.pos[g.player].orders = before; }));
-    if (next) ui.walk(i + 1);
-  };
-  return (
-    <div class="round noprint" role="navigation" aria-label="The inspection">
-      <span class="round-n t">Inspection · {i + 1} of {stops.length}</span>
-      <button type="button" class="round-t" title="Back to this stop" onClick={() => ui.walk(i)}><span class="t">{s.title}</span></button>
-      <span class="round-sub t">{st.sub}</span>
-      <ol class="round-dots">
-        {stops.map((x, k) => { const o = stopState(ui, x); return <li key={x.key}><button type="button" class={`round-dot ${k === i ? 'at' : ''} ${o.open ? 'todo' : k < i ? 'done' : ''}`} title={`${x.title}: ${o.sub}`} aria-label={`${x.title}: ${o.sub}`} aria-current={k === i ? 'step' : undefined} onClick={() => ui.walk(k)} /></li>; })}
-      </ol>
-      <div class="round-acts">
-        {i > 0 && <Btn small kind="quiet" onClick={() => ui.walk(i - 1)}>Back</Btn>}
-        {adv > 0 && <Btn small title="Gives the council’s peaceful orders for this stop and goes on" onClick={asAdvised}>As the council advises</Btn>}
-        {next ? <Btn small kind="seal" onClick={() => ui.walk(i + 1)}>Next: {next.title}</Btn> : <Btn small kind="seal" onClick={ui.seal}>{ui.net ? 'Seal the orders' : `End ${dateStr(g)}`}</Btn>}
-        <button type="button" class="x" title="Leave the inspection" aria-label="Leave the inspection" onClick={() => ui.walk(null)}><Icon name="cross" flat size={13} /></button>
-      </div>
     </div>
   );
 }

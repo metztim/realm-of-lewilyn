@@ -320,7 +320,7 @@ td .shield, .prov-row .shield, p .shield { vertical-align: calc(0.3205em - 7px);
 .packet { display: none; }
 
 /* ---------- a narrow window or a phone: the map above the papers, labels above their fields ---------- */
-@media (max-width: 820px) {
+@media (max-width: 640px) {
   .top { height: auto; min-height: 54px; flex-wrap: wrap; gap: 14px 16px; padding: 14px; }
   .top .brand, .top > .grow { display: none; }
   .top .top-item { min-height: 14px; }

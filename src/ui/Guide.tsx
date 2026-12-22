@@ -60,10 +60,10 @@ export function AssistantLink(p: { seat: SeatRef; onErr?: (m: string) => void })
   return (
     <>
       <h3>An assistant at your desk</h3>
-      <p class="muted">You can bring an assistant such as Claude to this desk. It reads your reports, hears your council, reckons the months ahead for any plan you want to try, and writes the orders you agree on. It sees what your desk sees and no more, and it cannot change the rules, so every house that brings one plays on the same footing.</p>
+      <p class="muted">Put Claude or another assistant beside this window and play the month together. It talks, this screen shows, and either of you can carry out what you decide. It sees what your desk sees and no more, so every house that brings one plays on the same footing.</p>
       {link ? (
         <div class="note">
-          <p>This is your assistant’s address. In Claude, open Settings, then Connectors, add a custom connector, and paste it. It is shown this once; if you lose it, make a new one.</p>
+          <p>This is your assistant’s address. In Claude, open Settings, then Connectors, add a custom connector, and paste it. Then say to it: “Let’s play the month.” The address is shown this once; if you lose it, make a new one.</p>
           <div class="row">
             <input type="text" readOnly value={link} onFocus={e => (e.target as HTMLInputElement).select()} />
             <Btn small onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { p.onErr?.('Select the address and copy it by hand.'); } }}>{copied ? 'Copied' : 'Copy'}</Btn>
@@ -156,10 +156,11 @@ export function HowTo(p: { shared: boolean; timed: boolean; nextAt: number; earl
       <div class="dialog wide" onClick={e => e.stopPropagation()}>
         <h2>How a turn works</h2>
         <ol class="steps">
-          <li><b>Look</b><span>Walk through your holdings, inspect your forces, and read what the last month brought.</span></li>
-          <li><b>Order</b><span>Click what should change: a trade, a banner on the map, a character. Set a course and the council offers choices for every decision; the inspection walks you through them in order.</span></li>
-          <li><b>End the month</b><span>The courier carries every house’s orders off at the same moment.</span></li>
+          <li><b>Look</b><span>The month opens on what the last one brought, in pictures.</span></li>
+          <li><b>Decide</b><span>The strip below the picture leads through the month: the course of the house, the host, the people, the land. Take a card, leave the rest to the council, or click anything and change it yourself.</span></li>
+          <li><b>Seal</b><span>The courier carries every house’s orders off at the same moment.</span></li>
         </ol>
+        <p>It plays best with an assistant such as Claude open beside it: press Assistant at the top. The assistant talks the month through with you and turns this screen to whatever you are talking about.</p>
         {p.timed ? (
           <>
             <div class="duebox"><span class="duebox-l">{p.shared ? 'Your orders are due' : 'The next courier'}</span><b>{fmtWhen(p.nextAt)}</b>{left > 0 && <span class="duebox-n">{fmtDur(left)} from now</span>}</div>

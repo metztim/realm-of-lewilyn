@@ -158,10 +158,45 @@ async function main() {
     }
   }
   ok((await call('POST', A, undefined, [{ jsonrpc: '2.0', id: 1, method: 'ping' }, { jsonrpc: '2.0', method: 'notifications/x' }])).data.length === 1, 'a batch is answered request by request');
+
+  // ---- the table: what the assistant and the player both see
+  const news = async (key: string) => (await call('GET', `/api/games/${id}/table`, key)).data, put = (key: string, b: unknown) => call('PUT', `/api/games/${id}/table`, key, b);
+  ok((await call('GET', `/api/games/${id}/table`)).code === 401 && (await call('GET', `/api/games/${id}/table`, ka)).code === 401 && (await put(ka, { chapter: 'seal' })).code === 401, 'the table answers to the seat, not to the assistant\u2019s key');
   await tool(A, 'remove_orders', { all: true });
-  await tool(A, 'write_orders', { orders: mine });
+  const sit = (await tool(A, 'sit_down', { way: 'guided' })).out, t0 = await news(a.token);
+  ok(sit.way.id === 'guided' && sit.council.length && sit.last_month && t0.strategy.way === 'guided', 'sitting down gives the month to talk about, and the screen learns how it is played');
+  const waiting = call('GET', `/api/games/${id}/table?since=${t0.table.rev}`, a.token), began = Date.now();
+  await new Promise(r => setTimeout(r, 150));
+  const host = (await tool(A, 'turn_to', { chapter: 'host', say: 'Where do we march?' })).out, woke = (await waiting).data;
+  ok(woke.table.chapter === 'host' && woke.table.say.text === 'Where do we march?' && Date.now() - began < 5000, 'a screen that waits is told at once when the assistant turns the page');
+  const people = (await tool(A, 'turn_to', { chapter: 'people' })).out, picks = people.decisions.flatMap((d: any) => d.choices), one = people.decisions.find((d: any) => d.choices.length > 1);
+  ok(host.decisions.length && picks.every((c: any) => typeof c.choice === 'string' && c.do && c.why), 'every chapter lists its decisions as choices with ids');
+  ok((await tool(A, 'propose', { question: 'x', plans: [{ name: 'y', choices: ['no such choice'] }] })).isError, 'a choice that is not on offer cannot be proposed');
+  const laid = (await tool(A, 'propose', { question: 'Which way?', plans: one.choices.slice(0, 2).map((c: any, i: number) => ({ name: `Way ${i + 1}`, line: 'Because.', speaker: people.people[0].id, choices: [c.choice] })) })).out;
+  ok(laid.plans.length === 2 && laid.plans.every((q: any) => q.crowns.length === 7) && !(await tool(A, 'get_orders')).out.orders.length, 'plans are compared over the months ahead, and nothing is ordered by laying them out');
+  ok((await news(a.token)).table.plans.length === 2 && !(await news(b.token)).table.plans.length, 'the plans lie on that player\u2019s table and on no other');
+  const did = (await tool(A, 'decide', { plan: 'B' })).out, t1 = await news(a.token);
+  ok(did.done === 'Way 2' && did.desk.length && t1.table.taken.key === 'B' && t1.table.taken.by === 'assistant', 'a plan the player agrees to goes on the desk, and the card shows it taken');
+  const swapped = (await tool(A, 'decide', { plan: 'A' })).out;
+  ok(swapped.desk.length === one.choices[0].choice.split('+').length || swapped.desk.length >= 1, 'changing one\u2019s mind takes the first plan back');
+  ok(!swapped.desk.some((o: any) => did.desk.some((q: any) => q.says === o.says)), 'and leaves none of its orders behind');
+  await put(a.token, { taken: { key: 'B', uids: [], by: 'player' } }); await put(a.token, { strategy: { note: 'Peace this year.' }, journal: 'We planted.' });
+  const heard = await rpc(A, 'tools/call', { name: 'get_orders', arguments: {} });
+  ok(/Since you last looked/.test(JSON.stringify(heard.data.result.content)) && /plan B/.test(JSON.stringify(heard.data.result.content)), 'what the player does on the screen reaches the assistant with its next answer');
+  const st = (await tool(A, 'set_strategy', { note: 'Peace this year, war the next.' })).out;
+  ok(/war the next/.test(JSON.stringify(st)) && /We planted/.test(JSON.stringify(st)), 'the strategy and the journal stay with the house');
+  ok((await tool(A, 'set_strategy', { course: 'conquer everything' })).isError && (await tool(A, 'show', { what: 'the enemy\u2019s chest' })).isError && (await tool(A, 'show', { what: 'holding', id: 999999 })).isError, 'the screen cannot be turned to what is not there');
+  const filled = (await tool(A, 'fill_in')).out, desk = (await tool(A, 'get_orders')).out.orders;
+  ok(filled.filled_in.length && desk.every((o: any) => !['M1', 'M2', 'M3', 'M4', 'M9'].includes(o.code)), 'the council fills in the rest and starts no fight');
+  ok((await put(a.token, { chapter: 'nonsense', eye: 'x'.repeat(5000), plans: [{ key: 'A' }], strategy: { note: 'n'.repeat(5000) } })).code < 500 && JSON.stringify(await news(a.token)).length < 40000, 'the table holds no more than it should');
+  const strange = JSON.stringify((await rpc(A, 'tools/call', { name: 'turn_to', arguments: { chapter: 'seal', line: 'Hm.' } })).data.result.content);
+  ok(/takes no line/.test(strange), 'a tool says which particulars it left out');
+  const card = (await rpc(A, 'resources/list')).data.result.resources[0], page = (await rpc(A, 'resources/read', { uri: card.uri })).data.result.contents[0];
+  ok(page.mimeType === 'text/html;profile=mcp-app' && !/https?:\/\/(?!www\.w3\.org)/.test(page.text), 'the plans come with a card for the chat that loads nothing from elsewhere');
 
   // ---- sealing, and the courier
+  await tool(A, 'remove_orders', { all: true });
+  await tool(A, 'write_orders', { orders: mine });
   ok((await tool(A, 'seal_orders', { sealed: true })).out.sealed === true, 'the assistant seals at the player\u2019s word');
   const sealB = (await tool(B, 'seal_orders', { sealed: true })).out;
   ok(sealB.turn_now === 2, 'when every desk has sealed the courier rides');

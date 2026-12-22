@@ -6,7 +6,9 @@ import zlib from 'node:zlib';
 import { ARCHETYPES, SPECS, adopt, createWorld, dateStr, giveUp, initialReport, newGame, processTurn, settle, takeOver, viewFor, welcome, type Game, type Order } from '../src/engine/index';
 import { BLANK } from '../src/engine/view';
 import { PROTOCOL, courierAfter, type AideInfo, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status, type Suggestion, type JoinWorld, WORLD_DESKS } from '../src/net/protocol';
+import { freshTable, isChapter, journalled, mendStrategy, NO_STRATEGY, type Strategy, type Table, type TableNews, type Told } from '../src/net/table';
 import { createMcp, type Aide } from './mcp';
+import type { Sight } from './clerk';
 
 // The game server for shared chronicles. It keeps the full state of each chronicle, hands every desk only what its
 // house may know, collects the orders, and sends the courier at the appointed hour whether or not every desk has sealed.
@@ -24,6 +26,8 @@ interface Seat {
   aideRev?: number;
   /** When the assistant last asked anything. */
   aideAt?: number;
+  /** The table the desk and its assistant share this month, and the strategy the house keeps. */
+  table?: Table; strategy?: Strategy;
 }
 interface Meta {
   id: string; name: string; created: number;
@@ -134,6 +138,30 @@ export function createServer(opts: ServerOpts) {
     return { ...status(r, s), view, desk: deskOf(r, s), mail: mailFor(r, s) };
   };
 
+  // ------------------------------------------------------------ the table
+  // What an assistant lays on the table reaches the open desk at once: the desk asks for news and the answer waits until
+  // there is some, or until HOLD has passed. Where the player looks is kept in memory only.
+  const HOLD = 25000, WAITERS = 4;
+  const waiting = new Map<Seat, Set<() => void>>(), eyes = new WeakMap<Seat, { what: string; id: number; at: number }>(), sights = new WeakMap<Seat, Sight>();
+  const tableOf = (r: Room, s: Seat): Table => { const turn = r.game?.turn ?? 0; if (!s.table || s.table.turn !== turn) s.table = freshTable(turn, (s.table?.rev || 0) + 1); return s.table; };
+  const news = (r: Room, s: Seat): TableNews => ({ table: tableOf(r, s), strategy: s.strategy || NO_STRATEGY, aide: s.aideRev || 0 });
+  function wake(s: Seat) { const w = waiting.get(s); if (!w) return; waiting.delete(s); for (const fn of w) fn(); }
+  /** Lays something on the table for the desk to hear of. */
+  function lay(r: Room, s: Seat, t: Partial<Table>): Table { const was = tableOf(r, s); s.table = { ...was, ...t, turn: was.turn, rev: was.rev + 1 }; saveMeta(r); wake(s); return s.table; }
+  /** What the desk tells the table. The desk already shows it, so nobody is woken. */
+  function told(r: Room, s: Seat, b: Told): TableNews {
+    const t = tableOf(r, s); let kept = false;
+    if (b.eye && typeof b.eye === 'object') eyes.set(s, { what: clean(b.eye.what, 12), id: Math.floor(+b.eye.id) || 0, at: now() });
+    if (isChapter(b.chapter) && b.chapter !== t.chapter) { t.chapter = b.chapter; kept = true; }
+    if (b.clear) { t.plans = []; t.question = ''; t.taken = null; kept = true; }
+    if (b.taken === null) { t.taken = null; kept = true; }
+    else if (b.taken && t.plans.some(p => p.key === b.taken!.key)) { t.taken = { key: b.taken.key, uids: (Array.isArray(b.taken.uids) ? b.taken.uids : []).slice(0, 100).map(u => Math.floor(+u) || 0), by: 'desk' }; kept = true; }
+    if (b.strategy && typeof b.strategy === 'object') { s.strategy = mendStrategy(s.strategy, b.strategy); kept = true; }
+    if (typeof b.journal === 'string' && r.game) { s.strategy = journalled(s.strategy || NO_STRATEGY, r.game.turn, dateStr(r.game), b.journal); kept = true; }
+    if (kept) saveMeta(r);
+    return news(r, s);
+  }
+
   // ------------------------------------------------------------ the courier
   const desks = (r: Room) => r.meta.seats.filter(s => s.pos && r.game!.pos[s.pos].kind === 'player' && r.game!.pos[s.pos].alive);
   function ride(r: Room, why: string) {
@@ -156,11 +184,12 @@ export function createServer(opts: ServerOpts) {
       return;
     }
     for (const P of g.pos) P.regent = false;
-    for (const s of m.seats) { s.orders = []; s.sealed = false; }
+    for (const s of m.seats) { s.orders = []; s.sealed = false; s.table = freshTable(g.turn, (s.table?.rev || 0) + 1); }
     m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset, m.days);
     if (g.over) m.status = 'over';
     m.stamp++;
     saveGame(r); saveMeta(r);
+    for (const s of m.seats) wake(s);
     log('courier', m.id, `turn ${g.turn - 1}`, why, g.over ? 'CLOSED' : '');
   }
   function due(r: Room): string {
@@ -282,10 +311,25 @@ export function createServer(opts: ServerOpts) {
       return { id: m.id, token } satisfies Joined;
     }
 
-    const key = q.token ? sha(q.token) : '';
-    const s = m.seats.find(x => x.key === key) ?? refuse(401, 'This desk has no seat in that chronicle. The key may be wrong, or the seat was given up.');
-    s.seenAt = now();
-    return atDesk(r, s, verb, q.method, q.body);
+    return atDesk(r, seated(r, q.token), verb, q.method, q.body);
+  }
+  function seated(r: Room, token: string): Seat {
+    const key = token ? sha(token) : '';
+    const s = r.meta.seats.find(x => x.key === key) ?? refuse(401, 'This desk has no seat in that chronicle. The key may be wrong, or the seat was given up.');
+    s.seenAt = now(); return s;
+  }
+  /** A desk that waits for news of the table: answered when `since` is no longer the latest, or after HOLD. False when this is not such a request. */
+  function waitForNews(parts: string[], url: string, token: string, res: http.ServerResponse, answer: (d: TableNews) => void): boolean {
+    const since = /[?&]since=(\d+)/.exec(url); if (parts[1] !== 'games' || parts[3] !== 'table' || !since) return false;
+    const r = rooms.get(String(parts[2]).toUpperCase()) ?? refuse(404, 'There is no such chronicle on this server.'), s = seated(r, token);
+    if (tableOf(r, s).rev !== +since[1]) { answer(news(r, s)); return true; }
+    const mine = waiting.get(s) || new Set<() => void>(); waiting.set(s, mine);
+    if (mine.size >= WAITERS) { const old = mine.values().next().value!; mine.delete(old); old(); }
+    const done = () => { clearTimeout(t); waiting.get(s)?.delete(done); answer(news(r, s)); };
+    const t = setTimeout(done, HOLD); t.unref();
+    mine.add(done);
+    res.on('close', () => { clearTimeout(t); waiting.get(s)?.delete(done); });
+    return true;
   }
 
   /** What someone seated may ask. The desk itself asks through `api`; an assistant asks through /mcp, which allows it only some of this. */
@@ -295,6 +339,8 @@ export function createServer(opts: ServerOpts) {
     if (verb === 'status' && q.method === 'GET') return status(r, s);
     if (verb === 'full' && q.method === 'GET') return full(r, s);
     if (verb === 'mail' && q.method === 'GET') return mailFor(r, s);
+    if (verb === 'table' && q.method === 'GET') return news(r, s);
+    if (verb === 'table' && q.method === 'PUT') return told(r, s, q.body as Told);
 
     if (verb === 'desk' && q.method === 'PUT') {
       if (!g || m.status !== 'running') refuse(409, 'The chronicle is not open for orders.');
@@ -425,10 +471,15 @@ export function createServer(opts: ServerOpts) {
     },
     desk: () => deskOf(r, s),
     mail: () => mailFor(r, s),
-    put: d => { atDesk(r, s, 'desk', 'PUT', { turn: d.turn, ...(d.orders !== undefined ? { orders: d.orders } : {}), ...(d.sealed !== undefined ? { sealed: d.sealed } : {}) }); s.aideRev = (s.aideRev || 0) + 1; saveMeta(r); },
+    put: d => { atDesk(r, s, 'desk', 'PUT', { turn: d.turn, ...(d.orders !== undefined ? { orders: d.orders } : {}), ...(d.sealed !== undefined ? { sealed: d.sealed } : {}) }); s.aideRev = (s.aideRev || 0) + 1; lay(r, s, {}); },
     write: l => { atDesk(r, s, 'mail', 'POST', { scope: l.scope, to: l.to, text: l.text }); },
     suggest: b => suggest(r, s, b),
     suggestions: () => (s.host ? suggestionsOf(r.meta.id) : refuse(403, 'Only the host of the chronicle reads the book of suggestions.')),
+    table: () => tableOf(r, s), strategy: () => s.strategy || NO_STRATEGY, lay: t => lay(r, s, t),
+    resolve: v => { s.strategy = v; saveMeta(r); return v; },
+    eye: () => { const e = eyes.get(s); return e && (waiting.get(s)?.size || now() - e.at < 60000) ? { what: e.what, id: e.id } : null; },
+    last: () => sights.get(s) || null,
+    looked: () => { const t = tableOf(r, s), e = eyes.get(s); sights.set(s, { turn: t.turn, orders: JSON.parse(JSON.stringify(s.orders)), eye: e ? { what: e.what, id: e.id } : null, taken: t.taken ? `${t.taken.key}:${t.taken.uids.join()}` : '', chapter: t.chapter, way: s.strategy?.way || '', course: s.strategy?.course || '' }); },
   });
   const mcp = createMcp({ build });
   function aideDoor(parts: string[], bearer: string, body: unknown): { code: number; data?: unknown } {
@@ -486,6 +537,7 @@ export function createServer(opts: ServerOpts) {
           else send(req, res, a.code, 'application/json; charset=utf-8', JSON.stringify(a.data), { 'cache-control': 'no-store' });
           return;
         }
+        if (method === 'GET' && waitForNews(parts, url, token, res, d => { if (!res.writableEnded && !res.destroyed) reply(200, d); })) return;
         reply(200, api({ method, parts, body, token }));
       } catch (e: any) {
         if (e instanceof Refusal) reply(e.code, { error: e.message });
@@ -498,6 +550,6 @@ export function createServer(opts: ServerOpts) {
   return {
     server, tick, rooms,
     listen: (port: number, host: string) => new Promise<number>(ok => server.listen(port, host, () => ok((server.address() as any).port))),
-    close: () => new Promise<void>(ok => { clearInterval(timer); server.close(() => ok()); }),
+    close: () => new Promise<void>(ok => { clearInterval(timer); for (const s of [...waiting.keys()]) wake(s); server.close(() => ok()); }),
   };
 }
