@@ -100,6 +100,8 @@ scripts/update.sh "launchctl kickstart -k gui/$(id -u)/com.lewilyn.server"
 
 The script saves a copy of the data folder, pulls the newest code, type-checks, rebuilds, and runs the restart command you give it. Players who have the game open in a browser see a button that reloads the page into the new version. The desktop app is updated by building it again.
 
+To see first how the new version takes the chronicles a server holds, run `npm run test:saves -- DATA_FOLDER`. It works on a copy: it opens every desk, checks that the world, the orders, and the courier's hour are as they were, seats an assistant, and has the courier ride once.
+
 Three things keep this safe:
 
 - **Saves stay readable.** A change to the game must load every save an older version wrote. New fields are optional or are filled in by `adopt` in `src/engine/world.ts`, which runs on every save the server or a desk loads.

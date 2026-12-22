@@ -78,7 +78,7 @@
 .costs i { font-weight: 400; font-style: normal; margin-left: -4px; }
 .costs .short { border-color: var(--ruby); color: var(--bad); }
 .plaque { position: relative; }
-.plaque-x + .vitals > .gauge:first-child { padding-right: 30px; }
+.plaque-x + .vitals > .gauge:first-child, .plaque-x + .gauge { padding-right: 30px; }
 .plaque-x { position: absolute; z-index: 1; top: 12px; right: 10px; }
 .plaque-tab { position: absolute; z-index: 3; right: 12px; top: 12px; height: 34px; display: inline-flex; align-items: center; gap: 8px; padding: 0 13px 0 10px; background: var(--float-bg); border: var(--float-line); box-shadow: var(--float-shadow); color: var(--text); font: 700 14px/1 var(--sans); cursor: pointer; }
 .plaque-tab span { display: block; text-box: trim-both cap alphabetic; }

@@ -21,6 +21,7 @@
     "table:page": "vite build --config vite.demo.config.ts",
     "test:mp": "tsx scripts/mp.ts",
     "test:mcp": "tsx scripts/mcp.ts",
+    "test:saves": "tsx scripts/saves.ts",
     "fuzz": "tsx scripts/fuzz.ts",
     "advice": "tsx scripts/advice.ts",
     "outlook": "tsx scripts/outlook.ts",
