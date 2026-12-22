@@ -73,8 +73,3 @@ function groundOf(g: Game, x: number, y: number): string | undefined {
 }
 /** The open ground a host stands on, filling whatever lies behind the picture. */
 export const Field = (p: { g: Game; x: number; y: number }) => <img class="ground under" src={groundOf(p.g, p.x, p.y)} alt="" draggable={false} decoding="async" />;
-/** The same ground as a part of a drawing, laid so that its clearing is in the middle. */
-export function Ground(p: { g: Game; x: number; y: number; cx: number; cy: number; tall: number }) {
-  const src = groundOf(p.g, p.x, p.y), h = p.tall * 1.12, w = h * 1900 / 1120;
-  return src ? <image class="ground" href={src} x={p.cx - w / 2} y={p.cy - h / 2} width={w} height={h} preserveAspectRatio="none" /> : null;
-}
