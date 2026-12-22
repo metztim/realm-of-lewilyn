@@ -39,7 +39,12 @@ if 'land' in only:
 if 'field' in only:
     # soldiers and a camp's gear on one sheet, and the empty fields they stand on
     N = sorted(os.path.basename(p)[:-4] for p in glob.glob(f'{LAB}/troop/*.txt')); ims, ms = {}, {}; at, X, Y, row, WW = {}, 0, 0, 0, 2048
-    for n in N: k = .8 if '-' in n or n == 'fallen' else 1.; q = lambda a: cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else a; ims[n], ms[n] = q(rd(f'{LAB}/troop/{n}.png')), q(cv2.imread(f'{LAB}/troop/{n}-m.png')[..., 0]); at[n] = [round(float(v) * k) for v in open(f'{LAB}/troop/{n}.txt').read().split()] + [k * (2 / 3 if n.startswith('wall') else 1)]
+    small = lambda a, k: cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else a
+    for n in N:
+        k = .8 if '-' in n or n == 'fallen' else 1.; ims[n], ms[n] = small(rd(f'{LAB}/troop/{n}.png'), k), small(cv2.imread(f'{LAB}/troop/{n}-m.png')[..., 0], k)
+        if n.startswith('wall'):  # its shadow dies out before the picture ends
+            im = ims[n]; w = im.shape[1]; f = np.clip((w - 1 - np.arange(w)) / (w * .09), 0, 1); im[..., 3] = (im[..., 3] * (f * f * (3 - 2 * f))[None]).astype(im.dtype)
+        at[n] = [round(float(v) * k) for v in open(f'{LAB}/troop/{n}.txt').read().split()] + [k * (2 / 3 if n.startswith('wall') else 1)]
     pos = {}
     for n in sorted(N, key=lambda n: -ims[n].shape[0]):
         h, w = ims[n].shape[:2]

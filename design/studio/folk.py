@@ -2,7 +2,8 @@
 import sys, os, time
 from outfit import *; import cast, brush, cv2
 def elf(h, k):
-    C = base()[0]; e = np.maximum(moved('ears/l-ear-scale-incr'), moved('ears/r-ear-scale-incr')) > .02; t = ss(7.02, 7.4, C[:, 1]) * e; sg = np.sign(C[:, 0]); h.V += np.stack([sg * .1 * t, .5 * t ** 1.6, -.28 * t ** 1.4], -1) * k; h.V[:, 2] -= 0
+    for q, sg in (('l', 1), ('r', -1)):  # the upper ear is drawn together towards a point above, outside and behind it
+        w = moved(f'ears/{q}-ear-shape-pointed'); tip = h.V[w > .75].mean(0) + np.array([sg * .34, .56, -.3]) * k; h.V += (tip - h.V) * (w ** 1.1 * .88)[:, None]
 def tusks(h, O):
     m = N('ivory'); m.bsdf(Base_Color=(.6, .5, .33), Roughness=.35, Subsurface_Weight=.1); C = base()[0]
     for s in (1, -1): i = np.argmin(np.linalg.norm(C - [s * .17, 6.6, 1.52], axis=1)); p = h.V[i]; R = h.M['head'][:3, :3]; t = np.linspace(0, 1, 10)[:, None]; P = p + (np.array([s * .05, 0, .0]) * t + np.array([0, -.08, -.02]) * (1 - t) + np.array([0, .24, 0]) * t + np.array([0, 0, .07]) * np.sin(t * 2.6)) @ R.T; tube(B((P - O) * .1), np.linspace(.0062, .0012, 10), m.m, 10)
@@ -12,9 +13,10 @@ def build(S):
     def pose(h, R):
         if S.get('elf'): elf(h, S['elf'])
         return old(h, R)
+    h0 = make(S) if S.get('elf') else None  # hair lies on the head as it was before its ears were drawn out to a point
     P0.Human.pose = pose; h = make(S); P0.Human.pose = old; O = h.joint('head____head'); rng = np.random.default_rng(S['seed'] + 1); k, v = S['kind'], S['var']
     S['hooded'] = k == 'staff' and v % 4 != 3 or (k == 'dagger' and v % 2 == 0) or (k == 'bow' and v % 4 in (1, 2)); S['capped'] = k == 'coin' and v % 4 != 3 or (k == 'hammer' and v % 2 == 0) or (k == 'quill' and v % 4 in (0, 1))
-    body(h, S, O); ex = dress(h, S, O, rng); sk = Skin(h, (np.concatenate([e[0] for e in ex]), np.concatenate([e[1] for e in ex]))); brows(h, S, O, rng, sk)
+    body(h, S, O); ex = dress(h, S, O, rng); sk = Skin(h0 or h, (np.concatenate([e[0] for e in ex]), np.concatenate([e[1] for e in ex]))); brows(h, S, O, rng, sk)
     if not S['hooded']: head_hair(h, S, O, rng, sk)
     face_hair(h, S, O, rng, sk)
     if S.get('tusk'): tusks(h, O)

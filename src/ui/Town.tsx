@@ -117,7 +117,7 @@ async function lay(to: HTMLCanvasElement, p: Plan, night: boolean, live: () => b
   const stand = (q: Piece) => { const [x, y, w, h, ax, ay] = cuts[q.n], [px, py] = pt(q.x, q.y); c.drawImage(sheet, x, y, w, h, px - ax * q.s, py - ay * q.s, w * q.s, h * q.s); if (banner && DYED.has(q.n)) dye(banner, x, y, w, h, px - ax * q.s, py - ay * q.s, q.s); };
   wall(back, backB, 'b'); p.pieces.forEach(stand); wall(front, frontB, 'f'); p.front.forEach(stand);
   if (night) {
-    c.globalCompositeOperation = 'multiply'; c.fillStyle = '#33427e'; c.fillRect(0, 0, W, H);
+    c.globalCompositeOperation = 'multiply'; c.fillStyle = p.land.includes('winter') ? '#33415f' : '#33427e'; c.fillRect(0, 0, W, H);
     // candles in the windows, but only in those that nothing stands in front of
     const g = blank(W / 2, H / 2), l = g.getContext('2d')!; l.scale(0.5, 0.5);
     if (lit) for (const q of p.pieces) { const [x, y, w, h, ax, ay] = cuts[q.n], [px, py] = pt(q.x, q.y), at = [px - ax * q.s, py - ay * q.s, w * q.s, h * q.s] as const; l.globalCompositeOperation = 'destination-out'; l.drawImage(sheet, x, y, w, h, ...at); l.globalCompositeOperation = 'source-over'; l.drawImage(lit, x, y, w, h, ...at); }
