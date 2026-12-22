@@ -4,7 +4,8 @@ import {
   type Character, type Force, type Game, type Job, type Loc,
 } from '../engine';
 import { Btn, Pill, useUI } from './ctx';
-import { Seal } from './art';
+import { Seal, lookOf } from './art';
+import { Bust } from './glass';
 import { Actions, Given, Icon, Stepper } from './Act';
 import { actsOf, plannedActs } from './counsel';
 import { Ask } from './Seats';
@@ -208,14 +209,14 @@ function Summary(p: { f: Force; onPart: (k: string) => void }) {
   const LAST: Record<string, string> = { crowns: 'crowns', eat: 'food eaten', grow: 'people gained', labour: 'days of building', wares: 'wares' };
   return (
     <>
-      <div class="plaque-head"><div><h3>{f.name}{L.seat && <> <Pill tone="gold">Seat</Pill></>}</h3><span class="muted">{LOCKIND[L.kind].name} of the {RACES[L.race].folk} · {TERRAIN[g.map[f.y * g.w + f.x].t].name.toLowerCase()}</span></div></div>
       {L.siege > 0 && <div class="note warn">Under siege. The fields lie untended and the market is shut.</div>}
       <Ask unit={f.id} />
       <Meter label="People" value={L.pop} max={LOCKIND[L.kind].cap} text={`${fmt(L.pop)} of ${fmt(LOCKIND[L.kind].cap)}`} />
       <Meter label="Prosperity" value={L.prosperity} max={150} text={String(Math.round(L.prosperity))} tone="good" />
       <Meter label="Unrest" value={L.unrest} max={100} text={String(Math.round(L.unrest))} tone={L.unrest >= 40 ? 'bad' : ''} />
       <Meter label="Food" value={food} max={mouths * 6} text={`${fmt(food)} · ${(food / Math.max(1, mouths)).toFixed(1)} months`} tone={food < mouths ? 'bad' : 'good'} />
-      <p class="muted small">Output {Math.round(efficiency(g, f) * 100)}% of the ordinary.{L.last ? ` Last month: ${Object.entries(L.last).filter(([, n]) => n).map(([k, n]) => `${LAST[k] || label(k).toLowerCase()} ${fmt(n)}`).join(', ') || 'nothing made'}.` : ''}</p>
+      <Meter label="Output" value={efficiency(g, f) * 100} max={200} text={`${Math.round(efficiency(g, f) * 100)}%`} tone={efficiency(g, f) >= 1 ? 'good' : ''} />
+      {L.last && <details class="fold more"><summary>What last month made</summary><div class="store">{Object.entries(L.last).filter(([, n]) => n).map(([k, n]) => <span key={k}><b>{fmt(n)}</b> {LAST[k] || label(k).toLowerCase()}</span>)}</div></details>}
       <h4>The people at their trades</h4>
       <div class="trades-list">{JOBLIST.map(j => (
         <button type="button" key={j} class="trade-row" onClick={() => p.onPart(j)}>
@@ -224,7 +225,7 @@ function Summary(p: { f: Force; onPart: (k: string) => void }) {
       </div>
       <h4>In store</h4>
       <div class="store">{Object.entries(f.stock).filter(([, n]) => n > 0).map(([k, n]) => <span key={k}><b>{fmt(n)}</b> {label(k).toLowerCase()}</span>)}{Object.keys(f.wares).length > 0 && <span><b>{fmt(Object.values(f.wares).reduce((s, n) => s + n, 0))}</b> wares</span>}{!Object.keys(f.stock).length && <span class="muted">Nothing.</span>}</div>
-      {people.length > 0 && <><h4>Your people here</h4><div class="folk">{people.map(c => <button type="button" key={c.id} class="person" onClick={() => ui.open({ k: 'char', id: c.id })}><Seal c={c} g={g} size={30} /><span><b>{c.name}</b><i>{c.role} · {actsOf(c) - plannedActs(P, c)} of {actsOf(c)} actions free</i></span></button>)}</div></>}
+      {people.length > 0 && <><h4>Your people here</h4><div class="folk">{people.map(c => <button type="button" key={c.id} class="person" onClick={() => ui.open({ k: 'char', id: c.id })}><Bust look={lookOf(g, c)} size={34} /><span><b>{c.name}</b><i>{c.role}</i></span><span class="candles small" title={`${actsOf(c) - plannedActs(P, c)} of ${actsOf(c)} actions free`}>{Array.from({ length: actsOf(c) }, (_, i) => <i key={i} class={i < plannedActs(P, c) ? 'spent' : ''} />)}</span></button>)}</div></>}
       {here.filter(x => x.type === 'field').length > 0 && <><h4>Forces at the gate</h4><div class="folk">{here.filter(x => x.type === 'field').map(x => <button type="button" key={x.id} class="person" onClick={() => ui.open({ k: 'army', id: x.id })}><Icon name="flag" size={30} tone="ruby" /><span><b>{x.name}</b><i>{fmt(soldiers(x))} soldiers</i></span></button>)}</div></>}
       <h4>Ordered this month</h4>
       <Given who={f.id} empty={<span class="muted">Nothing new. The holding keeps working as it is set.</span>} />
@@ -245,9 +246,8 @@ export function CityScene(p: { id: number; part?: string }) {
         <div class="scene-bar">
           <Btn small onClick={() => ui.open({ k: 'map' })}>To the map</Btn>
           <span class="scene-title">{f.name}</span>
-          <span class="scene-sub">{LOCKIND[L.kind].name} · {fmt(L.pop)} people · walls {L.walls}</span>
+          <span class="scene-sub">{LOCKIND[L.kind].name} of the {RACES[L.race].folk} · {TERRAIN[g.map[f.y * g.w + f.x].t].name.toLowerCase()}</span>{L.seat && <Pill tone="gold">Seat</Pill>}
         </div>
-        <div class="scene-hint">Click any part of the picture: a trade, the walls, the hall, the barracks, the square, a guild.</div>
       </div>
       <aside class="plaque">
         {part && <button type="button" class="backlink" onClick={() => setPart(part)}><Icon name="march" flat size={14} /><span>All of {f.name}</span></button>}

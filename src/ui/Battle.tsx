@@ -3,7 +3,7 @@ import type { Game, Report } from '../engine';
 import { Btn, useUI } from './ctx';
 import { glassOf } from './art';
 import { Icon } from './Act';
-import { INK, V, hash, makeIso, tone } from './iso';
+import { Ground, INK, Mist, V, hash, makeIso, tone } from './iso';
 import { J, rampart, ranks } from './troops';
 
 // A battle from the report, played back on a field. The clerks write down the line-up, what each round cost
@@ -132,13 +132,7 @@ export function BattleScene(p: { rep: number; i: number; /** Shown as a stop of 
     <div class="scene battle">
       <div class="scene-stage field">
         <svg class="battle-pic" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label={F.title}>
-          <defs>
-            <linearGradient id="bt-haze" gradientUnits="userSpaceOnUse" x1="0" y1="-120" x2="0" y2="260"><stop offset="0" stop-color={V('haze')} stop-opacity="0.85" /><stop offset="1" stop-color={V('haze')} stop-opacity="0" /></linearGradient>
-            <radialGradient id="bt-cloud"><stop offset="0" stop-color={V('shade')} stop-opacity="0.2" /><stop offset="1" stop-color={V('shade')} stop-opacity="0" /></radialGradient>
-          </defs>
-          <rect x="-3000" y="-3000" width="7000" height="7000" fill={V('grass')} />
-          {Array.from({ length: 22 }, (_, i) => { const [x, y] = G.world(-200 + hash(i, 1, 8) * (W + 400), -100 + hash(i, 2, 8) * (H + 200)), d = 60 + hash(i, 3, 8) * 120; return G.patch('gp' + i, x - d / 2, y - d / 2, d, d * (0.6 + hash(i, 4, 8) * 0.6), i % 2 ? V('grass2') : tone(V('grass'), -9), { sw: 0, op: 0.5 }); })}
-          {Array.from({ length: 60 }, (_, i) => { const x = -100 + hash(i, 5, 8) * (W + 200), y = 20 + hash(i, 6, 8) * (H - 40); return <path key={'tf' + i} d={`M${x.toFixed(0)},${y.toFixed(0)} l2,-5 l1.5,5 l2.5,-4`} fill="none" stroke={tone(V('grass'), -22)} stroke-width="0.9" opacity="0.6" />; })}
+          <Ground id="bt" cx={W / 2} cy={H / 2} r={Math.max(W, H) * 0.74} w={W} h={H} />
           <ellipse cx={W / 2} cy={MID} rx="350" ry="74" fill={V('soil')} opacity="0.3" />
           {edge.map(([sx, sy, r], i) => { const [x, y] = G.world(sx, sy); return r > 0.86 ? G.rock('rk' + i, x, y, 11 + r * 9, 9 + r * 12, V('rock'), { n: i, sides: 5 }) : G.tree('tr' + i, x, y, 1.5 + r * 0.8, r > 0.4, i); })}
           {U.map((u, i) => u.side === 1 && company(u, i))}
@@ -149,11 +143,7 @@ export function BattleScene(p: { rep: number; i: number; /** Shown as a stop of 
               <path d={`M${f1(x0)},${y0} l${f1(dx / l * 18)},${f1(dy / l * 18)}`} stroke={INK} stroke-width="1.6" stroke-linecap="round" />
             </g>); })}
           {met && !over && <g key={at} class="clash"><path transform={`translate(${W / 2} ${MID - (F.walls ? 24 : 6)}) scale(1.5)`} d="M0,-40 l10,22 l24,-4 l-16,18 l12,22 l-24,-10 l-18,18 l2,-26 l-22,-12 l24,-6 Z" fill={V('gold')} stroke={INK} stroke-width="1.4" stroke-linejoin="round" /></g>}
-          <g pointer-events="none">
-            <ellipse class="cloud" cx="0" cy="300" rx="300" ry="130" fill="url(#bt-cloud)" /><ellipse class="cloud late" cx="0" cy="660" rx="340" ry="140" fill="url(#bt-cloud)" />
-            <rect x="-3000" y="-3000" width="7000" height="3200" fill="url(#bt-haze)" />
-            <g class="birds">{[[0, 0], [16, 9], [-13, 12]].map(([x, y], i) => <path key={i} class="bird" style={`animation-delay:${-i * 0.17}s`} d={`M${x - 5},${y} q2.5,-3.5 5,0 q2.5,-3.5 5,0`} fill="none" stroke={INK} stroke-width="1.2" stroke-linecap="round" />)}</g>
-          </g>
+          <Mist id="bt" />
         </svg>
         <div class={`scene-bar ${p.embedded ? 'bare' : ''}`}>{!p.embedded && <Btn small onClick={() => { ui.setTab('report'); ui.open({ k: 'map' }); }}>To the map</Btn>}<span class="scene-title">{F.title}</span></div>
         <div class="tallies">

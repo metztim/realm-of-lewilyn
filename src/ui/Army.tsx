@@ -5,7 +5,7 @@ import {
 } from '../engine';
 import { Btn, useNarrow, useUI, walk } from './ctx';
 import { Seal, glassOf } from './art';
-import { INK, V, hash, makeIso, tone } from './iso';
+import { Ground, INK, Mist, V, hash, makeIso, tone, useSlowMotion } from './iso';
 import { J, S, rampart, ranks } from './troops';
 import { Actions, Given, Icon, Stepper } from './Act';
 import { actsOf, marchOf, plannedActs } from './counsel';
@@ -63,7 +63,7 @@ const f1 = (n: number) => n.toFixed(1);
 /** The host on its field. Slots 1 to 5 stand in front, 6 to 8 behind them, the commander by the pavilion, everyone else in camp. */
 function Muster(p: { f: Force }) {
   const ui = useUI(), { g, P } = ui, f = p.f, mine = f.pos === P.id && !ui.locked, field = f.type === 'field', L = useNarrow() ? LAY.narrow : LAY.wide, MW = L.W, MH = L.Y0 + L.H, [CX, CAMP] = L.camp, [PX, BACK] = L.pav, q = L.q;
-  const [held, setHeld] = useState<number | null>(null), [over, setOver] = useState<number | null>(null);
+  const [held, setHeld] = useState<number | null>(null), [over, setOver] = useState<number | null>(null), pic = useSlowMotion<SVGSVGElement>();
   const cs = charsIn(g, f.id), glass = glassOf(g.pos[f.pos]?.faction ?? 0), per = perOf(f);
   const assign = (cid: number, slot: number) => {
     const c = g.chars[cid]; setHeld(null); setOver(null); if (!c || c.pos !== P.id) return;
@@ -126,14 +126,8 @@ function Muster(p: { f: Force }) {
   );
   return (
     <>
-      <div class="muster-view" style={`--ar:${MW} / ${L.H}`}><svg class="city-pic" viewBox={`0 ${L.Y0} ${MW} ${L.H}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label={`${f.name}, drawn up as it will stand in battle`}>
-        <defs>
-          <linearGradient id="mu-haze" gradientUnits="userSpaceOnUse" x1="0" y1="-120" x2="0" y2="250"><stop offset="0" stop-color={V('haze')} stop-opacity="0.85" /><stop offset="1" stop-color={V('haze')} stop-opacity="0" /></linearGradient>
-          <radialGradient id="mu-cloud"><stop offset="0" stop-color={V('shade')} stop-opacity="0.2" /><stop offset="1" stop-color={V('shade')} stop-opacity="0" /></radialGradient>
-        </defs>
-        <rect x="-3000" y="-3000" width="7000" height="7000" fill={V('grass')} />
-        {Array.from({ length: 26 }, (_, i) => { const [x, y] = G.world(-200 + hash(i, 1, 6) * (MW + 400), -100 + hash(i, 2, 6) * (MH + 200)), d = 60 + hash(i, 3, 6) * 130; return G.patch('gp' + i, x - d / 2, y - d / 2, d, d * (0.6 + hash(i, 4, 6) * 0.6), i % 2 ? V('grass2') : tone(V('grass'), -9), { sw: 0, op: 0.5 }); })}
-        {Array.from({ length: 80 }, (_, i) => { const x = -100 + hash(i, 5, 6) * (MW + 200), y = 30 + hash(i, 6, 6) * (MH - 50); return <path key={'tf' + i} d={`M${x.toFixed(0)},${y.toFixed(0)} l2,-5 l1.5,5 l2.5,-4`} fill="none" stroke={tone(V('grass'), -22)} stroke-width="0.9" opacity="0.6" />; })}
+      <div class="muster-view" style={`--ar:${MW} / ${L.H}`}><svg ref={pic} class="city-pic" viewBox={`0 ${L.Y0} ${MW} ${L.H}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label={`${f.name}, drawn up as it will stand in battle`}>
+        <Ground id="mu" cx={MW / 2} cy={L.Y0 + L.H / 2} r={Math.max(MW, L.H) * 0.74} w={MW} h={MH} />
         {edge.map(([sx, sy, r], i) => { const [x, y] = G.world(sx, sy); return r > 0.88 ? G.rock('rk' + i, x, y, 11 + r * 9, 9 + r * 12, V('rock'), { n: i, sides: 5 }) : G.tree('tr' + i, x, y, 2.6 + r * 1.5, r > 0.4, i); })}
         {!field && rampart(G, 60, MW - 120, 214, f.loc?.walls || 1, glass)}
         <g class="way" pointer-events="none"><path d={`M${MW / 2},${field ? 160 : 106} v-34 m-9,11 l9,-11 l9,11`} fill="none" stroke={V('lead')} stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" /><text x={MW / 2} y={field ? 186 : 60} class="cap-key way-t">The enemy</text></g>
@@ -168,15 +162,11 @@ function Muster(p: { f: Force }) {
           <g class="cap" pointer-events="none"><text x={CX} y={CAMP + 112} class="cap-name sm">{field ? 'The camp, out of the fight' : 'The quarters, out of the fight'}</text><text x={CX} y={CAMP + 112} dy="1.3em" class="cap-sub">{loose.length ? names(loose) : 'Everyone has a place in the line.'}</text></g>
         </g>
 
-        <g pointer-events="none">
-          <ellipse class="cloud" cx="0" cy="360" rx="320" ry="140" fill="url(#mu-cloud)" /><ellipse class="cloud late" cx="0" cy={MH - 300} rx="380" ry="160" fill="url(#mu-cloud)" />
-          <rect x="-3000" y="-3000" width="7000" height="3250" fill="url(#mu-haze)" />
-          <g class="birds">{[[0, 0], [16, 9], [-13, 12]].map(([x, y], i) => <path key={i} class="bird" style={`animation-delay:${-i * 0.17}s`} d={`M${x - 5},${y} q2.5,-3.5 5,0 q2.5,-3.5 5,0`} fill="none" stroke={INK} stroke-width="1.2" stroke-linecap="round" />)}</g>
-        </g>
+        <Mist id="mu" />
       </svg></div>
       <div class="muster-tray">
         {cs.length > 0 && <div class="camp-list">{cs.map(token)}</div>}
-        <p class="form-key">{cs.length > 0 && mine ? 'Drag a leader onto a company, the pavilion, or the camp, or click the leader and then the place. ' : ''}Each figure stands for about {per} soldiers. Slots 1 to 5 meet the enemy first; 6 to 8 are the reserve and step up when a slot falls. A leader lends their Tactics to the soldiers they stand with.</p>
+        <details class="fold more form-key"><summary>How the muster works</summary><p>{cs.length > 0 && mine ? 'Drag a leader onto a company, the pavilion, or the camp, or click the leader and then the place. ' : ''}Each figure stands for about {per} soldiers. Slots 1 to 5 meet the enemy first; 6 to 8 are the reserve and step up when a slot falls. A leader lends their Tactics to the soldiers they stand with.</p></details>
       </div>
     </>
   );

@@ -151,10 +151,13 @@ export const HOUSE_GROUPS: Group[] = [
   { title: 'Contests', codes: ['B19', 'B20'] },
 ];
 
+/** Whether the cards spell out what each order does: off until the player asks, and remembered. */
+const explaining = () => { try { return localStorage.getItem('lewilyn-explain') === '1'; } catch { return false; } };
+
 /** The orders a sponsor can give, as cards. What cannot be done here is folded away with its reason. */
 export function Actions(p: { who: number; groups?: Group[]; only?: string[]; title?: string }) {
   const ui = useUI(), { g, P } = ui, kind = kindOf(g, p.who);
-  const [more, setMore] = useState(false);
+  const [more, setMore] = useState(false), [explain, setExplain] = useState(explaining);
   const groups = p.groups || (kind === 'char' ? CHAR_GROUPS : kind === 'field' ? FIELD_GROUPS : kind === 'loc' ? LOC_GROUPS : HOUSE_GROUPS);
   const off: [Spec, string][] = [];
   const pickUp = (s: Spec) => {
@@ -174,10 +177,11 @@ export function Actions(p: { who: number; groups?: Group[]; only?: string[]; tit
     );
   });
   return (
-    <div class="actions-of">
+    <div class={`actions-of ${explain ? 'explain' : ''}`}>
       {p.title && <h3>{p.title}</h3>}
       {body}
       {!body.some(Boolean) && <p class="muted">Nothing can be ordered here this month.</p>}
+      {body.some(Boolean) && <p class="acts-key"><span class="candles small"><i /></span> takes one of the month’s actions <button type="button" class="linkish" onClick={() => { const v = !explain; setExplain(v); try { localStorage.setItem('lewilyn-explain', v ? '1' : ''); } catch { /* no storage here */ } }}>{explain ? 'Hide what each order does' : 'Say what each order does'}</button></p>}
       {off.length > 0 && (
         <div class="acts-off">
           <button type="button" class="linkish" onClick={() => setMore(!more)}>{more ? 'Hide' : 'Show'} what cannot be done here ({off.length})</button>
@@ -192,13 +196,15 @@ function ActCard(p: { s: Spec; who: number; onPick: () => void }) {
   const n = P.orders.filter(o => o.who === p.who && o.code === s.code).length, open = ui.draft?.code === s.code && ui.draft.who === p.who;
   // the council's first choice for whoever gives this order, when it is this order
   const pick = !n && ui.ms.some(m => m.unit === p.who && advised(m.options[0]) && m.options[0].orders.some(o => o.code === s.code && o.who === p.who));
+  const cost = s.acts ? 'Takes one action' : s.phase === 'mil' ? 'This month’s deed of arms' : 'Free';
+  // the card says what it is and shows what it costs; what it does is a hover away, or one switch for all of them
   return (
-    <button type="button" class={`act ${n ? 'given' : ''} ${open ? 'open' : ''} ${pick ? 'pick' : ''}`} disabled={ui.locked} onClick={p.onPick} title={s.help}>
-      {pick && <span class="act-flag">Council’s choice</span>}
-      <Icon name={ICON_OF[s.code] || 'star'} tone={s.phase === 'mil' ? 'ruby' : s.phase === 'act' ? 'cobalt' : s.phase === 'prod' ? 'emerald' : ''} />
-      <span class="act-name">{s.name}</span>
-      <span class="act-sub">{n ? `Ordered${n > 1 ? ` ${n} times` : ''}` : s.acts ? 'One action' : s.phase === 'mil' ? 'This month’s deed of arms' : 'Free'}</span>
-      {BRIEF[s.code] && <span class="act-why">{BRIEF[s.code]}</span>}
+    <button type="button" class={`act ${n ? 'given' : ''} ${open ? 'open' : ''} ${pick ? 'pick' : ''}`} disabled={ui.locked} onClick={p.onPick} title={`${BRIEF[s.code] || s.help} ${cost}.${pick ? ' The council’s choice.' : ''}`}>
+      <Icon name={ICON_OF[s.code] || 'star'} size={28} tone={s.phase === 'mil' ? 'ruby' : s.phase === 'act' ? 'cobalt' : s.phase === 'prod' ? 'emerald' : ''} />
+      <span class="act-text"><span class="act-name">{s.name}</span>{BRIEF[s.code] && <span class="act-why">{BRIEF[s.code]}</span>}</span>
+      {n ? <span class="act-mark done" aria-label={`Ordered${n > 1 ? ` ${n} times` : ''}`}>{n > 1 ? `×${n}` : '✓'}</span>
+        : s.acts ? <span class="act-mark candles small" aria-label={cost}><i /></span>
+        : s.phase === 'mil' ? <span class="act-mark deed" aria-label={cost} /> : null}
     </button>
   );
 }

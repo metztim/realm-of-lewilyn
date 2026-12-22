@@ -4,12 +4,12 @@
 
 /* ---------- the colours of the pictures, by day and by night ---------- */
 :root {
-  --sc-lead: #121827; --sc-skin: #f1cfa6; --sc-plaster: #f6eedb; --sc-wood: #8a5a32; --sc-leaf: #37a873; --sc-pine: #1f8a5b;
-  --sc-roof1: #b8402f; --sc-roof2: #3d5fa8; --sc-roof3: #cf9645; --sc-stone: #d6d1c3; --sc-stone2: #a8a294; --sc-gold: #f0b429;
-  --sc-smoke: rgba(120,124,136,.5); --sc-glow: #f7d774; --sc-folk: #f7d774; --sc-idle: #aab3c2; --sc-road: #e6d7b0; --sc-soil: #c9a877;
-  --sc-amethyst: #6b3fa0; --sc-sky1: #8fbaf0; --sc-sky2: #e4eefb; --sc-grass: #a9cf86; --sc-grass2: #c3dd9f; --sc-sun: #f7d774;
-  --sc-far: #8fb3a3; --sc-water: #6fa2f5; --sc-rock: #a9a497; --sc-field: #e8b53a; --sc-field2: #d6c465; --sc-fallow: #c4b48a; --sc-town: #e3d2a8;
-  --sc-ink: #2a2433; --sc-shade: #1f2547; --sc-lit: #fff6dc; --sc-door: #3f2c1e; --sc-pane: #46506b; --sc-timber: #5b3b23; --sc-snow: #f6f9fb; --sc-haze: #eef3f6;
+  --sc-lead: #121827; --sc-skin: #eecfa8; --sc-plaster: #efe5cc; --sc-wood: #8a6440; --sc-leaf: #6a9d5c; --sc-pine: #3f7758;
+  --sc-roof1: #b8603e; --sc-roof2: #61768f; --sc-roof3: #c8a058; --sc-stone: #d3ccbb; --sc-stone2: #a9a191; --sc-gold: #e9b031;
+  --sc-smoke: rgba(150,150,156,.42); --sc-glow: #f7d774; --sc-folk: #e7c56b; --sc-idle: #a9b0ba; --sc-road: #dccb9e; --sc-soil: #bfa074;
+  --sc-amethyst: #7d5c99; --sc-sky1: #8fbaf0; --sc-sky2: #e4eefb; --sc-grass: #98b574; --sc-grass2: #b2c98a; --sc-sun: #f7d774;
+  --sc-far: #86a58e; --sc-water: #5f97c4; --sc-rock: #a39d90; --sc-field: #dcb44c; --sc-field2: #c9bd66; --sc-fallow: #bfae84; --sc-town: #d8c79c;
+  --sc-ink: #3a3040; --sc-shade: #252a52; --sc-lit: #fff4d6; --sc-door: #3f2c1e; --sc-pane: #4a546c; --sc-timber: #5b3b23; --sc-snow: #f6f9fb; --sc-haze: #dfe5ea;
   --sc-flame: #ee8a2a; --sc-canvas: #efe5cb; --sc-hall: #2c2832; --sc-floor: #bdb5a4; --sc-hair: #5a3d28;
 }
 :root[data-theme="dark"] {
@@ -18,7 +18,7 @@
   --sc-smoke: rgba(200,210,230,.28); --sc-glow: #f7d774; --sc-folk: #f7d774; --sc-idle: #7d889d; --sc-road: #4f4a39; --sc-soil: #4a3a26;
   --sc-amethyst: #6b3fa0; --sc-sky1: #0b1230; --sc-sky2: #1f2c5c; --sc-grass: #163f2d; --sc-grass2: #1e5139; --sc-sun: #e6ebe2;
   --sc-far: #16233f; --sc-water: #2456cc; --sc-rock: #46527a; --sc-field: #b97f0a; --sc-field2: #8f7a1f; --sc-fallow: #4a4433; --sc-town: #37321f;
-  --sc-ink: #05070d; --sc-shade: #02040c; --sc-lit: #9fb2e6; --sc-door: #150e09; --sc-pane: #f7c95a; --sc-timber: #33200f; --sc-snow: #aebbd6; --sc-haze: #0b1230;
+  --sc-ink: #05070d; --sc-shade: #02040c; --sc-lit: #9fb2e6; --sc-door: #150e09; --sc-pane: #f7c95a; --sc-timber: #33200f; --sc-snow: #aebbd6; --sc-haze: #151a27;
   --sc-flame: #f08a24; --sc-canvas: #8d8773; --sc-hall: #07090f; --sc-floor: #3c4152; --sc-hair: #3a271a;
 }
 .city-pic.winter { --sc-grass: #e3eaef; --sc-grass2: #f3f7f9; --sc-field: #d9e0e5; --sc-field2: #e6ecf0; --sc-fallow: #d3dbe1; --sc-leaf: #9fb8ad; --sc-far: #b9c6d0; --sc-town: #e9e4d6; }
@@ -189,7 +189,7 @@ button.goal:hover b { color: var(--hi); }
 
 /* ---------- a scene: the picture on the left, its plaque on the right ---------- */
 .scene { position: absolute; inset: 0; z-index: 5; display: flex; background: var(--page); }
-.scene-stage { flex: 1; position: relative; min-width: 0; overflow: hidden; background: var(--sc-grass); }
+.scene-stage { flex: 1; position: relative; min-width: 0; overflow: hidden; background: var(--sc-haze); }
 .scene-empty { margin: auto; text-align: center; font: 400 17px/1.5 var(--serif); }
 .scene-bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: calc(100% - 24px); margin: 12px; padding: 6px 16px 6px 6px; background: var(--float-bg); border: var(--float-line); box-shadow: var(--float-shadow); }
 .scene.city .scene-bar, .scene.battle .scene-bar { position: absolute; top: 0; left: 0; }
@@ -893,3 +893,35 @@ button.sight:hover { background: var(--on-bg); }
   .win { --w: min(calc((100cqw - 36px) / min(var(--cols), 3) - 14px), 200px); }
   .win-row { flex-wrap: wrap; }
 }
+
+/* ---------- orders as small tiles: a sign, a name, and what it costs; the words wait until they are asked for ---------- */
+.acts { grid-template-columns: repeat(auto-fill, minmax(196px, 1fr)); gap: 6px; }
+.act { flex-direction: row; align-items: center; gap: 10px; padding: 7px 10px 7px 8px; border-color: transparent; background: var(--well); box-shadow: 0 0 0 1px var(--came); transition: box-shadow .12s, transform .12s; }
+.act:hover:not(:disabled) { box-shadow: 0 0 0 1.500px var(--came2); transform: translateY(-1px); }
+.act-text { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.act-name { font-size: 14.500px; }
+.act-why { display: none; }
+.actions-of.explain .act { align-items: flex-start; }
+.actions-of.explain .act-why { display: block; }
+.act-mark { flex: none; }
+.act-mark.candles.small { margin: 0; }
+.act-mark.done { font: 700 14px/1 var(--sans); color: var(--good); }
+.act-mark.deed { width: 9px; height: 9px; border-radius: 50%; background: var(--ember); box-shadow: 0 0 0 1.500px var(--lead); }
+.act.pick { border-color: transparent; box-shadow: 0 0 0 2px var(--gold); }
+.act.given { border-color: transparent; box-shadow: 0 0 0 2px var(--good); }
+.acts-key { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; font-size: 13px; color: var(--soft); }
+.acts-key .candles { margin: 0; }
+.acts-key .linkish { margin-left: auto; font-size: 13px; }
+.acts-group h4 { margin: 18px 0 8px; }
+
+/* ---------- places as painted relief: soft shadows, no ink, names only when a part is pointed at ---------- */
+.shades { filter: blur(1.2px); }
+.part .cap { opacity: 0; transition: opacity .15s; }
+.part:hover .cap, .part:focus-visible .cap, .part .cap.on { opacity: 1; }
+.cap-name, .cap-sub { stroke: var(--sc-haze); }
+.sign { filter: drop-shadow(0 1.500px 1.500px rgba(20,24,50,.35)); }
+/* a gauge toned "good" is not a market good */
+.gauge-bar.good { display: block; padding: 0; border: 2px solid var(--lead); border-radius: 0; background: var(--well); }
+.gauge-bar.good:hover { border-color: var(--lead); }
+.muster-tray .form-key > p { margin: 4px 0 0; }
+.muster-tray .form-key > summary { padding: 2px; }

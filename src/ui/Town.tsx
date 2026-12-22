@@ -2,7 +2,7 @@ import type { ComponentChildren } from 'preact';
 import { FACTIONS, GUILDS, JOBLIST, LOCKIND, RACES, fmt, isWinter, soldiers, type Force, type Job } from '../engine';
 import { useUI } from './ctx';
 import { ICONS } from './Act';
-import { INK, V, hash, makeIso, tone, type Kids, type P3 } from './iso';
+import { Ground, INK, Mist, V, hash, makeIso, tone, useSlowMotion, type Kids, type P3 } from './iso';
 
 // A holding drawn as a place, seen from above and to one side: the town inside its wall, and the land's
 // trades around it. Every part can be clicked, what is ordered shows in the picture at once, and the
@@ -51,7 +51,7 @@ export function Sign(p: { x: number; y: number; icon: string; tone?: string }) {
 }
 
 export function Picture(p: { f: Force; part: string; onPart: (k: string) => void }) {
-  const ui = useUI(), { g } = ui, f = p.f, L = f.loc!, st = standing(ui, f), prov = g.map[f.y * g.w + f.x];
+  const ui = useUI(), { g } = ui, f = p.f, L = f.loc!, st = standing(ui, f), prov = g.map[f.y * g.w + f.x], pic = useSlowMotion<SVGSVGElement>();
   const kind = L.kind, K = ZOOM[kind] || 1.5, I = makeIso(OX, OY, K);
   const R = RAD[kind] || 104, U = R * 0.84, winter = isWinter(g);
   // where the land's trades lie, as points of the picture, and the room each one takes
@@ -64,7 +64,7 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
   const sub = (j: Job) => `${st.alloc[j] || 0}% · ${fmt(L.pop * (st.alloc[j] || 0) / 100)}`;
   const snow = (c: string) => winter ? `color-mix(in srgb, ${c} 34%, ${V('snow')})` : c;
   const stone = V('stone'), plaster = V('plaster'), TUNIC = [V('folk'), tone(V('roof1'), 16), tone(V('roof2'), 24), V('plaster'), tone(V('leaf'), 10)];
-  const part = (key: string, title: string, children: ComponentChildren, id = key) => (
+  const part = (key: string, title: string, children: ComponentChildren, id = key) => (   // `per` people to a figure goes in the title, not on the picture
     <g key={id} class={`part ${p.part === key ? 'on' : ''}`} role="button" tabIndex={id === key ? 0 : -1} aria-label={title} onClick={() => p.onPart(key)} onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); p.onPart(key); } }}>
       <title>{title}</title>{children}
     </g>
@@ -217,6 +217,7 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
 
   // ----- the wall -----
   const lv = L.walls, hW = lv ? 7 + lv * 2.6 : 0, stoneW = lv >= 2, T = 6, wc = stoneW ? stone : tone(V('wood'), 8), tw = lv >= 3, tH = hW + 9;
+  if (lv > 0) shade.push(I.shadow('wn', -R, -R, 2 * R, T, hW), I.shadow('ww', -R, -R, T, 2 * R, hW), I.shadow('ws', -R, R - T, 2 * R, T, hW), I.shadow('we', R - T, -R, T, 2 * R, hW));
   const posts = (a: P3, b: P3) => Math.max(5, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 18));
   const rail = (key: string, a: P3[]) => <g key={key}>{[3.2, 6].map(z => I.line(z, a.map(q => [q[0], q[1], z] as P3), { stroke: V('wood'), sw: 1.3, op: 1 }))}{a.flatMap((q, i) => i ? Array.from({ length: posts(a[i - 1], q) + 1 }, (_, k) => { const t = k / posts(a[i - 1], q), x = a[i - 1][0] + (q[0] - a[i - 1][0]) * t, y = a[i - 1][1] + (q[1] - a[i - 1][1]) * t; return I.line(`${i}-${k}`, [[x, y, 0], [x, y, 7.4]], { stroke: tone(V('wood'), -14), sw: 1.5, op: 1 }); }) : [])}</g>;
   // a place with no wall still has a fence about it
@@ -234,7 +235,7 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
   const mill = I.pt(F0x + 64.5, F0y - 19, 21), RV = R + 52;
 
   // trees, bushes, and stones over the open ground, more of them where the land is wild
-  const wild = prov.t === 'deep' ? 150 : prov.t === 'forest' ? 110 : prov.t === 'hills' || prov.t === 'swamp' ? 34 : prov.t === 'mountain' || prov.t === 'moor' || prov.t === 'waste' ? 16 : 26;
+  const wild = prov.t === 'deep' ? 150 : prov.t === 'forest' ? 110 : prov.t === 'hills' || prov.t === 'swamp' ? 34 : prov.t === 'mountain' || prov.t === 'moor' || prov.t === 'waste' ? 22 : 48;
   const free = (sx: number, sy: number) => {
     if (Math.abs(sx - OX) / (2 * R * K + 50) + Math.abs(sy - OY + 16) / (R * K + 66) < 1) return false;
     if (ZONES.some(z => Math.abs(sx - z[0]) < z[2] && Math.abs(sy - z[1]) < z[3])) return false;
@@ -244,31 +245,25 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
     return !(sy > H - 84 && Math.abs(sx - OX) < 280) && !(sy < 96 && sx < 520);
   };
   const scatter: [number, number, number][] = [];
-  for (let i = 0; i < wild * 3 && scatter.length < wild; i++) { const sx = -260 + hash(i, 11, 5) * 1520, sy = -70 + hash(i, 12, 5) * 1230; if (free(sx, sy)) scatter.push([sx, sy, hash(i, 13, 5)]); }
+  for (let i = 0; i < wild * 4 && scatter.length < wild; i++) { const c = Math.floor(i / 4), sx = -260 + hash(c, 11, 5) * 1520 + (hash(i, 14, 5) - 0.5) * 74, sy = -70 + hash(c, 12, 5) * 1230 + (hash(i, 15, 5) - 0.5) * 46; if (free(sx, sy)) scatter.push([sx, sy, hash(i, 13, 5)]); }
   scatter.sort((a, b) => a[1] - b[1]);
   const stony = prov.t === 'mountain' || prov.t === 'hills' || prov.t === 'moor' || prov.t === 'waste', firs = prov.t === 'forest' || prov.t === 'deep' || prov.t === 'mountain';
 
   return (
-    <svg class={`city-pic ${winter ? 'winter' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label={`${f.name}, drawn as a place`}>
-      <defs>
-        <linearGradient id="sc-haze" gradientUnits="userSpaceOnUse" x1="0" y1="-160" x2="0" y2="360"><stop offset="0" stop-color={V('haze')} stop-opacity="0.85" /><stop offset="1" stop-color={V('haze')} stop-opacity="0" /></linearGradient>
-        <radialGradient id="sc-cloud"><stop offset="0" stop-color={V('shade')} stop-opacity="0.2" /><stop offset="1" stop-color={V('shade')} stop-opacity="0" /></radialGradient>
-      </defs>
-      {/* the land runs on past the frame, so the picture fills a stage of any shape */}
-      <rect x="-3000" y="-3000" width="7000" height="7000" fill={V('grass')} />
-      {Array.from({ length: 30 }, (_, i) => { const [x, y] = I.world(-300 + hash(i, 1, 8) * 1600, -100 + hash(i, 2, 8) * 1280), s = 50 + hash(i, 3, 8) * 110; return I.patch('gp' + i, x - s / 2, y - s / 2, s, s * (0.6 + hash(i, 4, 8) * 0.6), i % 2 ? V('grass2') : tone(V('grass'), -9), { sw: 0, op: 0.5 }); })}
-      {Array.from({ length: 90 }, (_, i) => { const x = -200 + hash(i, 5, 8) * 1400, y = 20 + hash(i, 6, 8) * 1050; return <path key={'tf' + i} d={`M${x.toFixed(0)},${y.toFixed(0)} l2,-5 l1.5,5 l2.5,-4`} fill="none" stroke={tone(V('grass'), -22)} stroke-width="0.9" opacity="0.6" />; })}
+    <svg ref={pic} class={`city-pic ${winter ? 'winter' : ''}`} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label={`${f.name}, drawn as a place. Each figure stands for about ${fmt(per)} people.`}>
+      {/* the land runs on past the frame into mist, so the picture fills a stage of any shape */}
+      <Ground id="sc" cx={OX} cy={OY - 30} r={720} w={W} h={H} />
       {!!prov.river && (
         <g>
           {I.patch('bank', -1700, -RV - 15, 3400, 30, tone(V('soil'), 10), { sw: 0, op: 0.7 })}
-          {I.patch('river', -1700, -RV - 11, 3400, 22, V('water'), { sw: 0.8 })}
+          {I.patch('river', -1700, -RV - 11, 3400, 22, V('water'))}
           {[-RV - 6, -RV, -RV + 6].map((y, i) => I.line('rp' + i, [[-1700, y, 0], [1700, y, 0]], { stroke: V('lit'), sw: 1.1, op: 0.5, cls: 'ripple' }))}
         </g>)}
-      <polygon points={I.pts([[-8, R - 4, 0], [8, R - 4, 0], [8, R + 1500, 0], [-8, R + 1500, 0]])} fill={V('road')} stroke={INK} stroke-width="0.7" stroke-opacity="0.5" />
+      <polygon points={I.pts([[-8, R - 4, 0], [8, R - 4, 0], [8, R + 1500, 0], [-8, R + 1500, 0]])} fill={V('road')} stroke={tone(V('road'), -18)} stroke-width="0.6" />
       {[-3.4, 3.4].map(x => I.line('rut' + x, [[x, R + 4, 0], [x, R + 1500, 0]], { op: 0.14, sw: 1 }))}
       {scatter.map(([sx, sy, r], i) => { const [x, y] = I.world(sx, sy);
         if (stony && r > 0.62) return I.rock('rk' + i, x, y, 6 + r * 7, 5 + r * 9, rock, { n: i, sides: 5 });
-        if (r < 0.14 && !firs) return <ellipse key={'bu' + i} cx={sx} cy={sy} rx={(6 + r * 20) * K} ry={(3.5 + r * 12) * K} fill={tone(V('leaf'), -8)} stroke={INK} stroke-width="0.7" />;
+        if (r < 0.14 && !firs) return <ellipse key={'bu' + i} cx={sx} cy={sy} rx={(6 + r * 20) * K} ry={(3.5 + r * 12) * K} fill={tone(V('leaf'), -12)} />;
         return I.tree('tr' + i, x, y, 0.85 + r * 0.5, firs ? r > 0.88 : r > 0.3, i); })}
       {I.man('wayfarer', 0, R + 30, TUNIC[1], { walk: [0, 150], n: 4 })}
 
@@ -280,7 +275,7 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
             .map(([x, y, s, i]) => I.tree('w' + i, x, y, s, prov.t === 'plains' ? i % 3 !== 0 : i % 5 === 0, i))}
           {figs('wood') > 0 && [0, 1, 2].map(i => I.box('log' + i, wx - 4 + (i > 1 ? 1.6 : i * 3.2), wy + 36, 2.8, 12, 2.4, tone(V('wood'), 12), { z: i > 1 ? 2.4 : 0 }))}
           {workers('wood', wx - 44, wy + 32, 88, 14)}
-          <Sign x={AT.wood[0]} y={AT.wood[1] - 62 * K - 12} icon="tree" tone={figs('wood') ? '' : 'off'} /><Caption x={AT.wood[0]} y={AT.wood[1] + 50 * K + 24} name={TRADE_PLACE.wood} sub={`${sub('wood')} · timber ${word(prov.timber)}`} on={p.part === 'wood'} />
+          <Sign x={AT.wood[0]} y={AT.wood[1] - 62 * K - 12} icon="tree" tone={figs('wood') ? '' : 'off'} /><Caption x={AT.wood[0]} y={AT.wood[1] + 50 * K + 24} name={TRADE_PLACE.wood} sub={`timber ${word(prov.timber)}`} on={p.part === 'wood'} />
         </>))}
       {part('mine', `${TRADE_PLACE.mine}: ${sub('mine')} people`, (
         <>
@@ -291,7 +286,7 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
           {I.spire('ore', mx + 6, my + 38, 9, 9, 5, V('door'))}
           <g class={figs('mine') ? 'walk' : undefined} style={`--dx:${-34}px;--dy:${17}px;animation-duration:11s`}>{I.box('cart', mx - 11.5, my + 38, 6, 7, 3.6, tone(V('wood'), -6), { top: V('door'), z: 1 })}</g>
           {workers('mine', mx - 30, my + 38, 56, 20)}
-          <Sign x={AT.mine[0]} y={AT.mine[1] - 83 * K - 18} icon="pick" tone={figs('mine') ? '' : 'off'} /><Caption x={AT.mine[0]} y={AT.mine[1] + 46 * K + 24} name={TRADE_PLACE.mine} sub={`${sub('mine')} · iron ${word(prov.iron)}`} on={p.part === 'mine'} />
+          <Sign x={AT.mine[0]} y={AT.mine[1] - 83 * K - 18} icon="pick" tone={figs('mine') ? '' : 'off'} /><Caption x={AT.mine[0]} y={AT.mine[1] + 46 * K + 24} name={TRADE_PLACE.mine} sub={`iron ${word(prov.iron)}`} on={p.part === 'mine'} />
         </>))}
       {part('quarry', `${TRADE_PLACE.quarry}: ${sub('quarry')} people`, (
         <>
@@ -301,13 +296,13 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
           {I.line('cr1', [[qx + 30, qy + 26, 0], [qx + 22, qy + 30, 28]], { stroke: V('wood'), sw: 1.8, op: 1 })}{I.line('cr2', [[qx + 22, qy + 42, 0], [qx + 22, qy + 30, 28]], { stroke: V('wood'), sw: 1.8, op: 1 })}{I.line('cr3', [[qx + 22, qy + 30, 28], [qx + 10, qy + 30, 24]], { stroke: V('wood'), sw: 1.8, op: 1 })}
           <g class={figs('quarry') ? 'hoist' : undefined}>{I.line('rope', [[qx + 10, qy + 30, 24], [qx + 10, qy + 30, 12]], { op: 0.8, sw: 0.7 })}{I.box('load', qx + 7.5, qy + 27.5, 5, 5, 4, V('stone2'), { z: 8 })}</g>
           {workers('quarry', qx - 30, qy + 34, 50, 16)}
-          <Sign x={AT.quarry[0]} y={AT.quarry[1] - 44 * K - 18} icon="stone" tone={figs('quarry') ? '' : 'off'} /><Caption x={AT.quarry[0]} y={AT.quarry[1] + 42 * K + 24} name={TRADE_PLACE.quarry} sub={`${sub('quarry')} · stone ${word(prov.stone)}`} on={p.part === 'quarry'} />
+          <Sign x={AT.quarry[0]} y={AT.quarry[1] - 44 * K - 18} icon="stone" tone={figs('quarry') ? '' : 'off'} /><Caption x={AT.quarry[0]} y={AT.quarry[1] + 42 * K + 24} name={TRADE_PLACE.quarry} sub={`stone ${word(prov.stone)}`} on={p.part === 'quarry'} />
         </>))}
 
       {/* the town inside its wall */}
-      {I.patch('town', -R + 2, -R + 2, 2 * R - 4, 2 * R - 4, V('town'), { sw: 0.8 })}
+      {I.patch('town', -R + 2, -R + 2, 2 * R - 4, 2 * R - 4, V('town'))}
       {I.patch('street', -6.5, U * 0.3, 13, R - U * 0.3, V('road'), { sw: 0 })}
-      {shade}
+      <g class="shades">{shade}</g>
       {part('walls', wallTitle, (
         <>
           {seg('n', -R, -R, 2 * R, T)}{seg('w', -R, -R, T, 2 * R)}
@@ -349,10 +344,10 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
           {I.shadow('ms', F0x + 60, F0y - 28, 9, 9, 30)}
           {I.box('mill', F0x + 60, F0y - 28, 9, 9, 22, tone(plaster, -4), { lines: 'plank', step: 3 })}{I.spire('cap', F0x + 59, F0y - 29, 11, 11, 9, snow(V('roof1')), 22)}{I.door('md', 'l', F0x + 64.5, F0y - 19, 3.4, 6)}
           <g transform={`matrix(${K} ${K / 2} 0 ${K} ${mill[0].toFixed(1)} ${mill[1].toFixed(1)})`} pointer-events="none">
-            <g class={`spin ${worked && !winter ? '' : 'still'}`}>{[0, 90, 180, 270].map(a => <g key={a} transform={`rotate(${a + 20})`}><path d="M0,0 V-17" stroke={V('timber')} stroke-width="1.2" /><path d="M0.8,-4 H5.4 V-17 H0.8 Z" fill={V('plaster')} stroke={INK} stroke-width="0.6" opacity="0.94" /></g>)}<circle r="1.6" fill={V('timber')} /></g>
+            <g class={`spin ${worked && !winter ? '' : 'still'}`}>{[0, 90, 180, 270].map(a => <g key={a} transform={`rotate(${a + 20})`}><path d="M0,0 V-17" stroke={V('timber')} stroke-width="1.2" /><path d="M0.8,-4 H5.4 V-17 H0.8 Z" fill={V('plaster')} stroke={V('timber')} stroke-width="0.4" opacity="0.94" /></g>)}<circle r="1.6" fill={V('timber')} /></g>
           </g>
           {workers('farm', F0x + 6, F0y + 4, FW - 12, FD - 8)}
-          <Sign x={I.pt(F0x, F0y + FD, 0)[0] + 4} y={I.pt(F0x, F0y + FD, 0)[1] - 26} icon="wheat" tone={figs('farm') ? 'gold' : 'off'} /><Caption x={I.pt(F0x + FW, F0y + FD)[0]} y={I.pt(F0x + FW, F0y + FD)[1] + 26} name={TRADE_PLACE.farm} sub={`${sub('farm')} · soil ${word(prov.fert)}`} on={p.part === 'farm'} />
+          <Sign x={I.pt(F0x, F0y + FD, 0)[0] + 4} y={I.pt(F0x, F0y + FD, 0)[1] - 26} icon="wheat" tone={figs('farm') ? 'gold' : 'off'} /><Caption x={I.pt(F0x + FW, F0y + FD)[0]} y={I.pt(F0x + FW, F0y + FD)[1] + 26} name={TRADE_PLACE.farm} sub={`soil ${word(prov.fert)}`} on={p.part === 'farm'} />
         </>))}
       {part('herd', `${TRADE_PLACE.herd}: ${sub('herd')} people`, (
         <>
@@ -364,22 +359,14 @@ export function Picture(p: { f: Force; part: string; onPart: (k: string) => void
           {Array.from({ length: beasts }, (_, i) => [P0x + 26 + hash(i, 2, 6) * (PW - 40), P0y + 22 + hash(i, 3, 6) * (PD - 34), i]).sort((a, b) => a[0] + a[1] - b[0] - b[1]).map(([x, y, i]) => { const [sx, sy] = I.pt(x, y); return (
             <g key={'b' + i} class="graze" style={`animation-delay:${-i * 1.9}s`}>
               <ellipse cx={sx + 2 * K} cy={sy} rx={7 * K} ry={2.6 * K} fill={V('shade')} opacity="0.22" />
-              <path transform={`translate(${(sx - (i % 2 ? -9.5 : 9.5) * K).toFixed(1)} ${(sy - 16.5 * K).toFixed(1)}) scale(${(i % 2 ? -0.8 : 0.8) * K} ${0.8 * K})`} d={ICONS.horse} fill={tone(V('wood'), i % 3 ? -8 : 24)} stroke={INK} stroke-width="0.9" stroke-linejoin="round" />
+              <path transform={`translate(${(sx - (i % 2 ? -9.5 : 9.5) * K).toFixed(1)} ${(sy - 16.5 * K).toFixed(1)}) scale(${(i % 2 ? -0.8 : 0.8) * K} ${0.8 * K})`} d={ICONS.horse} fill={tone(V('wood'), i % 3 ? -18 : 20)} />
             </g>); })}
           {workers('herd', P0x + 30, P0y + PD - 26, PW - 44, 18)}
           {rail('front', [[P0x + PW, P0y, 0], [P0x + PW, P0y + PD, 0], [P0x, P0y + PD, 0]])}
-          <Sign x={I.pt(P0x + PW, P0y, 0)[0] - 4} y={I.pt(P0x + PW, P0y, 0)[1] - 26} icon="horse" tone={figs('herd') ? '' : 'off'} /><Caption x={I.pt(P0x + PW, P0y + PD)[0]} y={I.pt(P0x + PW, P0y + PD)[1] + 28} name={TRADE_PLACE.herd} sub={sub('herd')} on={p.part === 'herd'} />
+          <Sign x={I.pt(P0x + PW, P0y, 0)[0] - 4} y={I.pt(P0x + PW, P0y, 0)[1] - 26} icon="horse" tone={figs('herd') ? '' : 'off'} /><Caption x={I.pt(P0x + PW, P0y + PD)[0]} y={I.pt(P0x + PW, P0y + PD)[1] + 28} name={TRADE_PLACE.herd} on={p.part === 'herd'} />
         </>))}
 
-      <Caption x={OX} y={OY + R * K + 36} name={f.name} sub={`${fmt(L.pop)} ${RACES[L.race].folk}`} />
-      <text x={OX} y={H - 14} class="cap-key" text-anchor="middle">Each figure stands for about {fmt(per)} people</text>
-
-      {/* weather and the far distance: cloud shadows pass, birds cross, the far ground pales */}
-      <g pointer-events="none">
-        <ellipse class="cloud" cx="0" cy="330" rx="330" ry="150" fill="url(#sc-cloud)" /><ellipse class="cloud late" cx="0" cy="820" rx="400" ry="170" fill="url(#sc-cloud)" />
-        <rect x="-3000" y="-3000" width="7000" height="3360" fill="url(#sc-haze)" />
-        <g class="birds">{[[0, 0], [16, 9], [-13, 12], [30, 20]].map(([x, y], i) => <path key={i} class="bird" style={`animation-delay:${-i * 0.17}s`} d={`M${x - 5},${y} q2.5,-3.5 5,0 q2.5,-3.5 5,0`} fill="none" stroke={INK} stroke-width="1.2" stroke-linecap="round" />)}</g>
-      </g>
+      <Mist id="sc" />
     </svg>
   );
 }

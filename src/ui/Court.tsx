@@ -5,6 +5,7 @@ import {
 import { Btn, Pill, useUI } from './ctx';
 import { Shield, glassOf, glyphFor, lookOf } from './art';
 import { Lancet } from './glass';
+import { useSlowMotion } from './iso';
 import { Gauge, Gone } from './Army';
 import { Actions, Given, Icon } from './Act';
 import { actsOf, plannedActs } from './counsel';
@@ -51,7 +52,7 @@ const KIND: Record<string, [string, string]> = {
 };
 
 export function CharScene(p: { id: number }) {
-  const ui = useUI(), { g, P } = ui, c = g.chars[p.id];
+  const ui = useUI(), { g, P } = ui, c = g.chars[p.id], view = useSlowMotion<HTMLDivElement>();
   if (!c || c.pos !== P.id || c.state === 'dead') return <Gone what="This character is no longer with your house." />;
   const f = g.forces[c.force], used = plannedActs(P, c), all = actsOf(c), skills = (Object.keys(SKILLS) as Skill[]).filter(k => stat(c, k) > 0);
   const slot = (() => { const o = P.orders.find(x => x.code === 'B1' && x.who === c.id); return o ? +o.p.slot : c.slot; })();
@@ -62,7 +63,7 @@ export function CharScene(p: { id: number }) {
   return (
     <div class="scene sheet portrait">
       <div class="scene-stage court side nave">
-        <div class="court-view tall" title={`${c.name}: ${acts}`}>
+        <div ref={view} class="court-view tall" title={`${c.name}: ${acts}`}>
           <Lancet look={lookOf(g, c)} arms={<Shield name={P.name} faction={P.faction} size={30} />} acts={held ? 0 : all} free={free} place={place} label={`${c.name}, ${c.role}, ${acts}`} />
           <div class="scene-bar bare"><Btn small onClick={() => ui.open({ k: 'map' })}>To the map</Btn></div>
         </div>
@@ -101,13 +102,13 @@ export function CharScene(p: { id: number }) {
 // ---------- the house itself ----------
 /** The house as a wall of glass: a window for every one of its people, the head of the house in the middle of the first row. */
 function Hall() {
-  const ui = useUI(), { g, P } = ui;
+  const ui = useUI(), { g, P } = ui, wall = useSlowMotion<HTMLDivElement>();
   const court = ownChars(g, P.id).filter(c => c.state !== 'dead'), head = court.find(c => c.main), rest = court.filter(c => c !== head);
   const n = court.length, nRows = n <= 4 ? 1 : n <= 10 ? 2 : 3, per = Math.ceil(n / nRows), k = Math.min(rest.length, per - (head ? 1 : 0)), half = Math.floor(k / 2);
   const rows: Character[][] = [[...rest.slice(0, half), ...(head ? [head] : []), ...rest.slice(half, k)]];
   for (let i = k; i < rest.length; i += per) rows.push(rest.slice(i, i + per));
   return (
-    <div class="court-view wide windows" style={`--cols:${per};--rows:${rows.length}`}>
+    <div ref={wall} class="court-view wide windows" style={`--cols:${per};--rows:${rows.length}`}>
       {rows.map((row, r) => <div class="win-row" key={r}>{row.map(c => { const held = c.state !== 'ok', all = actsOf(c), free = held ? 0 : all - plannedActs(P, c), f = g.forces[c.force]; return (
         <button type="button" key={c.id} class={`win ${c === head ? 'head' : ''}`} onClick={() => ui.open({ k: 'char', id: c.id })} title={held ? `${c.name}, held captive` : `${c.name}, ${c.role}: ${free} of ${all} actions free`}>
           <Lancet bare look={lookOf(g, c)} arms={c === head ? <Shield name={P.name} faction={P.faction} size={30} /> : undefined} acts={held ? 0 : all} free={free} place={held ? 'cell' : f?.type === 'field' ? 'camp' : 'hall'} label={`${c.name}, ${c.role}`} />
