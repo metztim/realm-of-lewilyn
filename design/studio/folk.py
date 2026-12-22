@@ -3,7 +3,7 @@ import sys, os, time
 from outfit import *; import cast, brush, cv2
 def elf(h, k):
     for q, sg in (('l', 1), ('r', -1)):  # the upper ear is drawn together towards a point above, outside and behind it
-        w = moved(f'ears/{q}-ear-shape-pointed'); tip = h.V[w > .75].mean(0) + np.array([sg * .34, .56, -.3]) * k; h.V += (tip - h.V) * (w ** 1.1 * .88)[:, None]
+        w = moved(f'ears/{q}-ear-shape-pointed'); tip = h.V[w > .75].mean(0) + np.array([sg * (.34 + .17 * (k > .5)), .56, -.22]) * k; h.V += (tip - h.V) * (w * .88)[:, None]
 def tusks(h, O):
     m = N('ivory'); m.bsdf(Base_Color=(.6, .5, .33), Roughness=.35, Subsurface_Weight=.1); C = base()[0]
     for s in (1, -1): i = np.argmin(np.linalg.norm(C - [s * .17, 6.6, 1.52], axis=1)); p = h.V[i]; R = h.M['head'][:3, :3]; t = np.linspace(0, 1, 10)[:, None]; P = p + (np.array([s * .05, 0, .0]) * t + np.array([0, -.08, -.02]) * (1 - t) + np.array([0, .24, 0]) * t + np.array([0, 0, .07]) * np.sin(t * 2.6)) @ R.T; tube(B((P - O) * .1), np.linspace(.0062, .0012, 10), m.m, 10)
