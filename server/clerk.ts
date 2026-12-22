@@ -138,8 +138,10 @@ export function fieldOf(g: Game, f: Force) {
 }
 
 /** How a character would speak at the table: who they are, what they are good at, and what has happened to them. */
-export function voiceOf(c: Character): string {
-  const top = Object.keys(STATNAME).map(k => [k, stat(c, k)] as const).sort((a, b) => b[1] - a[1])[0]?.[0] || 'inf';
+export function voiceOf(c: Character, taken: Set<string> = new Set()): string {
+  // two at one table do not talk alike: the second is known by what they are next best at
+  const ways = Object.keys(STATNAME).map(k => [k, stat(c, k)] as const).sort((a, b) => b[1] - a[1]).map(x => x[0]), top = ways.find(k => !taken.has(k)) || ways[0] || 'inf';
+  taken.add(top);
   const manner: Record<string, string> = {
     cmb: 'a fighter first: blunt, impatient with talk, measures every plan by who has to bleed for it',
     tac: 'a commander: dry and exact, thinks in ground, supply, and what the enemy will do next',

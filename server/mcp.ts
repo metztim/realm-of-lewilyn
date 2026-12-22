@@ -236,6 +236,7 @@ const TOOLS: Tool[] = [
       const desk = { orders: x.instead_of_desk ? [] : P.orders.map(o => ({ ...o })) } as Position;
       if (Array.isArray(x.orders)) for (const o of x.orders.map(orderOf)) place(desk, o);
       const out = forecast(g, P.id, desk.orders, months);
+      const manners = new Set<string>();
       return {
         plan: planName(x), orders_reckoned: desk.orders.length, crowns_now: r0(out.crowns),
         months: out.months.map(m => ({
@@ -253,13 +254,14 @@ const TOOLS: Tool[] = [
     description: 'The house\'s own council: who holds each of the four seats (the land, the host, the purse, the name), what each cares about, how each would speak, and what the house\'s people would do this month if left to it, sorted by seat. Each piece of advice comes with orders ready for write_orders. Bold advice starts a fight or risks one and is always the player\'s call. Use this to hold a council in character, or to speak as any one of the house\'s characters.',
     run(a) {
       const { g, P } = need(a), seats = seatsOf(g, P), adv = counsel(g, P);
+      const manners = new Set<string>();
       const head = ownChars(g, P.id).find(c => c.main);
       return {
         head_of_house: head ? voiceOf(head) : `${a.player} speaks for the house.`,
         seats: SEAT_LIST.map(s => {
           const c = seats[s];
           return {
-            seat: `the seat ${SEATS[s].title}`, cares_for: SEATS[s].cares, held_by: c ? { id: c.id, name: c.name, voice: voiceOf(c) } : 'no one: the seat stands empty',
+            seat: `the seat ${SEATS[s].title}`, cares_for: SEATS[s].cares, held_by: c ? { id: c.id, name: c.name, voice: voiceOf(c, manners) } : 'no one: the seat stands empty',
             advice: adv.filter(x => seatFor(x.orders[x.orders.length - 1].code) === s).map(x => ({ advice: x.title, why: x.why, for: `${x.unitName}${x.unit ? ` (${x.unitKind === 'char' ? 'C' : 'F'}${x.unit})` : ''}`, bold: x.bold, orders: x.orders.map(o => ({ code: o.code, who: o.who, p: o.p })) })),
           };
         }),

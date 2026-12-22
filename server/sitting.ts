@@ -46,6 +46,11 @@ function strategyOf(a: Aide, g: Game, P: Position) {
 const tidy = (row: Record<string, string | number>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'string' ? plain(v) : v]));
 const troubles = (o: Outlook) => warningsOf(o).map(w => w.text);
 
+/** Where last month's change in the chest came from. */
+const purse = (s: { income: number | null; pay: number; made: { name: string; n: number }[] }) => {
+  const other = s.income == null ? 0 : s.income - s.made.reduce((n, x) => n + x.n, 0) + s.pay;
+  return { from_holdings: Object.fromEntries(s.made.map(x => [x.name, x.n])), pay: -s.pay, ...(other ? { [other > 0 ? 'spoils_sales_gifts' : 'works_purchases_fees_this_once']: other } : {}) };
+};
 /** What a chapter needs: its facts, and the choices open in it. */
 function chapterFacts(a: Aide, ch: Chapter): Record<string, unknown> {
   const { g, P } = need(a), plan = planOf(a), ms = agendaOf(g, P, plan), base = forecast(g, P.id, P.orders, AHEAD);
@@ -55,7 +60,7 @@ function chapterFacts(a: Aide, ch: Chapter): Record<string, unknown> {
       report: `${r.date}, turn ${r.turn}`,
       stops: slidesOf(g, P, r, P.reports[P.reports.length - 2]).map((s, i) => ({
         stop: i, title: s.title, what: s.kicker, ...(s.tone && s.tone !== 'info' ? { tone: s.tone } : {}),
-        ...(s.k === 'purse' ? { crowns: s.crowns, change: s.income, pay: s.pay, renown: s.renown, rank: s.rank } : {}),
+        ...(s.k === 'purse' ? { crowns: s.crowns, change: s.income, ...purse(s), renown: s.renown, rank: s.rank } : {}),
         ...(s.k === 'battle' ? { sides: s.fight.names, began: s.fight.n0, left: s.fight.left, end: s.fight.end } : {}),
         ...('row' in s ? { now: tidy(s.row), before: s.prev && tidy(Object.fromEntries(Object.entries(s.prev).filter(([k, v]) => s.row[k] !== v))) } : {}),
         ...(s.k === 'people' ? { folk: s.folk.filter(f => f.lines.length).map(f => f.lines.map(l => l.t).join(' ')) } : {}),
@@ -133,12 +138,13 @@ export const SITTING: Tool[] = [
       if (x.way !== undefined) { if (!isWay(x.way)) bad(`way is one of ${WAYS.map(w => w.id).join(', ')}.`); a.resolve(mendStrategy(a.strategy(), { way: x.way })); }
       const s = a.strategy(), way: Way = s.way || 'brief', plan = planOf(a), ms = agendaOf(g, P, plan), base = forecast(g, P.id, P.orders, AHEAD), q = questionOf(g, P, ms, base), seats = seatsOf(g, P), head = ownChars(g, P.id).find(c => c.main);
       a.lay({ chapter: 'past', show: { n: next(a), what: way === 'free' ? 'map' : 'past', stop: 0 } });
+      const manners = new Set<string>();
       return {
-        chronicle: info.name, date: dateStr(g), turn: g.turn, courier: info.paused ? 'the clock is stopped' : info.cadenceH > 0 ? `rides at ${new Date(info.nextAt).toISOString()} (UTC)` : 'rides when every desk has sealed', sealed: a.desk().sealed, orders_on_the_desk: P.orders.length,
+        chronicle: info.name, date: dateStr(g), turn: g.turn, courier: info.paused ? 'the clock is stopped' : info.cadenceH > 0 ? `rides at ${new Date(info.nextAt).toISOString()} (UTC)` : 'rides when every desk has sealed', sealed: a.desk().sealed, orders_on_the_desk: P.orders.length, ...(a.desk().sealed ? { already_sealed: 'This month is sealed and waits for the courier. Say so first. They can still look back, talk strategy, or break the seal to change something.' } : {}),
         way: { id: way, name: WAYS.find(w => w.id === way)!.name, chosen: !!s.way, ...(s.way ? {} : { ask: 'They have not said how they like to play. Unless their words already tell you, name the four ways in one line, say you would begin with this one, and pass their answer to sit_down.' }), how: HOW[way], others: s.way ? undefined : WAYS.map(w => `${w.id}: ${w.name}. ${w.line}`) },
         strategy: strategyOf(a, g, P),
         house: { name: P.name, head: head?.name, crowns: r0(P.crowns), when_the_month_ends: r0(base.months[0]?.crowns ?? P.crowns), renown: P.renown, holdings: ownLocs(g, P.id).map(L => `${L.name} (F${L.id})`), forces: ownForces(g, P.id).filter(f => f.type === 'field').map(f => `${f.name} (F${f.id}), ${soldiers(f)} soldiers${forcesAt(g, f.x, f.y).some(z => z.type === 'location') ? ` at ${locAt(g, f.x, f.y)?.name}` : ''}`), people: ownChars(g, P.id).length },
-        council: SEAT_LIST.map(k => ({ seat: k, cares_for: SEATS[k].cares, id: seats[k]?.id, voice: seats[k] ? voiceOf(seats[k]!) : 'empty' })),
+        council: SEAT_LIST.map(k => ({ seat: k, cares_for: SEATS[k].cares, id: seats[k]?.id, voice: seats[k] ? voiceOf(seats[k]!, manners) : 'empty' })),
         last_month: chapterFacts(a, 'past'), trouble_ahead: troubles(base),
         question_of_the_month: q ? { ask: q.ask, why: q.why, choices: choicesOf(g, P, base, { ...q.m, options: q.options }) } : 'Nothing presses this month.',
         still_open: Object.fromEntries((['host', 'people', 'land'] as Chapter[]).map(c => [c, openIn(ms, c).map(m => m.unitName)])),

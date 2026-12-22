@@ -310,6 +310,16 @@ export function takeAll(g: Game, P: Position, plan: Plan, only?: (m: Matter) => 
     }
     if (!n) still++;
   }
+  // nobody sits idle for want of better advice: whoever still has time studies or drills, if it costs nothing
+  for (let pass = 0, n = 1; pass < 3 && n; pass++) {
+    n = 0;
+    for (const m of matters(g, P, plan)) {
+      if (!m.key.startsWith('do:') || (only && !only(m))) continue;
+      const has = new Set(P.orders.filter(o => o.who === m.unit).map(o => o.code)), was = chest(g, P);
+      const o = m.options.find(x => { if (x.bold || x.orders.some(y => has.has(y.code))) return false; const desk = deskCopy(P); follow(desk, x); const then = chest(g, desk); return then.close >= was.close && then.broke >= was.broke; });
+      if (o) { follow(P, o); chosen.push({ m, o }); n++; }
+    }
+  }
   return chosen;
 }
 /** What the council would add to the desk as it stands, without adding it. */

@@ -70,7 +70,7 @@ export function agendaOf(g: Game, P: Position, plan: Plan): Matter[] {
       m.options.push({
         key: `${m.key}:v${v.target.id}`, unit: m.unit, unitName: m.unitName, unitKind: m.unitKind, bold: true, steady: false, score: v.odds >= 1.2 ? 3 : 1,
         seat: v.code === 'M4' ? 'name' : 'host', tags: [v.code === 'M4' ? 'fame' : 'reach'], orders: v.orders, title: `${verb} ${v.target.name}`,
-        why: `${v.provinces ? `${v.provinces} ${v.provinces === 1 ? 'province' : 'provinces'} away, ${v.months === 1 ? 'reached this month' : `about ${v.months} months on the road`}. ` : 'It stands right here. '}${oddsLine(v.odds)}`,
+        why: `${v.provinces ? `${v.provinces} ${v.provinces === 1 ? 'province' : 'provinces'} away, ${v.months === 1 ? 'reached this month' : `about ${v.months} months on the road`}. ` : 'It stands right here. '}${oddsLine(v.odds)}${v.code === 'M4' ? ' What its hoard holds is not known, so it is not in the reckoning.' : ''}`,
       });
     }
   }
