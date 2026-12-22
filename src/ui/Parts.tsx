@@ -15,8 +15,8 @@ export function Fact(p: { icon: string; tone?: string; what: string; n: number |
 }
 
 /** What has been ordered here, as signs on the picture. A click takes an order back. */
-export function Ordered(p: { who: number; also?: number[] }) {
-  const ui = useUI(), { g, P } = ui, list = [p.who, ...(p.also || [])].flatMap(w => ordersOf(P, w));
+export function Ordered(p: { who: number }) {
+  const ui = useUI(), { g, P } = ui, list = ordersOf(P, p.who);
   if (!list.length) return null;
   return <div class="ordered">{list.map(o => { const t = tell(g, o), who = g.chars[o.who]?.name; return <button type="button" key={o.uid} class="did" disabled={ui.locked} title={`${who ? `${who}: ` : ''}${SPECS[o.code]?.name}${t ? `, ${t}` : ''}.${ui.locked ? '' : ' Click to take it back.'}`} onClick={() => ui.strike(o.uid)}><Icon name={ICON_OF[o.code] || 'star'} size={24} tone="cobalt" /><span>{t && t.length <= 28 ? t : SPECS[o.code]?.name}</span></button>; })}</div>;
 }

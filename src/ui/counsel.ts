@@ -227,7 +227,9 @@ export const firstSeen = {
 export function tell(g: Game, o: Order): string {
   const t = 'target' in o.p ? g.forces[+o.p.target] : undefined;
   if (t && o.code[0] === 'M') return `${t.name}${o.p.when === 'post' ? ', after the march' : ''}`;
-  return describe(g, o);
+  if (o.code === 'C1') return STATNAME[String(o.p.what)] || describe(g, o);
+  if (o.code === 'C3') { const f = g.forces[+o.p.force], s = f?.slots[+o.p.slot - 1]; if (f && s) return `${TROOPS[s.kind].name.toLowerCase()} of ${f.name}`; }
+  return describe(g, o).replace(/ \([CFLP]\d+(?:, [^)]*)?\)/g, '');
 }
 
 // ---------- the four seats ----------

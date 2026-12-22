@@ -1,6 +1,6 @@
 import { SPECS, charsIn, forcesAt, ownForces, type Character, type Force, type Order } from '../engine';
 import { useUI } from './ctx';
-import { Face } from './paint';
+import { Face, Room } from './paint';
 import { ICON_OF, Icon } from './Act';
 import { actsOf, tell } from './counsel';
 
@@ -43,6 +43,7 @@ export function PeopleScene() {
   const order = forces.filter(f => f.type === 'location').flatMap(L => [L, ...forcesAt(g, L.x, L.y).filter(f => f.pos === P.id && f.type === 'field')]), rest = forces.filter(f => !order.includes(f));
   return (
     <div class="scene people">
+      <div class="backdrop" aria-hidden="true"><Room kind="hall" faction={P.faction} /></div>
       <div class="folkboard">
         {[...order, ...rest].map(f => { const cs = mine(f); return cs.length ? (
           <section key={f.id}>

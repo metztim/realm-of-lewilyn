@@ -167,7 +167,7 @@ export function ArmyScene(p: { id: number }) {
           <span class="scene-title">{f.name}</span>
           <span class="signs"><Fact icon="people" what={`Soldiers: ${forceKind(f)}`} n={n} /><Fact icon="sword" what="Strength" n={field ? forceStr(g, f) : defStr(g, f)} />{field && n > 0 && <Fact icon="wheat" tone="emerald" what="Months of food carried" n={(food / mouths).toFixed(1)} bad={food < n} />}{w > cap && <Fact icon="crate" tone="ruby" what="Carrying more than it can bear" n={`${fmt(w)}/${fmt(cap)}`} bad />}</span>
         </div>
-        <Ordered who={f.id} also={cs.map(c => c.id)} />
+        <Ordered who={f.id} />
         <Muster f={f} />
       </div>
       <Plaque label="Orders of march">
