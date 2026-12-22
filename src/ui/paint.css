@@ -87,9 +87,10 @@ details.fx-box > .fx { margin-top: 10px; }
 
 /* ---------- a holding ---------- */
 .town { position: absolute; inset: 0; overflow: hidden; container-type: size; background: #6f7a4a; }
-.town-in { position: absolute; left: 50%; top: 50%; width: max(100cqw, 160cqh); aspect-ratio: 8 / 5; translate: -50% -50%; opacity: 0; transition: opacity .35s; }
-.town.ready .town-in { opacity: 1; }
-.town-in > canvas:first-child, .town .city-pic { position: absolute; inset: 0; width: 100%; height: 100%; }
+.town-in { position: absolute; left: 50%; top: 50%; width: max(100cqw, 160cqh); aspect-ratio: 8 / 5; translate: -50% -50%; }
+.town-in > canvas:not(.lifted) { opacity: 0; transition: opacity .3s; }
+.town.ready > .town-in > canvas { opacity: 1; }
+.town-land, .town-in > canvas:not(.lifted), .town .city-pic { position: absolute; inset: 0; width: 100%; height: 100%; }
 .town .part { cursor: pointer; outline: none; }
 .town .part .ring { fill: none; stroke: #ffd873; stroke-width: 40; stroke-opacity: 0; pointer-events: stroke; transition: stroke-opacity .15s; filter: blur(9px); }
 .town .part:hover .ring, .town .part.on .ring, .town .part:focus-visible .ring { stroke-opacity: .34; }
@@ -142,7 +143,9 @@ details.fx-box > .fx { margin-top: 10px; }
 .muster-view { container-type: size; overflow: hidden; background: #77804c; }
 .muster-in { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(100cqw, 100cqh * var(--w) / var(--h)); aspect-ratio: var(--w) / var(--h); container-type: inline-size; }
 .muster-pic { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; display: block; }
-:root[data-theme="dark"] .ground { filter: brightness(.5) saturate(.7) hue-rotate(28deg); }
+/* the bare land shows first, and the town on it as soon as it is laid */
+.ground.under { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
+:root[data-theme="dark"] .ground, :root[data-theme="dark"] .town-land { filter: brightness(.5) saturate(.7) hue-rotate(28deg); }
 .muster-pic .cap-name, .muster-pic .cap-sub, .battle-pic .company-n { fill: #fff3d6; stroke: rgba(26,17,9,.78); stroke-width: 3.6px; paint-order: stroke; }
 .muster-pic .cap-sub { font-size: 14px; stroke-width: 3px; }
 .muster-pic .cap-sub.low { fill: #ffb09a; font-weight: 700; }

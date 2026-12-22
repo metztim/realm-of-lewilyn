@@ -53,7 +53,7 @@ if 'field' in only:
         if n.endswith('-raw') or not fresh(p, f'{ART}/host/field-{n}.webp'): continue
         im = cv2.resize(rd(p), (1900, 1120), interpolation=cv2.INTER_CUBIC); Image.fromarray(grade(im, n.split('-')[1])).save(f'{ART}/host/field-{n}.webp', 'WEBP', quality=72, method=6)
 if 'rooms' in only:
-    sys.path.insert(0, '/home/user/studio'); import brush
+    import brush
     for n in ('hall', 'camp', 'cell'):
         src = f'{LAB}/scenes-full/{n}.png'
         if not os.path.exists(src): src = f'{LAB}/scenes/{n}.png'

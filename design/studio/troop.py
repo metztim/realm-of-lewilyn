@@ -1,5 +1,5 @@
 """Soldiers, beasts and a camp's gear, each rendered from behind (b) and from in front (f). troop.py OUTDIR name... | all"""
-import sys; sys.path.insert(0, '/home/user/studio')
+import sys
 from build import *; import town
 A = {}; town.A = A; town.PPU = 4.5; FINE = town.FINE = ((3.4, 1.3, .6, .0), (2., .75, .6, .02))
 mn = np.array
@@ -19,7 +19,7 @@ class Fig:
     def lathe(s, prof, mat, rip=0., nr=9, n=40, seed=0, sub=1):
         c = np.arange(n) * 2 * np.pi / n; V = []; z0 = prof[0][0]
         for z, rx, ry, *o in prof: cx, cy, w = (list(o) + [0, 0, 0])[:3]; q = 1 + rip * w * np.sin(c * nr + seed + .6 * np.sin(c * 2)); V.append(np.stack([cx + np.cos(c) * rx * q, cy + np.sin(c) * ry * q, 0 * c + z], 1))
-        m = len(V); return s.put(np.concatenate(V), [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(m - 1) for j in range(n)] + [[(m - 1) * n + j for j in range(n)]], mat, sub=sub)
+        m = len(V); return s.put(np.concatenate(V), [[i * n + j, i * n + (j + 1) % n, (i + 1) * n + (j + 1) % n, (i + 1) * n + j] for i in range(m - 1) for j in range(n)] + [[(m - 1) * n + j for j in range(n)], list(range(n))[::-1]], mat, sub=sub)
     def ball(s, c, r, mat, amp=0., seed=0, sub=3): v, f = blob(1., sub, amp, 1.4, seed); return s.put(v * mn(r, float) + mn(c, float), f, mat)
     def slab(s, pts, th, mat): p = mn(pts, float); n = np.cross(p[1] - p[0], p[2] - p[0]); n = n / np.linalg.norm(n) * th / 2; m = len(p); return s.put(np.r_[p + n, p - n], [list(range(m)), [m + i for i in range(m)][::-1]] + [[i, m + i, m + (i + 1) % m, (i + 1) % m] for i in range(m)], mat, False)
     def rod(s, a, b, r, mat, r1=None): return s.tube([a, b], [r, r if r1 is None else r1], mat, 8)
@@ -187,9 +187,9 @@ def _(k, F):
     v = [F.ball((math.cos(a) * 5, math.sin(a) * 5, .5), (1.2, 1., .9), 'ash', .2, i, 2) for i, a in enumerate(np.arange(12) * math.pi / 6)]; [F.rod((math.cos(a) * 3.6, math.sin(a) * 3.6, .5), (0, 0, 4.6), .55, 'wood') for a in np.arange(6) * 1.05]; [F.tube([(x, y, 1), (x * .8 + .3, y * .8, h * .5), (x * .2, y * .3, h)], [1.1, .85, .06], 'ember', 8) for x, y, h in ((0, 0, 11), (1.2, .6, 8), (-1.1, .7, 7.4), (.2, -1.3, 7), (-.6, -.8, 9))]
 @one('stakes', 60, 30, 20)
 def _(k, F): u = mn([1, 1, 0]) / 2 ** .5; f_ = mn([-1, 1, 0]) / 2 ** .5; [F.tube([u * x - f_ * 1.5, u * x + f_ * 4.6 + [0, 0, 8.6 + d], u * x + f_ * 6. + [0, 0, 10.8 + d]], [.62, .6, .05], 'wood', 8) for x, d in ((-16, 0), (-10.4, .8), (-5.4, -.5), (.4, .5), (5.6, -.2), (11, .7), (16.2, 0))]; F.rod(u * -18 + f_ * 1.6 + [0, 0, 4.6], u * 18 + f_ * 1.6 + [0, 0, 4.9], .5, 'wood')
-@one('standard', 50, 60, 14)
+@one('standard', 50, 92, 14)
 def _(k, F): F.rod((0, 0, 0), (0, 0, 44), .55, 'wood'); F.ball((0, 0, 44.6), 1.2, 'gold'); u = mn([1, 1, 0]) / 2 ** .5; F.rod(u * -6.4 + [0, 0, 41], u * 6.4 + [0, 0, 41], .4, 'wood'); n = 9; q = mn([1, -1, 0]) / 2 ** .5; V = [u * (-6 + 12 * i / (n - 1)) + q * (.7 + .8 * math.sin(i * 1.5 + z * .25)) + [0, 0, 40.6 - z - (3.2 * abs(i - 4) / 4 if z == 22 else 0)] for z in (0, 7, 14, 22) for i in range(n)]; F.put(V, [[j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i] for j in range(3) for i in range(n - 1)], 'banner'); F.slab([u * a + q * 2.2 + [0, 0, b] for a, b in ((-1, 36), (1, 36), (1, 32), (3.6, 32), (3.6, 30), (1, 30), (1, 23), (-1, 23), (-1, 30), (-3.6, 30), (-3.6, 32), (-1, 32))], .15, 'white')
-@one('rack', 40, 26, 14)
+@one('rack', 40, 40, 14)
 def _(k, F): u = mn([1, 1, 0]) / 2 ** .5; q = mn([1, -1, 0]) / 2 ** .5; [F.rod(u * s * 7, u * s * 7 + [0, 0, 9], .5, 'wood') for s in (-1, 1)]; F.rod(u * -8 + [0, 0, 8.4], u * 8 + [0, 0, 8.4], .45, 'wood'); [spear(F, u * x + q * 3, u * x + [0, 0, 17]) for x in (-5, -2.6, 0)]; G = Fig(F.M, Rz(45), u * 3.6 + q * 2.4); heater(G, (0, 0, 3.4), 4.4, 6.)
 @one('fallen', 40, 14, 14)
 def _(k, F): G = Fig(F.M, Rz(30) @ Rx(-84), (0, 0, 1.1)); heater(G, (0, 0, 0), 4.8, 6.6); F.rod((-6, 5, .5), (3.4, 7.6, .4), .22, 'wood'); F.rod((4.2, 7., .4), (8., 4.6, .4), .22, 'wood'); F.lathe([(.3, 2., 2.1, 6, -3), (.55, 1.9, 2., 6, -3), (.65, 1.28, 1.35, 6, -3), (1.6, 1.1, 1.15, 6, -3), (2.1, .4, .5, 6, -3)], 'steel')
@@ -208,7 +208,7 @@ def wall(lv):
             for s in (-1, 1): k.tower((s * 19, -3, 0), 8.5, H + 18, 'slate' if lv == 2 else None, 19); k.flag((s * 19, -3, H + (40 if lv == 2 else 22)), 16)
         k.pop()
     return f
-for i in range(3): A[f'wall{i + 1}'] = (lambda k, M, i=i: (more(M), wall(i)(k, Fig(M, np.eye(3)))), 590, 330, 230, 3.)
+for i in range(3): A[f'wall{i + 1}'] = (lambda k, M, i=i: (more(M), wall(i)(k, Fig(M, np.eye(3)))), 760, 170, 44, 3.)
 if __name__ == '__main__': 
     n = sys.argv[2:]
     for q in list(A) if n == ['all'] else n: town.PPU = 3. if q.startswith('wall') else 4.5; town.FINE = None if q.startswith('wall') else FINE; town.go(sys.argv[1], 'summer', [q])

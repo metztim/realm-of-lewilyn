@@ -1,5 +1,5 @@
 """The town's buildings, each rendered alone with its shadow, then painted. town.py OUTDIR SEASON name..."""
-import sys, os, time; sys.path.insert(0, '/home/user/studio')
+import sys, os, time
 from build import *; import brush, cv2
 A = {}
 def asset(name, w=150, up=110, dn=70): return lambda f: A.__setitem__(name, (f, w, up, dn)) or f
