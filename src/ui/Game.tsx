@@ -129,7 +129,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, plan, ms, seats, ahead, recap, link, ghost, person]);
 
   // ---------- the table: what the assistant lays on it, this desk shows
-  const shownKey = net ? `lewilyn-shown:${net.seat.id}` : '', shown = useRef(-1);
+  const shownKey = p.table ? `lewilyn-shown:${net ? net.seat.id : g.name}` : '', shown = useRef(-1);
   const show = (s: Show) => {
     clear(); setTab(null); setRecap(null); setSheet(true); setWays(null);
     const f = s.id ? g.forces[s.id] : undefined;
@@ -200,7 +200,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   }, [g]);
   // In a shared chronicle the month turns on the server. When a new one arrives, the desk is cleared for it.
   const seenTurn = useRef(g.turn);
-  useEffect(() => { if (net && g.turn !== seenTurn.current) fresh(); seenTurn.current = g.turn; }, [g.turn]);
+  useEffect(() => { if (g.turn !== seenTurn.current) fresh(); seenTurn.current = g.turn; }, [g.turn]);
 
   const timed = g.cadenceH > 0, ends = !net && (!timed || now >= g.nextAt), heraldN = openContests(g, P.id).length;
   const seal = (journal: string) => {
@@ -255,7 +255,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
               {scene.k === 'house' && <HouseScene />}
               {scene.k === 'battle' && <BattleScene rep={scene.rep} i={scene.i} />}
               <RecapScene />
-              {showSheet && chapter === 'course' && <CourseSheet onClose={() => setSheet(false)} />}
+              {showSheet && chapter === 'course' && !table.plans.length && <CourseSheet onClose={() => setSheet(false)} />}
               {showSheet && chapter === 'seal' && <SealSheet auto={auto} setAuto={setAuto} onSeal={seal} onClose={() => setSheet(false)} ends={ends} />}
               {voice && !ways && <Voice {...voice} onGone={() => setVoice(null)} />}
               {draft && draft.code && !playing && !recap && <InHand float><Counsel /><Foresight /></InHand>}

@@ -95,7 +95,14 @@ export function titleOf(g: Game, o: Order): [string, string] {
     case 'M3': return [`${f?.name} attacks ${t?.name}`, 'An enemy force in reach, and weaker than yours.'];
     case 'M4': return [`${f?.name} goes in after ${t?.name}`, 'A lair your people can clear, with a hoard in it.'];
     case 'M9': return [`${f?.name} besieges ${t?.name}`, 'Too strong to storm, but a siege will wear it down.'];
-    case 'V1': { const e = f ? endOf(f, String(p.path || '')) : [0, 0], L = locAt(g, e[0], e[1]) || forcesAt(g, e[0], e[1]).find(x => x.type === 'lair'); return [`${f?.name} marches ${L ? `to ${L.name}` : `${String(p.path || '').length} provinces`}`, L && L.pos === f?.pos ? 'Home, to rest and refit.' : 'The first leg of the road.']; }
+    case 'V1': {
+      const e = f ? endOf(f, String(p.path || '')) : [0, 0], L = locAt(g, e[0], e[1]) || forcesAt(g, e[0], e[1]).find(x => x.type === 'lair');
+      if (L || !f) return [`${f?.name} marches to ${L?.name}`, L && L.pos === f?.pos ? 'Home, to rest and refit.' : 'The first leg of the road.'];
+      // the road leads on past this month: it is named after the place it comes closest to
+      const P = g.pos[f.pos], away = (x: Force, at: number[]) => Math.max(Math.abs(x.x - at[0]), Math.abs(x.y - at[1]));
+      const goal = Object.values(g.forces).filter(x => (x.type === 'location' || x.type === 'lair') && x.x >= 0 && P.explored[x.y * g.w + x.x] && away(x, e) < away(x, [f.x, f.y])).sort((a, b) => away(a, e) - away(b, e))[0];
+      return [`${f.name} marches ${goal ? `towards ${goal.name}` : `${String(p.path || '').length} provinces`}`, goal && goal.pos === f.pos ? 'The way home, to rest and refit.' : 'The first leg of the road.'];
+    }
   }
   const s = SPECS[o.code], d = describe(g, o);
   return [`${s?.name}${d ? `: ${d}` : ''}`, ''];

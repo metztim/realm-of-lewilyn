@@ -116,7 +116,7 @@ function draw() {
   if (p.line) root.append(el('p', { class: 'said', style: many ? '' : 'margin-top:12px' }, p.speaker ? [el('b', {}, p.speaker + ': '), p.line] : p.line));
   var ls = (p.changes || []).slice(0, 4).map(function (t) { return el('li', {}, t); }).concat((p.trouble || []).slice(0, 2).map(function (t) { return el('li', { class: 'bad' }, t.text); }));
   if (ls.length) root.append(el('ul', { style: p.line || many ? '' : 'margin-top:12px' }, ls));
-  if (p.key) root.append(el('div', { class: 'acts' }, [el('button', { type: 'button', class: 'take', disabled: busy || done === p.key ? '' : undefined, on: { click: take } }, done === p.key ? 'On the desk' : busy ? 'Writing…' : 'Take ' + p.name), el('span', { class: note ? 'bad' : '', role: 'status' }, note)]));
+  if (p.key) root.append(el('div', { class: 'acts' }, [el('button', { type: 'button', class: 'take', disabled: busy || done === p.key ? '' : undefined, on: { click: take } }, done === p.key ? 'On the desk' : busy ? 'Writing…' : 'Take plan ' + p.key), el('span', { class: note ? 'bad' : '', role: 'status' }, note)]));
   var head = el('tr', {}, [el('th', {}, 'Crowns / food')].concat(data.months.map(function (m) { return el('th', { scope: 'col' }, m); })));
   var row = function (n, r) { return el('tr', {}, [el('th', { scope: 'row' }, n)].concat(r.crowns.map(function (v, i) { return el('td', {}, [fmt(v), el('br'), fmt(r.food[i])]); }))); };
   root.append(el('details', { on: { toggle: size } }, [el('summary', {}, 'The numbers'), el('table', {}, [head].concat(data.plans.map(function (q) { return row(q.key || q.name, q); }), [row('As it stands', data.as_it_stands)]))]));

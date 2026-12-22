@@ -17,7 +17,8 @@
   },
   "include": [
     "src",
-    "scripts"
+    "scripts",
+    "demo"
   ],
   "exclude": [
     "scripts/mp.ts",

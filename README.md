@@ -267,6 +267,9 @@ Everything in it was made for this game: the setting, factions, peoples, names, 
 | `server/` | The game server: plain Node HTTP with no dependencies, JSON files on disk, and seats held by a key that is stored hashed. |
 | `server/mcp.ts` | The assistant's door: the Model Context Protocol over HTTP, the tools an assistant is given, and the ready-made prompts. It works only on the view of the house the assistant's key belongs to. |
 | `assistant/` | A skill for Claude on how to advise a house through that door. |
+| `server/sitting.ts`, `server/clerk.ts`, `server/card.ts` | The tools for playing a month together, what the assistant's tools share, and the card that draws plans side by side in the chat. |
+| `src/net/table.ts`, `src/ui/link.ts` | The table a player and an assistant share, and the desk's side of it. |
+| `demo/` | The practice page: the game beside a chat in one browser page, with no server (`npm run table:page` builds it into `dist-demo/`). |
 | `src/ui/` | The interface in Preact: start screen, lobby, relief map with playback and marching, the views of a holding, a force, a character, the house, and a battle, the council, the report, the month's plan, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
 | `src/ui/counsel.ts` | The council's advice, built on the same code that writes a steward-run house's orders, and the helpers that place and describe orders given from the picture. |
 | `src/ui/advisors.ts` | The council's seats, the courses and their goals, the choices in each decision, the opinion on an order in hand, and the stops of the inspection. |
