@@ -135,7 +135,7 @@ export const SITTING: Tool[] = [
       a.lay({ chapter: 'past', show: { n: next(a), what: way === 'free' ? 'map' : 'past', stop: 0 } });
       return {
         chronicle: info.name, date: dateStr(g), turn: g.turn, courier: info.paused ? 'the clock is stopped' : info.cadenceH > 0 ? `rides at ${new Date(info.nextAt).toISOString()} (UTC)` : 'rides when every desk has sealed', sealed: a.desk().sealed, orders_on_the_desk: P.orders.length,
-        way: { id: way, name: WAYS.find(w => w.id === way)!.name, chosen: !!s.way, how: HOW[way], others: s.way ? undefined : WAYS.map(w => `${w.id}: ${w.name}. ${w.line}`) },
+        way: { id: way, name: WAYS.find(w => w.id === way)!.name, chosen: !!s.way, ...(s.way ? {} : { ask: 'They have not said how they like to play. Unless their words already tell you, name the four ways in one line, say you would begin with this one, and pass their answer to sit_down.' }), how: HOW[way], others: s.way ? undefined : WAYS.map(w => `${w.id}: ${w.name}. ${w.line}`) },
         strategy: strategyOf(a, g, P),
         house: { name: P.name, head: head?.name, crowns: r0(P.crowns), when_the_month_ends: r0(base.months[0]?.crowns ?? P.crowns), renown: P.renown, holdings: ownLocs(g, P.id).map(L => `${L.name} (F${L.id})`), forces: ownForces(g, P.id).filter(f => f.type === 'field').map(f => `${f.name} (F${f.id}), ${soldiers(f)} soldiers${forcesAt(g, f.x, f.y).some(z => z.type === 'location') ? ` at ${locAt(g, f.x, f.y)?.name}` : ''}`), people: ownChars(g, P.id).length },
         council: SEAT_LIST.map(k => ({ seat: k, cares_for: SEATS[k].cares, id: seats[k]?.id, voice: seats[k] ? voiceOf(seats[k]!) : 'empty' })),

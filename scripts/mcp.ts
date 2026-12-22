@@ -215,7 +215,16 @@ async function main() {
   ok((await rpc(`/mcp/${id}.${ka2}`, 'ping')).code === 401, 'a seat that is given a new link loses its assistant too');
   ok(!fs.readFileSync(path.join(dir, `${id}.meta.json`), 'utf8').includes(ka2) && !fs.readFileSync(path.join(dir, `${id}.meta.json`), 'utf8').includes(ka), 'no assistant key is kept in the clear');
 
+  // ---- a chronicle saved before there was a table opens as it was
   await srv.close();
+  const at = path.join(dir, `${id}.meta.json`), saved = JSON.parse(fs.readFileSync(at, 'utf8')), bytes = fs.readFileSync(path.join(dir, `${id}.game.json`), 'utf8');
+  for (const s of saved.seats) { delete s.table; delete s.strategy; s.orders = [{ uid: 1, code: 'C1', who: who.id, p: { what: 'tac' } }]; }
+  fs.writeFileSync(at, JSON.stringify(saved));
+  const again = createServer({ dir, quiet: true }); base = `http://127.0.0.1:${await again.listen(0, '127.0.0.1')}`;
+  const opened = (await call('GET', `/api/games/${id}/full`, b.token)).data, bare = (await call('GET', `/api/games/${id}/table`, b.token)).data;
+  ok(opened.desk.orders.length === 1 && opened.desk.orders[0].p.what === 'tac' && bare.table.plans.length === 0 && bare.strategy.course === '', 'a chronicle saved before there was a table opens with its orders on the desk and an empty table');
+  ok(fs.readFileSync(path.join(dir, `${id}.game.json`), 'utf8') === bytes, 'and opening it changes nothing in the world');
+  await again.close();
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(`${passed} passed, ${failed} failed`);
   if (failed) process.exit(1);

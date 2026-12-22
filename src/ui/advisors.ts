@@ -3,7 +3,7 @@ import {
   type Character, type Force, type Game, type Job, type Order, type Position,
 } from '../engine';
 import { blocked, settle } from './rules';
-import { BOLD, SEATS, SEAT_LIST, actsOf, counsel, first, follow, marchOf, milOf, plannedActs, seatsOf, type Advice, type Seat } from './counsel';
+import { BOLD, SEATS, SEAT_LIST, actsOf, counsel, first, follow, marchOf, milOf, plannedActs, seatsOf, weigh, type Advice, type Seat } from './counsel';
 
 // The council as people with a view. Four seats speak for the four things a house lives by, each held by the
 // character of the house best fitted to it. The player sets a course; the seats then offer choices for every
@@ -44,7 +44,6 @@ export interface Goal { id: string; course: string; tag: Tag; title: string; now
 const step = (n: number, steps: number[]) => steps.find(s => s > n) ?? steps[steps.length - 1];
 const homeOf = (g: Game, P: Position) => (g.forces[P.home] && g.forces[P.home].pos === P.id ? g.forces[P.home] : ownForces(g, P.id).find(f => f.type === 'location'));
 const known = (g: Game, P: Position, f: Force) => f.x >= 0 && !!P.explored[f.y * g.w + f.x];
-const weigh = (mine: number, theirs: number) => (mine >= theirs * 1.6 ? 'clearly the stronger' : mine >= theirs * 1.2 ? 'the stronger, though not by much' : mine >= theirs * 0.85 ? 'about even' : 'the weaker');
 /** Every goal a house could set itself, with where it stands. */
 export function goalsOf(g: Game, P: Position): Goal[] {
   const out: Goal[] = [], home = homeOf(g, P), forces = ownForces(g, P.id), locs = forces.filter(f => f.type === 'location'), fields = forces.filter(f => f.type === 'field');
