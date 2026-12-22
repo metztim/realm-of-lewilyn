@@ -146,7 +146,7 @@ details.fx-box > .fx { margin-top: 10px; }
 /* the bare land shows first, and the town on it as soon as it is laid */
 .ground.under { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; user-select: none; }
 :root[data-theme="dark"] .ground, :root[data-theme="dark"] .town-land { filter: brightness(.5) saturate(.7) hue-rotate(28deg); }
-:root[data-theme="dark"] .ground[src*="winter"] { filter: brightness(.52) sepia(.55) hue-rotate(188deg) saturate(1.25); }
+:root[data-theme="dark"] .ground[src*="winter"] { filter: brightness(.4) sepia(1) hue-rotate(182deg) saturate(1.15); }
 .muster-pic .cap-name, .muster-pic .cap-sub, .battle-pic .company-n { fill: #fff3d6; stroke: rgba(26,17,9,.78); stroke-width: 3.6px; paint-order: stroke; }
 .muster-pic .cap-sub { font-size: 14px; stroke-width: 3px; }
 .muster-pic .cap-sub.low { fill: #ffb09a; font-weight: 700; }
