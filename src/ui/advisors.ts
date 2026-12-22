@@ -1,11 +1,9 @@
 import {
-  DEEDS, GUILDS, SPECS, STATNAME, TROOPS, allForces, deedLimit, defStr, dist, forceStr, forcesAt, fmt, hostile, locAt, openContests, ownChars, ownForces, soldiers, stat, stockWeight, capacity,
+  DEEDS, GUILDS, SPECS, STATNAME, TROOPS, allForces, deedLimit, defStr, dist, forceStr, forecast, forcesAt, fmt, hostile, locAt, openContests, ownChars, ownForces, soldiers, stat, stockWeight, capacity,
   type Character, type Force, type Game, type Job, type Order, type Position,
 } from '../engine';
-import type { UI } from './ctx';
-import { blocked } from './Act';
-import { settle } from './Orders';
-import { BOLD, SEATS, SEAT_LIST, actsOf, counsel, first, follow, marchOf, milOf, plannedActs, seatsOf, type Advice, type Seat } from './counsel';
+import { blocked, settle } from './rules';
+import { BOLD, SEATS, SEAT_LIST, actsOf, counsel, first, follow, marchOf, milOf, plannedActs, seatsOf, weigh, type Advice, type Seat } from './counsel';
 
 // The council as people with a view. Four seats speak for the four things a house lives by, each held by the
 // character of the house best fitted to it. The player sets a course; the seats then offer choices for every
@@ -41,24 +39,11 @@ export const courseOf = (P: Position, plan: Plan) => coursesFor(P).find(c => c.i
 
 /** What the player has told the council: the course, and goals added from other courses. Kept for this browser, for this house in this chronicle. */
 export interface Plan { course: string; goals: string[] }
-const planKey = (g: Game, P: Position) => `lewilyn-plan:${g.name}:${P.name}`;
-export const planStore = {
-  get: (g: Game, P: Position): Plan => { try { const v = JSON.parse(localStorage.getItem(planKey(g, P)) || 'null'); return { course: String(v?.course || ''), goals: Array.isArray(v?.goals) ? v.goals.map(String) : [] }; } catch { return { course: '', goals: [] }; } },
-  set: (g: Game, P: Position, plan: Plan) => { try { localStorage.setItem(planKey(g, P), JSON.stringify(plan)); } catch { /* no storage here */ } },
-};
-/** Whether the council's counsel lies open beside a holding, a force, or a character. Kept for this browser. */
-const ASK = 'lewilyn-ask';
-export const askOpen = {
-  get: () => { try { return localStorage.getItem(ASK) !== '0'; } catch { return true; } },
-  set: (v: boolean) => { try { localStorage.setItem(ASK, v ? '1' : '0'); } catch { /* no storage here */ } },
-};
-
 // ---------- goals ----------
 export interface Goal { id: string; course: string; tag: Tag; title: string; now: number; target: number; note: string; unit?: number }
 const step = (n: number, steps: number[]) => steps.find(s => s > n) ?? steps[steps.length - 1];
 const homeOf = (g: Game, P: Position) => (g.forces[P.home] && g.forces[P.home].pos === P.id ? g.forces[P.home] : ownForces(g, P.id).find(f => f.type === 'location'));
 const known = (g: Game, P: Position, f: Force) => f.x >= 0 && !!P.explored[f.y * g.w + f.x];
-const weigh = (mine: number, theirs: number) => (mine >= theirs * 1.6 ? 'clearly the stronger' : mine >= theirs * 1.2 ? 'the stronger, though not by much' : mine >= theirs * 0.85 ? 'about even' : 'the weaker');
 /** Every goal a house could set itself, with where it stands. */
 export function goalsOf(g: Game, P: Position): Goal[] {
   const out: Goal[] = [], home = homeOf(g, P), forces = ownForces(g, P.id), locs = forces.filter(f => f.type === 'location'), fields = forces.filter(f => f.type === 'field');
@@ -134,7 +119,7 @@ const weightOf = (g: Game, P: Position, plan: Plan): Partial<Record<Tag, number>
 
 /** Every decision open to the house this month, each with its choices. */
 export function matters(g: Game, P: Position, plan: Plan): Matter[] {
-  const course = courseOf(P, plan), w = weightOf(g, P, plan), ctx = { g, P, editing: null } as unknown as UI;
+  const course = courseOf(P, plan), w = weightOf(g, P, plan), ctx = { g, P, editing: null };
   const list = new Map<string, Matter>();
   const forces = ownForces(g, P.id), chars = ownChars(g, P.id).filter(c => c.state === 'ok');
   const has = (who: number, test: (code: string) => boolean) => P.orders.some(o => o.who === who && test(o.code));
@@ -218,8 +203,10 @@ export function matters(g: Game, P: Position, plan: Plan): Matter[] {
   const perLoc = new Map<number, { works?: number; muster?: number }>();
   for (const f of forces) if (f.loc) {
     const there = chars.filter(c => { const cf = g.forces[c.force]; return cf && cf.x === f.x && cf.y === f.y && actsOf(c) - plannedActs(P, c) > 0; });
+    // one of them raises soldiers there and one sees to the works, and not another once it is ordered
+    const busy = (code: string) => P.orders.some(o => { const cf = o.code === code ? g.forces[g.chars[o.who]?.force] : undefined; return !!cf && cf.x === f.x && cf.y === f.y; });
     const st = g.chars[f.loc.steward];
-    perLoc.set(f.id, { works: (st && there.includes(st) ? st : there.slice().sort((a, b) => stat(b, 'steward') - stat(a, 'steward'))[0])?.id, muster: there.slice().sort((a, b) => stat(b, 'tac') - stat(a, 'tac'))[0]?.id });
+    perLoc.set(f.id, { works: busy('C4') ? undefined : (st && there.includes(st) ? st : there.slice().sort((a, b) => stat(b, 'steward') - stat(a, 'steward'))[0])?.id, muster: busy('C2') ? undefined : there.slice().sort((a, b) => stat(b, 'tac') - stat(a, 'tac'))[0]?.id });
   }
   const men = forces.reduce((s, f) => s + soldiers(f), 0), people = forces.reduce((s, f) => s + (f.loc?.pop || 0), 0);
   // one drillmaster to a company: a second would find the first had taught them all he knows
@@ -296,23 +283,47 @@ export const advised = (o: Option | undefined): o is Option => !!o && o.score >=
 export const pickOf = (m: Matter): Option | undefined => (!m.settled && advised(m.options[0]) ? m.options[0] : undefined);
 /** What the council would do this month: its choice in every matter still open. */
 export const picks = (ms: Matter[]) => ms.flatMap(m => { const o = pickOf(m); return o ? [{ m, o }] : []; });
-/** Has the council give every peaceful order of its own. Returns how many orders went on the desk. */
-/** The council's first peaceful choice in every matter still open: what it orders when it is left to it. */
-export const calm = (ms: Matter[]) => ms.filter(m => !m.settled).flatMap(m => { const o = m.options.find(x => !x.bold && advised(x)); return o ? [{ m, o }] : []; });
-export function takeAll(g: Game, P: Position, plan: Plan): number {
-  const before = P.orders.length;
-  for (let pass = 0; pass < 3; pass++) {
-    const todo = calm(matters(g, P, plan)); if (!todo.length) break;
-    for (const x of todo) follow(P, x.o);
+/** What a desk of orders does to the chest: the first month it cannot pay everyone, and the crowns it holds when the month closes. */
+const chest = (g: Game, P: Position, orders = P.orders) => { const ms = forecast(g, P.id, orders, 6).months, k = ms.findIndex(m => m.unpaid); return { broke: k < 0 ? 99 : k, close: ms[0]?.crowns ?? 0 }; };
+export interface Chosen { m: Matter; o: Option }
+const KEEPS = new Set(['M8', 'B5', 'V1']);
+const deskCopy = (P: Position): Position => ({ ...P, orders: P.orders.map(o => ({ ...o, p: { ...o.p } })) });
+/** Has the council give its own peaceful orders for every matter still open, or for those asked about. Everyone gets a
+ * task first, and then a second one where they have the time. Whatever would empty the chest, this month or later, is
+ * passed over for the next best thing. Returns what was chosen. */
+export function takeAll(g: Game, P: Position, plan: Plan, only?: (m: Matter) => boolean): Chosen[] {
+  const chosen: Chosen[] = [], idleClose = chest(g, P, []).close; let end = chest(g, P).broke;
+  for (let pass = 0, still = 0; pass < 6 && still < 2; pass++) {
+    let n = 0;
+    for (const m of matters(g, P, plan)) {
+      const more = m.settled; if (more && (still < 1 || !m.key.startsWith('do:')) || (only && !only(m))) continue;
+      const has = new Set(P.orders.filter(o => o.who === m.unit).map(o => o.code));
+      for (const o of m.options) {
+        if (o.bold || !advised(o) || (more && o.orders.some(x => has.has(x.code)))) continue;
+        const desk = deskCopy(P); follow(desk, o);
+        const then = chest(g, desk), spent = idleClose - then.close;
+        // food for a force and the way home come before the chest: hungry soldiers desert, and that is no saving
+        const keeps = o.orders.every(x => KEEPS.has(x.code));
+        if (!keeps && (then.broke < end || (spent > 0 && P.crowns - spent < 50))) continue;
+        follow(P, o); chosen.push({ m, o }); end = Math.min(end, then.broke); n++; break;
+      }
+    }
+    if (!n) still++;
   }
-  return P.orders.length - before;
+  // nobody sits idle for want of better advice: whoever still has time studies or drills, if it costs nothing
+  for (let pass = 0, n = 1; pass < 3 && n; pass++) {
+    n = 0;
+    for (const m of matters(g, P, plan)) {
+      if (!m.key.startsWith('do:') || (only && !only(m))) continue;
+      const has = new Set(P.orders.filter(o => o.who === m.unit).map(o => o.code)), was = chest(g, P);
+      const o = m.options.find(x => { if (x.bold || x.orders.some(y => has.has(y.code))) return false; const desk = deskCopy(P); follow(desk, x); const then = chest(g, desk); return then.close >= was.close && then.broke >= was.broke; });
+      if (o) { follow(P, o); chosen.push({ m, o }); n++; }
+    }
+  }
+  return chosen;
 }
-/** Has the council give its peaceful orders for one holding, force, or character. Returns how many matters it settled. */
-export function takeFor(g: Game, P: Position, plan: Plan, unit: number): number {
-  const todo = calm(matters(g, P, plan)).filter(x => x.m.unit === unit);
-  for (const x of todo) follow(P, x.o);
-  return todo.length;
-}
+/** What the council would add to the desk as it stands, without adding it. */
+export const wouldAdd = (g: Game, P: Position, plan: Plan): Chosen[] => takeAll(g, deskCopy(P), plan);
 /** The decisions that concern one holding, force, character, or the house itself. */
 export const mattersFor = (ms: Matter[], unit: number) => ms.filter(m => m.unit === unit);
 
@@ -348,18 +359,4 @@ export function opine(g: Game, P: Position, plan: Plan, ms: Matter[], o: Order):
   else if (spec?.phase === 'act' && c) text = `${first(c)} has ${actsOf(c) - plannedActs(P, c)} of ${actsOf(c)} actions free this month, and this takes one.`;
   else text = 'I have nothing against it.';
   return { seat, text, fit };
-}
-
-// ---------- the inspection: the month's decisions in the order they build on each other ----------
-export interface Stop { key: string; kind: 'report' | 'course' | 'holding' | 'char' | 'force' | 'house' | 'seal'; id: number; title: string }
-/** The stops of the inspection. Holdings come first, since what they make pays for the rest; then the people, who muster and drill; then the forces they fill; then the house, and the seal. */
-export function stopsOf(g: Game, P: Position): Stop[] {
-  const out: Stop[] = [], forces = ownForces(g, P.id);
-  if (P.reports.length) out.push({ key: 'report', kind: 'report', id: -1, title: 'The report' });
-  out.push({ key: 'course', kind: 'course', id: -1, title: 'The course' });
-  for (const f of forces) if (f.type === 'location') out.push({ key: `h${f.id}`, kind: 'holding', id: f.id, title: f.name });
-  for (const c of ownChars(g, P.id)) if (c.state === 'ok') out.push({ key: `c${c.id}`, kind: 'char', id: c.id, title: c.name });
-  for (const f of forces) if (f.type === 'field') out.push({ key: `f${f.id}`, kind: 'force', id: f.id, title: f.name });
-  out.push({ key: 'house', kind: 'house', id: 0, title: 'The house' }, { key: 'seal', kind: 'seal', id: -1, title: 'The seal' });
-  return out;
 }

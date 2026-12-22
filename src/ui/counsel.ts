@@ -1,5 +1,5 @@
 import {
-  DIRS, GOODS, GUILDS, SPECS, STATNAME, TROOPS, aiOrders, charsIn, describe, findPath, forcesAt, hostile, locAt, maxMP, moveCost, ownChars, ownForces, soldiers, stat, stockWeight, capacity,
+  DIRS, FREE, GOODS, GUILDS, SPECS, STATNAME, TROOPS, WILD, aiOrders, charsIn, defStr, describe, findPath, forceStr, forcesAt, friendly, hostile, locAt, maxMP, moveCost, ownChars, ownForces, soldiers, stat, stockWeight, capacity,
   type Character, type Force, type Game, type Order, type Position,
 } from '../engine';
 
@@ -68,6 +68,11 @@ export interface Advice {
   bold: boolean;
 }
 
+/** How one force stands to another, in words. */
+export const weigh = (mine: number, theirs: number) => (mine >= theirs * 1.6 ? 'clearly the stronger' : mine >= theirs * 1.2 ? 'the stronger, though not by much' : mine >= theirs * 0.85 ? 'about even' : 'the weaker');
+/** What lies at the end of a road, and whether your force could take it. */
+const standing = (g: Game, f: Force, t: Force) => (t.pos === f.pos ? '' : friendly(g, f.pos, t.pos) ? ', of your own faction' : hostile(g, f.pos, t.pos) ? ', with whom you are at war' : ', with whom you are at peace');
+const goalLine = (g: Game, f: Force, t: Force) => `${t.name} ${t.type === 'lair' ? 'is a lair with a hoard in it' : t.pos === WILD || t.pos === FREE || !g.pos[t.pos] ? 'answers to no house' : `belongs to ${g.pos[t.pos].name}${standing(g, f, t)}`}, and your force is ${weigh(forceStr(g, f), t.type === 'location' ? defStr(g, t) : forceStr(g, t))}.`;
 const good = (k: string) => (GOODS[k]?.name || k).toLowerCase();
 export function titleOf(g: Game, o: Order): [string, string] {
   const c = g.chars[o.who], f = g.forces[o.who] || (c && g.forces[c.force]), at = f && locAt(g, f.x, f.y), t = g.forces[+o.p.target], p = o.p;
@@ -95,7 +100,15 @@ export function titleOf(g: Game, o: Order): [string, string] {
     case 'M3': return [`${f?.name} attacks ${t?.name}`, 'An enemy force in reach, and weaker than yours.'];
     case 'M4': return [`${f?.name} goes in after ${t?.name}`, 'A lair your people can clear, with a hoard in it.'];
     case 'M9': return [`${f?.name} besieges ${t?.name}`, 'Too strong to storm, but a siege will wear it down.'];
-    case 'V1': { const e = f ? endOf(f, String(p.path || '')) : [0, 0], L = locAt(g, e[0], e[1]) || forcesAt(g, e[0], e[1]).find(x => x.type === 'lair'); return [`${f?.name} marches ${L ? `to ${L.name}` : `${String(p.path || '').length} provinces`}`, L && L.pos === f?.pos ? 'Home, to rest and refit.' : 'The first leg of the road.']; }
+    case 'V1': {
+      const e = f ? endOf(f, String(p.path || '')) : [0, 0], L = locAt(g, e[0], e[1]) || forcesAt(g, e[0], e[1]).find(x => x.type === 'lair');
+      if (L || !f) return [`${f?.name} marches to ${L?.name}`, L && L.pos === f?.pos ? 'Home, to rest and refit.' : L && f ? goalLine(g, f, L) : ''];
+      // the road leads on past this month: it is named after the place it is the way to: home, a lair, or a holding that is no friend's
+      const P = g.pos[f.pos], away = (x: Force, at: number[]) => Math.max(Math.abs(x.x - at[0]), Math.abs(x.y - at[1]));
+      const ends = Object.values(g.forces).filter(x => (x.type === 'lair' || (x.type === 'location' && (x.pos === f.pos || !friendly(g, f.pos, x.pos)))) && x.x >= 0 && P.explored[x.y * g.w + x.x] && away(x, e) < away(x, [f.x, f.y])).sort((a, b) => away(a, e) - away(b, e));
+      const goal = ends.slice(0, 8).find(x => findPath(g, f.x, f.y, x.x, x.y)?.path.startsWith(String(p.path || ''))) || ends[0];
+      return [`${f.name} marches ${goal ? `towards ${goal.name}` : `${String(p.path || '').length} provinces`}`, goal && goal.pos === f.pos ? 'The way home, to rest and refit.' : goal ? `The first leg of the road. ${goalLine(g, f, goal)}` : 'The first leg of the road.'];
+    }
   }
   const s = SPECS[o.code], d = describe(g, o);
   return [`${s?.name}${d ? `: ${d}` : ''}`, ''];
@@ -214,7 +227,9 @@ export const firstSeen = {
 export function tell(g: Game, o: Order): string {
   const t = 'target' in o.p ? g.forces[+o.p.target] : undefined;
   if (t && o.code[0] === 'M') return `${t.name}${o.p.when === 'post' ? ', after the march' : ''}`;
-  return describe(g, o);
+  if (o.code === 'C1') return STATNAME[String(o.p.what)] || describe(g, o);
+  if (o.code === 'C3') { const f = g.forces[+o.p.force], s = f?.slots[+o.p.slot - 1]; if (f && s) return `${TROOPS[s.kind].name.toLowerCase()} of ${f.name}`; }
+  return describe(g, o).replace(/ \([CFLP]\d+(?:, [^)]*)?\)/g, '');
 }
 
 // ---------- the four seats ----------

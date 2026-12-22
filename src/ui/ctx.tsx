@@ -2,6 +2,7 @@ import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { DIRS, SPECS, type Character, type Ev, type Force, type Game, type Order, type Position } from '../engine';
 import type { GameInfo, Letter } from '../net/protocol';
+import type { Chapter, Strategy, Table, Told } from '../net/table';
 import type { SeatRef } from './remote';
 import type { Matter, Plan, Seat } from './advisors';
 import type { Ahead } from './ahead';
@@ -13,6 +14,7 @@ export type Scene =
   | { k: 'city'; id: number; part?: string }
   | { k: 'army'; id: number }
   | { k: 'char'; id: number }
+  | { k: 'people' }
   | { k: 'house' }
   | { k: 'battle'; rep: number; i: number };
 
@@ -31,6 +33,15 @@ export interface Net {
   host: (action: string, pos?: number) => Promise<void>;
   leave: () => Promise<void>;
 }
+/** The desk's side of the table it shares with an assistant. Without a server the table stands in this browser, and only the council sits at it. */
+export interface TableLink {
+  table: Table; strategy: Strategy;
+  /** An assistant has a key to this desk. */
+  seated: boolean;
+  /** When the assistant last did something at the table, or 0. */
+  heard: number;
+  tell: (t: Told) => void;
+}
 export interface Pick { type: 'path' | 'spot'; key: string }
 
 export interface UI {
@@ -40,7 +51,8 @@ export interface UI {
   sel: [number, number] | null;
   select: (x: number, y: number, center?: boolean) => void;
   center: { x: number; y: number; n: number } | null;
-  tab: Tab; setTab: (t: Tab) => void;
+  /** The page the books of the house are open at, or null while they are shut. */
+  tab: Tab | null; setTab: (t: Tab | null) => void;
   draft: Order | null; setDraft: (o: Order | null) => void;
   editing: number | null; setEditing: (uid: number | null) => void;
   pick: Pick | null; setPick: (p: Pick | null) => void;
@@ -60,8 +72,14 @@ export interface UI {
   seats: Record<Seat, Character | undefined>;
   /** Every decision open this month, with the council's choices. Empty once the orders are sealed. */
   ms: Matter[];
-  /** The stop of the inspection the player is at, or null when no inspection is under way. */
-  round: number | null; walk: (i: number | null) => void;
+  /** The table shared with an assistant, the strategy of the house, and the chapter of the month the player is at. */
+  link: TableLink; chapter: Chapter; turnTo: (ch: Chapter) => void;
+  /** The orders of the plan being weighed, drawn on the map and among the people before anyone gives them. */
+  ghost: Order[]; setGhost: (os: Order[]) => void;
+  /** A line said at the table by someone of the house, or by nobody in particular (0). */
+  speak: (who: number, text: string) => void;
+  /** Whose choices lie on the table while the people of the house are on the stage. */
+  person: number | null; setPerson: (id: number | null) => void;
   /** The months ahead as the orders on the desk stand, and when each goal would be reached. */
   ahead: Ahead;
   /** The tour of a month in pictures: which report, and which stop of it. Null when no tour is open. */
@@ -107,7 +125,7 @@ export function orderSlot(o: Order): number {
 }
 export const SLOT_NAMES = ['Basic orders', 'Character actions and trade, before the march', 'Military orders, before the march', 'The march', 'Military orders, after the march', 'Character actions and trade, after the march', 'Production'];
 
-export const sponsorForce = (g: Game, who: number): Force | undefined => g.forces[who] || g.forces[g.chars[who]?.force];
+export { sponsorForce } from './rules';
 
 /** Wraps province coordinates in the text in links that show them on the map. */
 export function Linked(p: { t: string }) {
@@ -127,7 +145,7 @@ export function Linked(p: { t: string }) {
 }
 
 /** True while the window is as narrow as a phone, for pictures that are laid out differently there. */
-export function useNarrow(max = 820): boolean {
+export function useNarrow(max = 640): boolean {
   const [narrow, set] = useState(() => window.matchMedia(`(max-width: ${max}px)`).matches);
   useEffect(() => { const m = window.matchMedia(`(max-width: ${max}px)`), f = () => set(m.matches); f(); m.addEventListener('change', f); return () => m.removeEventListener('change', f); }, [max]);
   return narrow;

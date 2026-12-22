@@ -18,15 +18,14 @@ export function Effects(p: { orders: Order[]; but?: number | null; label?: strin
   const fx = useMemo(() => (ui.locked || !p.orders.length ? [] : effectsOf(ui.ahead.outlook, forecast(g, P.id, withOrders(P, p.orders, p.but), AHEAD), 3)), [ui.ahead, sig, p.but, ui.locked]);
   const fight = p.orders.some(o => BOLD.has(o.code));
   if (!fx.length && !fight) return null;
-  return (
-    <div class="fx-box">
-      <span class="fx-h">{p.label || 'If you do this'}</span>
-      <ul class="fx">
-        {fx.map((e, i) => <li key={i} class={`t-${e.tone}`}><span class={`mark ${e.tone === 'bad' ? 'bad' : e.tone === 'good' ? 'fine' : 'idle'}`} /><span>{e.text}</span></li>)}
-        {fight && <li class="t-info"><span class="mark idle" /><span>This risks a fight. No clerk can reckon how a fight ends, so nothing of it is counted here.</span></li>}
-      </ul>
-    </div>
-  );
+  const mark = (t: string) => `mark ${t === 'bad' ? 'bad' : t === 'good' ? 'fine' : 'idle'}`, list = (
+    <ul class="fx">
+      {fx.map((e, i) => <li key={i} class={`t-${e.tone}`}><span class={mark(e.tone)} /><span>{e.text}</span></li>)}
+      {fight && <li class="t-info"><span class="mark idle" /><span>This risks a fight. No clerk can reckon how a fight ends, so nothing of it is counted here.</span></li>}
+    </ul>);
+  // beside a piece of advice the marks are enough, and the words are there for whoever opens them
+  return p.label ? <div class="fx-box"><span class="fx-h">{p.label}</span>{list}</div>
+    : <details class="fx-box"><summary>What changes{fx.map((e, i) => <span key={i} class={mark(e.tone)} title={e.text} />)}{fight && <span class="mark idle" title="This risks a fight" />}</summary>{list}</details>;
 }
 
 /** The order in hand, before it is given: what it would change. */
@@ -110,24 +109,5 @@ export function UnitAhead(p: { unit: number }) {
 export function useGist(): { next: number; trouble: number; first: string } {
   const ui = useUI(), o = ui.ahead.outlook, bad = warningsOf(o).filter(w => w.tone === 'bad');
   return { next: o.months[0]?.crowns ?? o.crowns, trouble: bad.length, first: bad[0] ? `${bad[0].text}` : '' };
-}
-
-/** What the clerks foresee if the orders are sealed as they are, with whatever the council would add. */
-export function SealOutlook(p: { extra: Order[] }) {
-  const ui = useUI(), { g, P } = ui;
-  const sig = JSON.stringify(p.extra.map(o => [o.code, o.who, o.p]));
-  const o = useMemo(() => forecast(g, P.id, withOrders(P, p.extra), AHEAD), [ui.ver, sig]);
-  if (!o.months.length) return null;
-  const bad = warningsOf(o).filter(w => w.tone === 'bad').slice(0, 3), m = o.months[0], d = m.crowns - o.crowns;
-  return (
-    <div class="fx-box seal-ahead">
-      <span class="fx-h">What the clerks foresee</span>
-      <ul class="fx">
-        <li class={d >= 0 ? 't-good' : 't-info'}><span class={`mark ${d >= 0 ? 'fine' : 'idle'}`} /><span>The treasury ends the month at about {fmt(m.crowns)} crowns ({d >= 0 ? '+' : '−'}{fmt(Math.abs(d))}), if nothing unforeseen happens.</span></li>
-        {bad.map(w => <li key={w.key} class="t-bad"><span class="mark bad" /><span>{w.text}</span></li>)}
-        {!bad.length && <li class="t-good"><span class="mark fine" /><span>No hunger, no empty treasury, and no unrest past sixty in the next {AHEAD} months.</span></li>}
-      </ul>
-    </div>
-  );
 }
 export { whenOf };

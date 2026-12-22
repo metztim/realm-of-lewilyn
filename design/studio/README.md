@@ -1,0 +1,34 @@
+# The studio
+
+These scripts make the painted pictures in `src/art/`. The game does not need them to run or to build; they are here so that a picture can be made again or a new one added in the same hand.
+
+Everything is modelled in Python, lit and rendered with Blender's Cycles through the `bpy` module, and then painted over by `brush.py`, which lays down strokes that follow the forms. The cloth of a house is rendered in a neutral tone and saved with a mask, so the game can dye it in any house's colour.
+
+## Setting up
+
+    python3 -m venv venv && venv/bin/pip install bpy numpy scipy opencv-python-headless pillow
+    git clone https://github.com/makehumancommunity/makehuman
+
+The people start from MakeHuman's base mesh and targets, which are released under CC0. Say where they are with `MH_DATA=makehuman/makehuman/data`.
+
+## Making pictures
+
+Each script writes PNG files into a working folder, here `lab/`. No graphics card is needed; on four processor cores a portrait takes about three minutes and a landscape about four.
+
+| What | Command |
+|---|---|
+| People | `folk.py lab/full 1000 20 marchfolk-crown-f0 …` (`cast.everyone()` lists them all) |
+| Rooms behind them | `scenes.py lab/scenes-full hall 1800 1200 12`, also `camp` and `cell` |
+| Buildings and walls | `town.py lab/town-summer summer all`, and the same for winter |
+| The land round a holding | `land.py lab/land/plains-summer.png plains summer` |
+| Open fields for hosts | `FIELD=1 SCALE=.75 land.py lab/field/plains-summer.png plains summer` |
+| Soldiers and camp gear | `troop.py lab/troop all` |
+| Everything into the game | `export.py lab ../..` |
+
+`THREADS` sets how many processor threads a render uses, `SPP` how many samples, and `AGAIN=1` makes a picture that exists already once more.
+
+## Where things are
+
+- `bl.py`, `build.py`: shorthand for Blender, building materials, houses, towers, trees, the camera and the sun.
+- `human.py`, `person.py`, `hair.py`, `wear.py`, `outfit.py`, `cast.py`: a person from bones to buttons, and who there is.
+- `town.py` and `Town.tsx` share one ground plan: a step on the ground is three points of the picture, and the wall stands 130 steps out.

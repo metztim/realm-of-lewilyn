@@ -1,6 +1,6 @@
 // Writes every order the desk offers, for every sponsor of the player, and runs the turns. Any order that throws shows up as "garbled".
 import { createGame, processTurn, SPEC_LIST, ownChars, ownForces, findPath } from '../src/engine/index';
-import { settle } from '../src/ui/Orders';
+import { settle } from '../src/ui/rules';
 declare const process: any;
 let garbled = 0, failed = 0, total = 0;
 for (const arch of ['warden', 'captain', 'company']) for (const seed of [3, 8]) {

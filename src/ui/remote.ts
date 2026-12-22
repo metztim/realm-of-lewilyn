@@ -1,4 +1,5 @@
 import type { AideInfo, Desk, Full, GameInfo, JoinLobby, JoinRunning, JoinWorld, Joined, Letter, NewGame, ServerInfo, Status } from '../net/protocol';
+import type { TableNews, Told } from '../net/table';
 import { adopt } from '../engine';
 import { BLANK } from '../engine/view';
 
@@ -43,6 +44,9 @@ export const api = {
   rekey: (s: SeatRef, pos?: number) => ask<Joined>(s.server, 'POST', `/api/games/${s.id}/rekey`, s.token, pos === undefined ? {} : { pos }),
   /** Whether this desk has an assistant's key; `issue` makes a new one and `revoke` takes it away. */
   assistant: (s: SeatRef, action?: 'issue' | 'revoke') => ask<AideInfo>(s.server, action ? 'POST' : 'GET', `/api/games/${s.id}/assistant`, s.token, action ? { action } : undefined),
+  /** The table shared with an assistant. With `since`, the answer waits until something new lies on it, or for half a minute. */
+  table: (s: SeatRef, since?: number) => ask<TableNews>(s.server, 'GET', `/api/games/${s.id}/table${since === undefined ? '' : `?since=${since}`}`, s.token),
+  tellTable: (s: SeatRef, t: Told) => ask<TableNews>(s.server, 'PUT', `/api/games/${s.id}/table`, s.token, t),
   host: (s: SeatRef, action: string, pos?: number) => ask<Status>(s.server, 'POST', `/api/games/${s.id}/host`, s.token, { action, pos }),
 };
 

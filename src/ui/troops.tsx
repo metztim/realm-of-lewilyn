@@ -1,68 +1,75 @@
-import { INK, V, makeIso, tone, type Kids } from './iso';
+import type { ComponentChildren } from 'preact';
+import { useEffect, useState } from 'preact/hooks';
+import { TROOPS, isWinter, type Game } from '../engine';
+import { ART, CUTS, blank, picture } from './pictures';
 
-// Soldiers in ranks, as the battle and the muster both draw them: one figure for so many men, riders on
-// their horses, beasts on all fours, and the fallen left where they stood.
+// Soldiers in ranks, as the battle and the muster both show them: one figure for so many men, the fallen left
+// where they stood, and round them the gear of a camp. The figures come off one painted sheet; each is dyed in
+// its side's colour once and then used as often as it is needed.
 
-export const S = 1.7;
-/** Ground at the size of a soldier, measured from where a company stands. */
-export const J = makeIso(0, 0, S);
-const f1 = (n: number) => n.toFixed(1);
-
-export interface Arms { horse: boolean; bow: boolean; spear: boolean; beast: boolean }
-/** What a company carries, read from the name of its soldiers. */
-export const armsOf = (what: string): Arms => ({ horse: /riders|knights/i.test(what), bow: /archers|wardens|outlaws/i.test(what), spear: /spearmen|militia|riders/i.test(what), beast: /bears|wolves|serpents|harpies/i.test(what) });
-
-/** A horse or a beast, seen from behind when it faces up the field and from the front when it faces down. */
-export function mount(x: number, y: number, up: boolean, n: number, wild = false) {
-  const coat = wild ? tone(V('door'), n % 2 ? 0 : 22) : tone(V('wood'), n % 3 ? -6 : 22), w = wild ? 3.4 : 2.7;
-  const head = <g key="h"><ellipse cx={f1(x)} cy={f1(y - (up ? 9.6 : 3) * S)} rx={(wild ? 2.3 : 1.7) * S} ry={2.3 * S} fill={coat} stroke={INK} stroke-width="0.8" />{wild && [-1, 1].map(a => <path key={a} d={`M${f1(x + a * 1.5 * S)},${f1(y - (up ? 11.4 : 4.8) * S)} l${f1(a * 1.3 * S)},${f1(-1.9 * S)} l${f1(-a * 0.2 * S)},${f1(2.2 * S)} Z`} fill={coat} stroke={INK} stroke-width="0.7" stroke-linejoin="round" />)}</g>;
-  return (
-    <g key="horse">
-      <ellipse cx={f1(x + 3)} cy={f1(y)} rx={(w + 2.7) * S} ry={2.4 * S} fill={V('shade')} opacity="0.22" />
-      {[-1.9, 1.9].map(a => <path key={a} d={`M${f1(x + a * S)},${f1(y - 2.6 * S)} V${f1(y)}`} stroke={INK} stroke-width="1.5" stroke-linecap="round" />)}
-      {up && head}
-      <rect x={f1(x - w * S)} y={f1(y - 8.4 * S)} width={2 * w * S} height={6.2 * S} rx={2.4 * S} fill={coat} stroke={INK} stroke-width="0.8" />
-      <path d={`M${f1(x)},${f1(y - 8.2 * S)} h${f1(0.3 * S)} a${2.4 * S},${2.4 * S} 0 0 1 ${2.4 * S},${2.4 * S} v${1.4 * S} a${2.4 * S},${2.4 * S} 0 0 1 ${-2.4 * S},${2.4 * S} h${f1(-0.3 * S)} Z`} fill={V('shade')} opacity="0.2" />
-      {!up && head}
-    </g>
-  );
+let sheet: HTMLImageElement | null = null, cloths: HTMLImageElement | null = null;
+/** Fetches the sheet of soldiers. True once it is there, and the picture can be laid. */
+export function useSoldiers(): boolean {
+  const [ready, set] = useState(!!sheet);
+  useEffect(() => {
+    if (ready) return;
+    let live = true;
+    Promise.all([picture('host'), picture('host-banner')]).then(([a, b]) => { sheet = a; cloths = b; if (live) set(!!a); });
+    return () => { live = false; };
+  }, []);
+  return ready;
 }
+
+const dressed = new Map<string, string>();
+/** One figure cut from the sheet, in this colour, by day or by night. */
+function dress(n: string, cloth: string, night: boolean): string {
+  const key = `${n} ${cloth} ${night}`, had = dressed.get(key); if (had) return had;
+  const [x, y, w, h] = CUTS.host[n], c = blank(w, h), k = c.getContext('2d')!, t = blank(w, h), d = t.getContext('2d')!;
+  k.drawImage(sheet!, x, y, w, h, 0, 0, w, h);
+  if (cloths) { d.drawImage(cloths, x, y, w, h, 0, 0, w, h); d.globalCompositeOperation = 'source-in'; d.fillStyle = cloth; d.fillRect(0, 0, w, h); k.globalCompositeOperation = 'multiply'; k.drawImage(t, 0, 0); }
+  if (night && n !== 'fire') { k.globalCompositeOperation = 'multiply'; k.fillStyle = '#5c6cae'; k.fillRect(0, 0, w, h); k.globalCompositeOperation = 'destination-in'; k.drawImage(sheet!, x, y, w, h, 0, 0, w, h); }
+  const url = c.toDataURL('image/webp', 0.9); dressed.set(key, url); return url;
+}
+
+/** How large the sheet is shown: a soldier stands about thirty points tall. */
+const SIZE = 0.3;
+/** One piece from the sheet with its foot at `x`, `y`. */
+export function piece(p: { key?: string | number; n: string; x: number; y: number; s?: number; cloth: string; night: boolean; cls?: string; style?: string }) {
+  const cut = CUTS.host?.[p.n]; if (!cut || !sheet) return null;
+  const s = SIZE * (p.s ?? 1) / (cut[6] ?? 1);
+  return <image key={p.key} class={p.cls} style={p.style} href={dress(p.n, p.cloth, p.night)} x={(p.x - cut[4] * s).toFixed(1)} y={(p.y - cut[5] * s).toFixed(1)} width={(cut[2] * s).toFixed(1)} height={(cut[3] * s).toFixed(1)} />;
+}
+
+const KIND = Object.fromEntries(Object.entries(TROOPS).map(([k, t]) => [t.name.toLowerCase(), k]));
+/** What a company is, whether or not its people are named before it: "riders" or "Marchfolk riders". */
+const kindOf = (what: string) => { const w = what.toLowerCase(); return KIND[w] || KIND[Object.keys(KIND).find(k => w.endsWith(' ' + k)) ?? ''] || 'guards'; };
+/** The few that have no picture of their own borrow a likeness, at their own size. */
+const LIKE: Record<string, [string, number]> = { giant: ['ogre', 1.7], wyvern: ['harpy', 2], drake: ['serpent', 2.4] };
+const BIG = /^(riders|knights|revenant|bear|serpent|troll|ogre|spider|harpy|giant|wyvern|drake)$/;
 
 /** A company in ranks about its own middle. `up` faces it up the picture, so its ranks fall away below. */
-export function ranks(p: { full: number; alive: number; glass: string; up: boolean; fight?: boolean; what: string }) {
-  const A = armsOf(p.what), cols = Math.min(6, p.full), rows = Math.ceil(p.full / 6), back = p.up ? 1 : -1, big = A.horse || A.beast, CW = big ? 22 : 19, RH = big ? 19 : 14, figs: [number, Kids][] = [];
+export function ranks(p: { full: number; alive: number; glass: string; up: boolean; night: boolean; fight?: boolean; what: string }) {
+  const kind = kindOf(p.what), [n, s] = LIKE[kind] || [kind, 1], big = BIG.test(kind);
+  const cols = Math.min(6, p.full), rows = Math.ceil(p.full / 6), back = p.up ? 1 : -1, CW = big ? 23 : 18, RH = big ? 21 : 15, figs: [number, ComponentChildren][] = [];
   for (let i = 0; i < p.full; i++) {
-    const r = Math.floor(i / 6), k = i % 6, x = (k - (cols - 1) / 2) * CW, y = back * r * RH, [wx, wy] = J.world(x, y);
-    figs.push([y + k * 0.01, i >= p.alive
-      ? <ellipse key={i} cx={f1(x)} cy={f1(y - 1)} rx="6.4" ry="2.8" fill={p.glass} stroke={INK} stroke-width="0.6" opacity="0.42" />
-      : A.beast ? <g key={i} class={p.fight ? 'bob' : undefined} style={`animation-delay:${-((i * 0.41) % 1.6)}s`}>{mount(x, y, p.up, i, true)}</g>
-        : (
-          <g key={i}>
-            {A.horse && mount(x, y, p.up, i)}
-            {J.man('m', wx, wy, p.glass, { spear: A.spear, z: A.horse ? 6.6 : 0, s: A.horse ? 0.92 : 1, bob: p.fight, n: i })}
-            {A.bow && <path d={`M${f1(x + 4.6 * S)},${f1(y - 10.5 * S)} q${4.2 * S},${4.4 * S} 0,${8.8 * S}`} fill="none" stroke={INK} stroke-width="1.2" />}
-          </g>)]);
+    const r = Math.floor(i / 6), k = i % 6, x = (k - (cols - 1) / 2) * CW + (r % 2 ? 3 : -3), y = back * r * RH + (k % 2) * 1.5;
+    figs.push([y + k * 0.01, i >= p.alive ? piece({ key: i, n: 'fallen', x, y, s: 0.72, cloth: p.glass, night: p.night })
+      : piece({ key: i, n: `${n}-${p.up ? 'b' : 'f'}`, x, y, s, cloth: p.glass, night: p.night, cls: p.fight ? 'bob' : undefined, style: p.fight ? `animation-delay:${-((i * 0.41) % 1.6)}s` : undefined })]);
   }
-  return { figs: figs.sort((a, b) => a[0] - b[0]).map(x => x[1]), rows, cols, CW, RH, tall: (big ? 34 : 26), width: cols * CW };
+  return { figs: figs.sort((a, b) => a[0] - b[0]).map(x => x[1]), rows, cols, CW, RH, tall: (big ? 40 : 30) * s, width: cols * CW };
 }
 
-/** A wall seen face on, across the picture: its foot at `y`, a gate in the middle, towers at the ends if it is of stone. */
-export function rampart(G: ReturnType<typeof makeIso>, x0: number, len: number, y: number, lv: number, flag: string) {
-  const hW = (9 + lv * 3.4) * S, stoneW = lv >= 2, wc = stoneW ? V('stone') : tone(V('wood'), 8), mid = x0 + len / 2;
-  return (
-    <g>
-      <rect x={x0 - 6} y={y - 3} width={len + 12} height="9" rx="4" fill={V('shade')} opacity="0.22" />
-      <rect x={x0} y={y - hW - 9} width={len} height="9" fill={tone(wc, 24)} stroke={INK} stroke-width="0.8" />
-      <rect x={x0} y={y - hW} width={len} height={hW} fill={tone(wc, -4)} stroke={INK} stroke-width="0.8" />
-      {stoneW
-        ? <>{Array.from({ length: Math.floor(hW / 7) }, (_, i) => <path key={'c' + i} d={`M${x0},${f1(y - (i + 1) * 7)} h${len}`} stroke={INK} stroke-width="0.7" opacity="0.2" />)}{Array.from({ length: Math.floor(len / 17) }, (_, i) => <rect key={'m' + i} x={x0 + 3 + i * 17} y={y - hW - 6} width="9" height="6" fill={tone(wc, 6)} stroke={INK} stroke-width="0.8" />)}</>
-        : Array.from({ length: Math.floor(len / 9) }, (_, i) => <path key={'p' + i} d={`M${x0 + 9 + i * 9},${f1(y - hW)} V${y}`} stroke={INK} stroke-width="0.7" opacity="0.28" />)}
-      {stoneW && [x0 - 4, x0 + len + 4].map(x => { const [wx, wy] = G.world(x, y + 6); return G.tower('t' + x, wx - 13, wy - 13, 26, hW + 16, V('stone')); })}
-      <rect x={mid - 34} y={y - hW - 20} width="68" height={hW + 24} fill={tone(wc, -4)} stroke={INK} stroke-width="0.8" />
-      <rect x={mid - 34} y={y - hW - 30} width="68" height="10" fill={tone(wc, 24)} stroke={INK} stroke-width="0.8" />
-      {stoneW && [0, 1, 2, 3].map(i => <rect key={'g' + i} x={mid - 31 + i * 17.6} y={y - hW - 27} width="9.5" height="7" fill={tone(wc, 6)} stroke={INK} stroke-width="0.8" />)}
-      <path d={`M${mid - 15},${y + 4} v${f1(-hW * 0.62)} a15,15 0 0 1 30,0 v${f1(hW * 0.62)} Z`} fill={V('door')} stroke={INK} stroke-width="0.8" />
-      {[-28, 28].map(dx => { const [wx, wy] = G.world(mid + dx, y - hW - 25); return G.flag('f' + dx, wx, wy, 0, 22, flag); })}
-    </g>
-  );
+/** A town's wall seen face on, across the picture, with its foot at `y` and the gate in the middle. */
+export const rampart = (p: { x: number; y: number; len: number; lv: number; cloth: string; night: boolean }) => {
+  const n = p.lv < 2 ? 'wall1' : p.lv < 4 ? 'wall2' : 'wall3', cut = CUTS.host?.[n]; if (!cut) return null;
+  return piece({ n, x: p.x, y: p.y, s: p.len / (cut[2] * SIZE / (cut[6] ?? 1)), cloth: p.cloth, night: p.night });
+};
+
+const FIELD: Record<string, string> = { hills: 'plains', deep: 'forest' };
+/** The picture of the open ground in a province, by its land and the season. */
+function groundOf(g: Game, x: number, y: number): string | undefined {
+  const t = g.map[y * g.w + x]?.t ?? 'plains', sea = isWinter(g) ? 'winter' : 'summer', n = [`field-${t}-${sea}`, `field-${FIELD[t]}-${sea}`, `field-plains-${sea}`, 'field-plains-summer'].find(k => ART[k]);
+  return n && ART[n];
 }
+/** The open ground a host stands on, filling whatever lies behind the picture. */
+export const Field = (p: { g: Game; x: number; y: number }) => <img class="ground under" src={groundOf(p.g, p.x, p.y)} alt="" draggable={false} decoding="async" />;

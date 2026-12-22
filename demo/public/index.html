@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Lewilyn practice table</title>
+<meta name="claude:search" content="A playable month of The Realm of Lewilyn, a turn-based strategy game, with an assistant in a chat beside it. The chat talks the month through and turns the game screen, lays out plans as cards, and writes the orders you agree on. Left a chat pane, right the game with its map, people and castle.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<nav id="tabs"><button type="button" id="tab-chat" aria-pressed="true">Chat</button><button type="button" id="tab-game" aria-pressed="false">Game<i hidden></i></button></nav>
+<section id="chat" aria-label="Your assistant">
+  <header><h1>Your assistant</h1><span id="who"></span><button type="button" id="fresh">Start over</button></header>
+  <div id="log" aria-live="polite"></div>
+  <div id="chips"></div>
+  <form id="say"><textarea id="words" rows="1" placeholder="Say something to your assistant" aria-label="Say something to your assistant"></textarea><button type="submit" id="send" aria-label="Send"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>
+</section>
+<iframe id="game" src="game.html" title="The game"></iframe>
+<script src="script.js"></script>
+<script src="chat.js"></script>
+</body>
+</html>

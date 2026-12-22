@@ -1,5 +1,5 @@
 import type { Entry, Ev, Game, Position, Report } from '../engine';
-import { fightsIn, type Fight } from './Battle';
+import { fightsIn, type Fight } from './fights';
 
 // A month's report, sorted into stops for the tour: the purse, each battle, each force, each holding, the people,
 // what the watchers saw, and the tidings. Every number and line here is read from the report itself, so the tour
@@ -16,8 +16,7 @@ export type Slide = Base & (
   | { k: 'holding'; id: number; row: Row; prev?: Row; lines: Line[]; made: { what: string; n: number }[]; eaten: number; grew: number; work: { what: string; pct: number } | null; labour: number; at: [number, number] | null }
   | { k: 'people'; folk: { id: number; row: Row; lines: Line[] }[]; lines: Line[] }
   | { k: 'watch'; rows: Row[]; marches: number[][][]; marks: Ev[] }
-  | { k: 'news'; cries: Line[]; standing: Row[] }
-  | { k: 'end' });
+  | { k: 'news'; cries: Line[]; standing: Row[] });
 
 /** A report's words without the clerks' marks: no "(F12)" after a name, no unseen mark before a province. */
 export const plain = (t: string) => t.replace(/ \((?:F|C)\d+\)/g, '').replace(/⁠/g, '');
@@ -32,6 +31,20 @@ function table(es: Entry[], first: string): Row[] {
 }
 const worst = (ls: Line[]): Base['tone'] => (ls.some(l => l.tone === 'bad') ? 'bad' : ls.some(l => l.tone === 'good') ? 'good' : undefined);
 const line = (e: { t: string; tone?: Line['tone'] }): Line => ({ t: plain(e.t), tone: e.tone });
+
+const DEED = /^The heralds record that (.+) of (House .+) has earned the deed (.+?)(, and close its roll)?\.$/;
+/** The heralds cry every name alone. People of one house who earned the same deed are told in one breath. */
+function together(cries: Line[]): Line[] {
+  const out: Line[] = [], seen = new Map<string, { at: number; names: string[]; house: string; deed: string }>();
+  for (const l of cries) {
+    const m = DEED.exec(l.t); if (!m) { out.push(l); continue; }
+    const had = seen.get(`${m[2]}|${m[3]}`);
+    if (!had) { seen.set(`${m[2]}|${m[3]}`, { at: out.length, names: [m[1]], house: m[2], deed: m[3] }); out.push(l); continue; }
+    had.names.push(m[1]);
+    out[had.at] = { ...l, t: `${had.names.slice(0, -1).join(', ')} and ${had.names[had.names.length - 1]} of ${had.house} earned the deed ${had.deed}.` };
+  }
+  return out;
+}
 
 /** The stops of the tour through one report. `prev` is the report before it, for what changed. */
 export function slidesOf(g: Game, P: Position, r: Report, prev?: Report): Slide[] {
@@ -85,7 +98,7 @@ export function slidesOf(g: Game, P: Position, r: Report, prev?: Report): Slide[
   const folk = crows.map(row => { const id = idIn(row.Character, 'C'), mine = [...charLines, ...deedLines].filter(e => e.ref === `C${id}` || e.t.includes(`(C${id})`)); mine.forEach(e => used.add(e)); return { id, row, lines: mine.map(line) }; });
   const strayChar = [...charLines, ...deedLines].filter(e => !used.has(e)).map(line);
   const peopleLines = [...strayChar, ...strayForce, ...strayHold];
-  if (folk.length || peopleLines.length) out.push({ k: 'people', key: 'people', folk, lines: peopleLines, title: 'Your people', kicker: `What each of them did in ${month}`, tone: worst([...folk.flatMap(x => x.lines), ...peopleLines]) });
+  if (folk.some(x => x.lines.length) || peopleLines.length) out.push({ k: 'people', key: 'people', folk, lines: peopleLines, title: 'Your people', kicker: `What each of them did in ${month}`, tone: worst([...folk.flatMap(x => x.lines), ...peopleLines]) });
 
   // ---- what the watchers saw
   const seen = table(sec(r, 'sightings'), 'Force'), foreign = evs.filter(e => e.k === 'march' && !e.own) as Extract<Ev, { k: 'march' }>[];
@@ -93,9 +106,7 @@ export function slidesOf(g: Game, P: Position, r: Report, prev?: Report): Slide[
 
   // ---- tidings, contests, the reckoning
   const cries = [...paras(sec(r, 'reckoning')), ...paras(sec(r, 'tidings')), ...paras(sec(r, 'contests'))].map(line);
-  if (cries.length) out.push({ k: 'news', key: 'news', cries, standing: table(sec(r, 'council'), 'Faction'), title: 'Tidings', kicker: 'What the heralds cry', tone: cries.some(c => /^WAR\./.test(c.t)) ? 'bad' : 'info' });
-
-  out.push({ k: 'end', key: 'end', title: first ? 'Your first month' : 'Now, your orders', kicker: 'What needs you' });
+  if (cries.length) out.push({ k: 'news', key: 'news', cries: together(cries), standing: table(sec(r, 'council'), 'Faction'), title: 'Tidings', kicker: 'What the heralds cry', tone: cries.some(c => /^WAR\./.test(c.t)) ? 'bad' : 'info' });
   return out;
 }
 

@@ -32,3 +32,9 @@ export function ModeSwitch() {
   );
   return <span class="mode noprint" role="group" aria-label="Day or night">{b('light', 'Day')}{b('dark', 'Night')}</span>;
 }
+/** Whether it is night in the window, for a picture that has to be painted differently then. */
+export function useDark(): boolean {
+  const now = () => document.documentElement.dataset.theme === 'dark', [d, setD] = useState(now);
+  useEffect(() => { const o = new MutationObserver(() => setD(now())); o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] }); return () => o.disconnect(); }, []);
+  return d;
+}
