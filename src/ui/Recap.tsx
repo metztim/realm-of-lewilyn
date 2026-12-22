@@ -2,8 +2,8 @@ import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { fmt, type Character, type Ev } from '../engine';
 import { Btn, useUI } from './ctx';
-import { Shield, glassOf, lookOf } from './art';
-import { Bust } from './figure';
+import { Shield, glassOf } from './art';
+import { Face } from './paint';
 import { ICONS, Icon } from './Act';
 import { Fact } from './Parts';
 import { Picture, TRADE_ICON } from './Town';
@@ -216,7 +216,7 @@ function People(p: { s: Of<'people'>; latest: boolean }) {
             const wounds = parseInt(String(x.row.Wounds), 10) || 0, tone = x.lines.some(l => l.tone === 'bad') ? 't-bad' : x.lines.some(l => l.tone === 'good') ? 't-good' : '';
             const body = (
               <>
-                <span class="fc-face">{c ? <Bust look={lookOf(g, c)} size={76} /> : <Icon name="people" size={76} />}</span>
+                <span class="fc-face">{c ? <Face c={c} g={g} size={76} /> : <Icon name="people" size={76} />}</span>
                 <span class="fc-name"><b>{name}</b></span>
                 {x.lines.map((l, i) => <span class={`fc-say ${l.tone ? `t-${l.tone}` : ''}`} key={i}>{l.t.startsWith(name) ? l.t.slice(name.length).trim().replace(/^./, ch => ch.toUpperCase()) : l.t}</span>)}
                 {!x.lines.length && /CAPTIVE/.test(String(x.row.Standing)) && <span class="fc-say none">Held captive.</span>}

@@ -1,0 +1,49 @@
+"""Cuts the painted pictures down to what the game ships: small WebP files. export.py LAB REPO"""
+import sys, os, glob, json; from PIL import Image; import numpy as np, cv2
+LAB, ART = sys.argv[1], sys.argv[2] + '/src/art'
+only = sys.argv[3:] or ['people', 'town', 'land', 'rooms']
+fresh = lambda src, dst: not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src)
+def mask(a, path, q=60): z = np.zeros((*a.shape, 4), np.uint8); z[..., 3] = a; Image.fromarray(z).save(path, 'WEBP', quality=1, alpha_quality=q, method=6)
+def rd(p): im = cv2.imread(p, -1); return cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA if im.ndim == 3 and im.shape[2] == 4 else cv2.COLOR_BGR2RGB) if im.ndim == 3 else im
+def grade(im, sea):
+    # the renders come out dim, as film does; this opens them up to the brightness of a clear afternoon
+    g, sat, con = (.7, 1.25, .35) if sea == 'summer' else (.8, 1.15, .25); x = (im[..., :3].astype(np.float32) / 255) ** g; l = (x @ np.array([.3, .59, .11], np.float32))[..., None]; x = np.clip(l + (x - l) * sat, 0, 1); x += (x * x * (3 - 2 * x) - x) * con
+    o = im.copy(); o[..., :3] = (np.clip(x, 0, 1) * 255 + .5).astype(np.uint8); return o
+if 'people' in only:
+    for p in sorted(glob.glob(f'{LAB}/full/*.txt')):
+        n = os.path.basename(p)[:-4]; src = f'{LAB}/full/{n}.png'
+        if not fresh(src, f'{ART}/faces/{n}-m.webp'): continue
+        im, m = rd(src), rd(f'{LAB}/full/{n}-m.png'); m = m if m.ndim == 2 else m[..., 0]; m = (m.astype(np.float32) * (im[..., 3] / 255.)).astype(np.uint8); H, W = im.shape[:2]; h = 940; w = round(W * h / H)
+        Image.fromarray(cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA)).save(f'{ART}/people/{n}.webp', 'WEBP', quality=80, alpha_quality=70, method=6); mask(cv2.resize(m, (w // 2, h // 2), interpolation=cv2.INTER_AREA), f'{ART}/people/{n}-m.webp')
+        x, y = (float(q) for q in open(p).read().split()[:2]); r = int(H * .155); cx, cy = int(x * W), int(y * H + r * .12); pad = lambda a: cv2.copyMakeBorder(a, r, r, r, r, cv2.BORDER_CONSTANT, value=(0, 0, 0, 0)); c = pad(im)[cy:cy + 2 * r, cx:cx + 2 * r]; cm = pad(m)[cy:cy + 2 * r, cx:cx + 2 * r]; S = 150
+        Image.fromarray(cv2.resize(c, (S, S), interpolation=cv2.INTER_AREA)).save(f'{ART}/faces/{n}.webp', 'WEBP', quality=82, alpha_quality=70, method=6); mask(cv2.resize(cm, (S // 2, S // 2), interpolation=cv2.INTER_AREA), f'{ART}/faces/{n}-m.webp')
+if 'town' in only:
+    # every building of a season on one sheet, with the banners' cloth and the lit windows on two more
+    for sea in ('summer', 'winter'):
+        N = sorted(os.path.basename(p)[:-4] for p in glob.glob(f'{LAB}/town-{sea}/*.txt')); N = [n for n in N if not n.startswith('ring')]; ims = {n: rd(f'{LAB}/town-{sea}/{n}.png') for n in N}; order = sorted(N, key=lambda n: -ims[n].shape[0]); X = Y = row = 0; WW = 2048; pos = {}
+        for n in order:
+            h, w = ims[n].shape[:2]
+            if X + w + 2 > WW: X, Y, row = 0, Y + row + 2, 0
+            pos[n] = (X, Y, w, h); X += w + 2; row = max(row, h)
+        HH = Y + row; sheet, ban, lit = np.zeros((HH, WW, 4), np.uint8), np.zeros((HH, WW), np.uint8), np.zeros((HH, WW), np.uint8); at = {}
+        for n in N: x, y, w, h = pos[n]; m = cv2.imread(f'{LAB}/town-{sea}/{n}-m.png'); sheet[y:y + h, x:x + w] = ims[n]; ban[y:y + h, x:x + w] = m[..., 0]; lit[y:y + h, x:x + w] = m[..., 1]; ax, ay = (float(q) for q in open(f'{LAB}/town-{sea}/{n}.txt').read().split()); at[n] = [x, y, w, h, round(ax), round(ay)]
+        Image.fromarray(grade(sheet, sea)).save(f'{ART}/town/{sea}.webp', 'WEBP', quality=82, alpha_quality=75, method=6); mask(ban, f'{ART}/town/{sea}-banner.webp', 60); mask(lit, f'{ART}/town/{sea}-lit.webp', 50); json.dump(at, open(f'{ART}/town/{sea}.json', 'w'), separators=(',', ':'))
+        for p in sorted(glob.glob(f'{LAB}/town-{sea}/ring*.txt')):
+            n = os.path.basename(p)[:-4]; Image.fromarray(grade(rd(p[:-4] + '.png'), sea)).save(f'{ART}/town/{sea}-{n}.webp', 'WEBP', quality=80, alpha_quality=70, method=6); m = cv2.imread(p[:-4] + '-m.png'); mask(m[..., 0], f'{ART}/town/{sea}-{n}-banner.webp', 40)
+        J = {os.path.basename(p)[:-4]: [round(float(q)) for q in open(p).read().split()] for p in glob.glob(f'{LAB}/town-{sea}/ring*.txt')}; json.dump(J, open(f'{ART}/town/{sea}-rings.json', 'w'), separators=(',', ':'))
+if 'land' in only:
+    for p in sorted(glob.glob(f'{LAB}/land/*.png')):
+        n = os.path.basename(p)[:-4]
+        if n.endswith('-raw') or not fresh(p, f'{ART}/land/{n}.webp'): continue
+        im = grade(rd(p), 'winter' if 'winter' in n else 'summer'); Image.fromarray(im).save(f'{ART}/land/{n}.webp', 'WEBP', quality=74, alpha_quality=60, method=6)
+if 'rooms' in only:
+    sys.path.insert(0, '/home/user/studio'); import brush
+    for n in ('hall', 'camp', 'cell'):
+        src = f'{LAB}/scenes-full/{n}.png'
+        if not os.path.exists(src): src = f'{LAB}/scenes/{n}.png'
+        if not os.path.exists(src): continue
+        im = rd(src)[..., :3]; m = rd(src[:-4] + '-m.png'); m = m if m.ndim == 2 else m[..., 0]; s = 1800 / im.shape[1]; im = cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC if s > 1 else cv2.INTER_AREA).astype(np.float32) / 255; m = cv2.resize(m, (im.shape[1], im.shape[0]))
+        # loosely painted, so that whoever stands in front is what the eye goes to
+        P = brush.paint(im, ((22, 8, .7, 0), (13, 4.6, .66, .016), (7, 2.6, .62, .03)), None, 9, relief=.07, base=brush.sm(im, 5)); P = P * .8 + im * .2
+        Image.fromarray((np.clip(P, 0, 1) * 255).astype(np.uint8)).save(f'{ART}/rooms/{n}.webp', 'WEBP', quality=78, method=6); mask(cv2.resize(cv2.GaussianBlur(m, (0, 0), 1.6), (900, m.shape[0] * 900 // m.shape[1])), f'{ART}/rooms/{n}-m.webp', 50)
+for d in ('people', 'faces', 'town', 'land', 'rooms'): fs = glob.glob(f'{ART}/{d}/*'); print(d, len(fs), sum(os.path.getsize(f) for f in fs) // 1024, 'KB')

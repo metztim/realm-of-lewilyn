@@ -36,6 +36,7 @@ import { useLocalLink } from './link';
 import { aheadOf } from './ahead';
 import './game.css';
 import './table.css';
+import './paint.css';
 
 // ------------------------------------------------------------------ the desk
 

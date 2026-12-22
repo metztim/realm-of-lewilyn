@@ -4,7 +4,8 @@ import {
   type Character, type Force, type Skill, type Troop,
 } from '../engine';
 import { Btn, useNarrow, useUI, walk } from './ctx';
-import { Seal, glassOf } from './art';
+import { glassOf } from './art';
+import { Face } from './paint';
 import { INK, V, hash, makeIso, tone } from './iso';
 import { J, S, rampart, ranks } from './troops';
 import { Actions, Icon, Stepper } from './Act';
@@ -32,7 +33,7 @@ const slotOf = (ui: ReturnType<typeof useUI>, c: Character) => { const o = ui.P.
 /** The line-up in small, for the panel of a holding's barracks. */
 export function Formation(p: { f: Force }) {
   const ui = useUI(), { g } = ui, f = p.f, cs = charsIn(g, f.id), glass = glassOf(g.pos[f.pos]?.faction ?? 0), per = perOf(f);
-  const token = (c: Character) => <button type="button" key={c.id} class="token" onClick={() => ui.open({ k: 'char', id: c.id })} title={c.name}><Seal c={c} g={g} size={22} /><span><b>{c.name}</b></span></button>;
+  const token = (c: Character) => <button type="button" key={c.id} class="token" onClick={() => ui.open({ k: 'char', id: c.id })} title={c.name}><Face c={c} g={g} size={22} /><span><b>{c.name}</b></span></button>;
   const slot = (i: number) => {
     const t = f.slots[i], lead = cs.filter(c => slotOf(ui, c) === i + 1);
     return (
@@ -121,7 +122,7 @@ function Muster(p: { f: Force }) {
       onDragStart={(e: DragEvent) => { e.dataTransfer?.setData('text/plain', String(c.id)); setHeld(c.id); }} onDragEnd={() => { setHeld(null); setOver(null); }}
       onClick={() => { if (mine && c.pos === P.id) setHeld(held === c.id ? null : c.id); else ui.open({ k: 'char', id: c.id }); }}
       title={mine ? `${c.name}: drag onto the field, or click and then click where they should stand` : c.name}>
-      <Seal c={c} g={g} size={28} /><span><b>{c.name}</b><i>{place(c)}</i></span>
+      <Face c={c} g={g} size={28} /><span><b>{c.name}</b><i>{place(c)}</i></span>
     </button>
   );
   return (
@@ -231,7 +232,7 @@ export function ArmyScene(p: { id: number }) {
             <div class="share"><div class="share-n"><b>{retreat}%</b><span>of its strength lost</span></div><div class="share-ctl"><input type="range" min={10} max={90} step={5} value={retreat} disabled={ui.locked} aria-label="Losses at which the force withdraws" onInput={e => ui.give('B8', f.id, { pct: +(e.target as HTMLInputElement).value }, '')} /></div></div>
           </>
         )}
-        {cs.length > 0 && <><h4>Its people</h4><div class="folk">{cs.map(c => <button type="button" key={c.id} class="person" onClick={() => ui.open({ k: 'char', id: c.id })}><Seal c={c} g={g} size={30} /><span><b>{c.name}</b><i>{c.role} · {actsOf(c) - plannedActs(P, c)} of {actsOf(c)} actions free</i></span></button>)}</div></>}
+        {cs.length > 0 && <><h4>Its people</h4><div class="folk">{cs.map(c => <button type="button" key={c.id} class="person" onClick={() => ui.open({ k: 'char', id: c.id })}><Face c={c} g={g} size={30} /><span><b>{c.name}</b><i>{c.role} · {actsOf(c) - plannedActs(P, c)} of {actsOf(c)} actions free</i></span></button>)}</div></>}
         {caps.length > 0 && <p class="plaque-note">Held captive here: {caps.map(c => c.name).join(', ')}.</p>}
         <h4>{field ? 'Baggage' : 'In store'}</h4>
         <div class="store">{Object.entries(f.stock).filter(([, x]) => x > 0).map(([k, x]) => <span key={k}><b>{fmt(x)}</b> {label(k).toLowerCase()}</span>)}{Object.keys(f.wares).length > 0 && <span><b>{fmt(Object.values(f.wares).reduce((s, x) => s + x, 0))}</b> wares</span>}{!Object.keys(f.stock).length && <span class="muted">Nothing.</span>}</div>

@@ -1,7 +1,6 @@
 import { SPECS, charsIn, forcesAt, ownForces, type Character, type Force, type Order } from '../engine';
 import { useUI } from './ctx';
-import { lookOf } from './art';
-import { Bust } from './figure';
+import { Face } from './paint';
 import { ICON_OF, Icon } from './Act';
 import { actsOf, tell } from './counsel';
 
@@ -22,7 +21,7 @@ function Person(p: { c: Character }) {
   const pick = () => { ui.setGhost([]); ui.setPerson(on ? null : c.id); };
   return (
     <div class={`folkcard ${on ? 'on' : ''} ${ok ? '' : 'held'}`}>
-      <button type="button" class="fk-face" title={`Open ${c.name}`} onClick={() => ui.open({ k: 'char', id: c.id })}><Bust look={lookOf(g, c)} size={74} /></button>
+      <button type="button" class="fk-face" title={`Open ${c.name}`} onClick={() => ui.open({ k: 'char', id: c.id })}><Face c={c} g={g} size={74} /></button>
       <b class="fk-name">{c.name}</b>
       {c.wounds > 0 && <span class="fk-wound" title={`Wounds: ${Math.round(c.wounds)} in a hundred`}><i style={{ width: `${Math.min(100, c.wounds)}%` }} /></span>}
       <div class="fk-slots">

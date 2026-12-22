@@ -1,7 +1,6 @@
 import { fmt, ownChars, ownForces, soldiers } from '../engine';
 import { useUI } from './ctx';
-import { lookOf } from './art';
-import { Bust } from './figure';
+import { Face } from './paint';
 import { Icon } from './Act';
 import { actsOf, alarms, marchOf, milOf, plannedActs } from './counsel';
 
@@ -35,7 +34,7 @@ export function Rail() {
       <span class="rail-rule" />
       {chars.map(c => { const all = actsOf(c), used = plannedActs(P, c); return (
         <button type="button" key={c.id} class={`rail-item ${at('char', c.id) ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'char', id: c.id }))} title={c.state === 'ok' ? `${c.name}, ${c.role}: ${all - used} of ${all} actions free` : `${c.name} is held captive`}>
-          <Bust look={lookOf(g, c)} size={40} /><b>{first(c.name)}</b>
+          <Face c={c} g={g} size={40} /><b>{first(c.name)}</b>
           <span class="candles small">{Array.from({ length: all }, (_, i) => <i key={i} class={i < used ? 'spent' : ''} />)}</span>
         </button>); })}
     </nav>

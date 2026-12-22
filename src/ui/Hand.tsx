@@ -2,8 +2,7 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { fmt, type Order } from '../engine';
 import type { Mark } from '../net/table';
 import { Btn, useUI, type UI } from './ctx';
-import { lookOf } from './art';
-import { Bust } from './figure';
+import { Face as Portrait } from './paint';
 import { ICON_OF, Icon } from './Act';
 import { chapterOf, fillIn, marksFor, openIn, plansFrom, questionOf, takePlan } from './agenda';
 import { pickOf, type Matter, type Option } from './advisors';
@@ -49,7 +48,7 @@ export function Marks(p: { marks: Mark[] }) {
 }
 export function Face(p: { who: number; size: number }) {
   const { g } = useUI(), c = g.chars[p.who];
-  return c ? <Bust look={lookOf(g, c)} size={p.size} title={c.name} /> : <Icon name="scroll" size={p.size} />;
+  return c ? <Portrait c={c} g={g} size={p.size} title={c.name} /> : <Icon name="scroll" size={p.size} />;
 }
 
 const SHOWN = 3;
