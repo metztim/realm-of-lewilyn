@@ -59,6 +59,11 @@ function askerOf(ui: UI, d: Deck): number {
   const f = g.forces[u]; if (f) return (f.type === 'field' ? commander(g, f) || ui.seats.host : ui.seats.land)?.id || 0;
   return d.cards.find(c => c.pick)?.who || d.cards[0]?.who || 0;
 }
+/** A card carries the face of the one it is for, so its title begins with the deed. */
+function deedOf(ui: UI, d: Deck, c: Card): string {
+  const { g } = ui, u = d.m?.unit ?? 0, of = g.chars[u] || g.forces[u]; if (!of || d.theirs) return c.name;
+  const names = [of.name, of.name.split(' ')[0]], n = names.find(n => c.name.startsWith(n + ' ')), t = n ? c.name.slice(n.length + 1) : c.name; return t[0].toUpperCase() + t.slice(1);
+}
 /** How many actions a plan takes of those who carry it out. */
 const costOf = (orders: Order[]) => orders.reduce((n, o) => n + (SPECS[o.code]?.acts || 0), 0);
 
@@ -93,11 +98,13 @@ export function Hand(p: { voice: Said | null; onGone: () => void }) {
   const chapter = d?.m ? chapterOf(d.m) : ui.chapter, open = !d || d.theirs ? 0 : openIn(ui.ms, chapter).length;
   const asAdvised = () => { const before = P.orders.map(o => ({ ...o, p: { ...o.p } })); let n = 0; ui.act(g => { n = fillIn(g, g.pos[g.player], ui.plan, chapter).length; }); ui.say(`${role.They} gave ${n} ${n === 1 ? 'order' : 'orders'}.`, () => ui.act(g => { g.pos[g.player].orders = before; })); };
   if (!up && !v) return on ? <div class="hand down noprint"><button type="button" class="hand-tab" onClick={() => setPut({ ...put, [key]: true })}><Icon name="talk" flat size={15} /><span>{d!.ask}</span></button></div> : null;
-  const who = v ? v.who : askerOf(ui, d!), c = g.chars[who], text = v ? v.text : d!.ask;
+  const who = v ? v.who : askerOf(ui, d!), c = g.chars[who], own = !v && !d!.theirs && !!c && d!.m?.unit === c.id && d!.m.key.startsWith('do'), text = v ? v.text : own ? 'What would you have me do this month?' : d!.ask;
+  // whoever fills the stage is not drawn a second time beside the cards
+  const there = ui.scene.k === 'char' && ui.scene.id === who;
   return (
     <section class={`hand noprint ${up ? 'up' : 'aside'}`} aria-label={up ? 'Choices on the table' : 'Said at the table'}>
-      <div class="hand-in">
-        <button type="button" key={`b${who}`} class="talk-bust" disabled={!c} title={c ? `${c.name}, ${c.role}` : undefined} onClick={() => c && ui.open({ k: 'char', id: c.id })}>{c ? <Likeness c={c} g={g} /> : <Icon name="scroll" size={76} />}</button>
+      <div class={`hand-in ${there ? 'there' : ''}`}>
+        {!there && <button type="button" key={`b${who}`} class="talk-bust" disabled={!c} title={c ? `${c.name}, ${c.role}` : undefined} onClick={() => c && ui.open({ k: 'char', id: c.id })}>{c ? <Likeness c={c} g={g} /> : <Icon name="scroll" size={76} />}</button>}
         <div class={`talk ${v ? 'said' : ''}`} key={v ? v.n : d!.id} aria-live="polite">
           {c && <b class="talk-n">{c.name}</b>}
           <p class={text.length > 150 ? 'long' : ''}>{text}</p>
@@ -106,14 +113,14 @@ export function Hand(p: { voice: Said | null; onGone: () => void }) {
         </div>
         {up && <div class="cardrow">
           {cards.map(c => {
-            const on = lifted === c.key, has = taken === c.key, cost = costOf(c.orders), art = planArt(g, c.orders);
+            const on = lifted === c.key, has = taken === c.key, cost = costOf(c.orders), art = planArt(g, c.orders), deed = deedOf(ui, d!, c);
             return (
               <div key={c.key} class={`plancard ${on ? 'up' : ''} ${has ? 'taken' : ''} ${taken && !has ? 'past' : ''} ${c.bold ? 'bold' : ''}`}>
                 <button type="button" class="plan-face" aria-pressed={on} onClick={() => lift(c)}>
                   <span class="plan-art" style={art ? `background-image:url(${art})` : ''}><Marks marks={c.marks} /></span>
                   <span class="plan-who"><Face who={c.who} size={38} /></span>
                   {cost > 0 && <span class="flames" title={cost === 1 ? 'Takes one action' : `Takes ${fmt(cost)} actions`}>{Array.from({ length: Math.min(4, cost) }, (_, i) => <i key={i} />)}</span>}
-                  <b class={`plan-t ${c.name.length > 46 ? 'long' : ''}`}>{c.name}</b>
+                  <b class={`plan-t ${deed.length > 40 ? 'long' : ''}`}>{deed}</b>
                   {has ? <span class="plan-s good" title="Taken"><Icon name="check" flat size={15} /></span> : c.bold ? <span class="plan-s bad" title="A venture: nobody orders this for you"><Icon name="sword" flat size={15} /></span> : c.pick ? <span class="plan-s" title={`What ${role.they} would do`}><Icon name="star" flat size={15} /></span> : null}
                 </button>
                 {on && !has && <Btn small kind="seal" onClick={() => take(c)}>{taken ? 'Take this one' : 'Do it'}</Btn>}

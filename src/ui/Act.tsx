@@ -6,6 +6,7 @@ import { actsOf, milOf, ordersOf, plannedActs, tell } from './counsel';
 import { Field } from './Orders';
 import { blocked, settle } from './rules';
 import { advised } from './advisors';
+import { cardArt } from './cards';
 
 // Orders as things to click: a card for every order a character, force, or holding can give where it stands,
 // and, for an order that needs particulars, pickers in place of a form.
@@ -121,7 +122,7 @@ export const LOC_GROUPS: Group[] = [
   { title: 'Market', codes: ['K1', 'K2', 'K3'] },
 ];
 export const HOUSE_GROUPS: Group[] = [
-  { title: 'The council and the other houses', codes: ['B12', 'B13'] },
+  { title: 'The other houses', codes: ['B12', 'B13'] },
   { title: 'Captives', codes: ['B14', 'B15', 'B16'] },
   { title: 'Contests', codes: ['B19', 'B20'] },
 ];
@@ -137,12 +138,11 @@ export function Actions(p: { who: number; groups?: Group[]; only?: string[]; tit
     if (plain(s)) { ui.give(s.code, p.who, settle(g, { uid: 0, code: s.code, who: p.who, p: {} }).p); return; }
     ui.setEditing(null); ui.setPick(null); ui.setDraft(settle(g, { uid: 0, code: s.code, who: p.who, p: {} }));
   };
-  const body = groups.flatMap(gr => gr.codes.map(c => SPECS[c]).filter(s => s && fits(s, kind) && (!p.only || p.only.includes(s.code))).filter(s => { const why = blocked(ui, s, p.who); if (why) off.push([s, why]); return !why; }))
-    .map(s => <ActCard key={s.code} s={s} who={p.who} onPick={() => pickUp(s)} />);
+  const body = groups.map(gr => ({ title: gr.title, list: gr.codes.map(c => SPECS[c]).filter(s => s && fits(s, kind) && (!p.only || p.only.includes(s.code))).filter(s => { const why = blocked(ui, s, p.who); if (why) off.push([s, why]); return !why; }) })).filter(gr => gr.list.length);
   return (
     <div class="actions-of">
       {p.title && <h3>{p.title}</h3>}
-      {body.length > 0 && <div class="acts">{body}</div>}
+      {body.map(gr => <section key={gr.title}>{body.length > 1 && <h4>{gr.title}</h4>}<div class="acts">{gr.list.map(s => <ActCard key={s.code} s={s} who={p.who} onPick={() => pickUp(s)} />)}</div></section>)}
       {off.length > 0 && (
         <div class="acts-off">
           <button type="button" class="linkish" onClick={() => setMore(!more)}>{more ? 'Hide these' : `${off.length} more, not possible now`}</button>
@@ -152,17 +152,18 @@ export function Actions(p: { who: number; groups?: Group[]; only?: string[]; tit
     </div>
   );
 }
+/** One order as a small painted tile: what it is, what it takes, and whether it has been given. */
 function ActCard(p: { s: Spec; who: number; onPick: () => void }) {
-  const ui = useUI(), { P } = ui, s = p.s;
-  const n = P.orders.filter(o => o.who === p.who && o.code === s.code).length, open = ui.draft?.code === s.code && ui.draft.who === p.who;
-  // the council's first choice for whoever gives this order, when it is this order
+  const ui = useUI(), { g, P, role } = ui, s = p.s;
+  const n = P.orders.filter(o => o.who === p.who && o.code === s.code).length, open = ui.draft?.code === s.code && ui.draft.who === p.who, art = cardArt(g, { uid: 0, code: s.code, who: p.who, p: {} });
+  // the first choice of whoever sits beside the player, when it is this order
   const pick = !n && ui.ms.some(m => m.unit === p.who && advised(m.options[0]) && m.options[0].orders.some(o => o.code === s.code && o.who === p.who));
   return (
-    <button type="button" class={`act ${n ? 'given' : ''} ${open ? 'open' : ''} ${pick ? 'pick' : ''}`} disabled={ui.locked} onClick={p.onPick} title={`${s.name}. ${BRIEF[s.code] || ''}`}>
-      {pick && <span class="act-flag">Council’s choice</span>}
-      <Icon name={ICON_OF[s.code] || 'star'} tone={s.phase === 'mil' ? 'ruby' : s.phase === 'act' ? 'cobalt' : s.phase === 'prod' ? 'emerald' : ''} />
-      <span class="act-name">{s.name}</span>
-      {n ? <span class="act-done" title={`Ordered${n > 1 ? ` ${n} times` : ''}`}><Icon name="check" flat size={14} />{n > 1 ? n : ''}</span> : s.acts ? <span class="candles small" title="Takes one action">{Array.from({ length: s.acts }, (_, i) => <i key={i} />)}</span> : null}
+    <button type="button" class={`act ${n ? 'given' : ''} ${open ? 'open' : ''}`} disabled={ui.locked} onClick={p.onPick} title={BRIEF[s.code] || s.name}>
+      <i class="act-art" style={art ? `background-image:url(${art})` : ''} />
+      <b class="act-name">{s.name}</b>
+      {s.acts ? <span class="flames" title="Takes one action">{Array.from({ length: s.acts }, (_, i) => <i key={i} />)}</span> : null}
+      {n ? <span class="plan-s good" title={`Ordered${n > 1 ? ` ${n} times` : ''}`}><Icon name="check" flat size={14} /></span> : pick ? <span class="plan-s" title={`What ${role.they} would do`}><Icon name="star" flat size={14} /></span> : null}
     </button>
   );
 }
@@ -239,13 +240,12 @@ export function Given(p: { who: number; also?: number[]; empty?: ComponentChildr
   if (!list.length) return p.empty ? <div class="given none">{p.empty}</div> : null;
   return (
     <div class="given">
-      {list.map(o => (
+      {list.map(o => { const art = cardArt(g, o), told = tell(g, o); return (
         <div class="given-row" key={o.uid}>
-          <Icon name={ICON_OF[o.code] || 'star'} size={22} />
-          <span class="given-text"><b>{SPECS[o.code]?.name}</b>{tell(g, o) ? <span class="muted"> · {tell(g, o)}</span> : null}{p.also?.includes(o.who) && g.chars[o.who] ? <span class="muted"> · {g.chars[o.who].name}</span> : null}</span>
+          <span class="medal" style={`${art ? `--pic:url(${art})` : ''}`} />
+          <span class="given-text"><b>{SPECS[o.code]?.name}</b>{told || p.also?.includes(o.who) ? <i>{[p.also?.includes(o.who) ? g.chars[o.who]?.name : '', told].filter(Boolean).join(', ')}</i> : null}</span>
           {!ui.locked && <button type="button" class="x" title="Take this order back" aria-label="Take this order back" onClick={() => ui.strike(o.uid)}><Icon name="cross" flat size={12} /></button>}
-        </div>
-      ))}
+        </div>); })}
     </div>
   );
 }

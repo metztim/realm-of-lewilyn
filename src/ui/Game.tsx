@@ -38,6 +38,7 @@ import { aheadOf } from './ahead';
 import './game.css';
 import './table.css';
 import './paint.css';
+import './party.css';
 
 // ------------------------------------------------------------------ the desk
 

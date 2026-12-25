@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'preact/hooks';
 import { SPECS, dateStr, fmt, forecast, type Order } from '../engine';
-import { Btn, useUI } from './ctx';
-import { Shield } from './art';
-import { ICON_OF, Icon } from './Act';
+import { useUI } from './ctx';
+import { Charge, Shield } from './art';
+import { Medal } from './Medal';
+import { Face as Portrait } from './paint';
+import { cardArt } from './cards';
+import { Icon } from './Act';
 import { Face } from './Hand';
 import { AHEAD, warningsOf, withOrders } from './ahead';
 import { wouldAdd, courseOf, coursesFor, pursued } from './advisors';
-import { tell } from './counsel';
+import { first, tell } from './counsel';
 import { useGo } from './Seats';
 import { fmtWhen } from './store';
 import { ART } from './pictures';
@@ -51,9 +54,9 @@ export function CourseSheet(p: { onClose: () => void }) {
 }
 
 interface Row { who: number; name: string; kind: 'char' | 'force' | 'holding' | 'house'; given: Order[]; added: { o: Order; title: string }[] }
-/** The last look: who does what, what the council adds, where it leaves the house, and the seal. */
+/** The last look: who does what, what is filled in for the player, where it leaves the house, and the seal. */
 export function SealSheet(p: { auto: boolean; setAuto: (v: boolean) => void; onSeal: (journal: string) => void; onClose: () => void; ends: boolean }) {
-  const ui = useUI(), { g, P, net } = ui, go = useGo(), written = ui.link.strategy.journal.find(j => j.turn === g.turn)?.text || '', [line, setLine] = useState<string | null>(null);
+  const ui = useUI(), { g, P, net, role } = ui, go = useGo(), written = ui.link.strategy.journal.find(j => j.turn === g.turn)?.text || '', [line, setLine] = useState<string | null>(null);
   const fill = useMemo(() => (p.auto && !ui.locked ? wouldAdd(g, P, ui.plan).map(x => x.o) : []), [p.auto, ui.ms, ui.locked, ui.plan]);
   const o = useMemo(() => forecast(g, P.id, withOrders(P, fill.flatMap(a => a.orders)), AHEAD), [ui.ver, fill]);
   const rows: Row[] = [], rowOf = (who: number): Row => {
@@ -65,24 +68,26 @@ export function SealSheet(p: { auto: boolean; setAuto: (v: boolean) => void; onS
   const RANK = { force: 0, char: 1, holding: 2, house: 3 }; rows.sort((a, b) => RANK[a.kind] - RANK[b.kind]);
   const m = o.months[0], food = (x: typeof m) => x.holdings.reduce((s, h) => s + h.food, 0), larder = Object.values(g.forces).reduce((s, f) => s + (f.pos === P.id && f.type === 'location' ? f.stock.food || 0 : 0), 0);
   const bad = warningsOf(o).filter(w => w.tone === 'bad').slice(0, 3), diff = (n: number) => <i class={n >= 0 ? 'up' : 'dn'}>{n >= 0 ? '+' : '−'}{fmt(Math.abs(n))}</i>;
-  const mark = (x: Order, ghost: string | false) => { const t = tell(g, x) || SPECS[x.code]?.name || x.code; return (
-    <button type="button" key={(ghost ? 'a' : 'g') + x.uid + x.code + x.who} class={`did ${ghost ? 'ghost' : ''}`} disabled={!!ghost || ui.locked} title={ghost ? `The council adds: ${ghost}` : `${SPECS[x.code]?.name}. Click to take it back.`} onClick={() => ui.strike(x.uid)}><Icon name={ICON_OF[x.code] || 'star'} size={22} tone={ghost ? 'off' : 'cobalt'} /><span>{t.length > 34 ? SPECS[x.code]?.name : t}</span></button>); };
+  const mark = (x: Order, ghost: string | false) => { const t = tell(g, x).replace(/ \([^)]*\)/g, ''), name = SPECS[x.code]?.name || x.code, pic = <span class="medal" style={`--pic:url(${cardArt(g, x)})`} />, said = <i>{t && t.length <= 26 ? t : name}</i>;
+    return ghost ? <span key={`a${x.uid}${x.code}${x.who}`} class="aslot would" title={`${role.They} would add: ${ghost}`}>{pic}{said}</span> : <button type="button" key={`g${x.uid}`} class="aslot" disabled={ui.locked} title={`${name}${t ? `, ${t}` : ''}. Click to take it back.`} onClick={() => ui.strike(x.uid)}>{pic}{said}</button>; };
+  const face = (r: Row) => { const c = g.chars[r.who], f = g.forces[r.who]; return c ? <span class="medal"><Portrait c={c} g={g} size={46} /></span> : f ? <Medal g={g} f={f} size={46} /> : <Shield name={P.name} faction={P.faction} size={40} />; };
   const seal = () => p.onSeal(line ?? '');
   return (
     <aside class="sheet seal-sheet noprint">
       <header><Shield name={P.name} faction={P.faction} size={34} /><h3>{dateStr(g)}</h3><button type="button" class="x" aria-label="Close" onClick={p.onClose}><Icon name="cross" flat size={12} /></button></header>
-      <div class="did-rows">
-        {rows.map(r => <div class="did-row" key={r.who}><button type="button" class="did-who" title={r.name} onClick={() => go(r.who)}>{r.kind === 'char' ? <Face who={r.who} size={34} /> : r.kind === 'house' ? <Shield name={P.name} faction={P.faction} size={30} /> : <Icon name={r.kind === 'force' ? 'flag' : 'tower'} size={32} tone={r.kind === 'force' ? 'ruby' : ''} />}<b>{r.name}</b></button><div>{r.given.map(x => mark(x, false))}{r.added.map(a => mark(a.o, a.title))}</div></div>)}
+      <div class="decrees">
+        {rows.map(r => <div class="decree" key={r.who}><button type="button" class="did-who" title={r.name} onClick={() => go(r.who)}>{face(r)}<b>{r.kind === 'char' ? first(r) : r.name}</b></button><div>{r.given.map(x => mark(x, false))}{r.added.map(a => mark(a.o, a.title))}</div></div>)}
         {!rows.length && <p class="muted">No orders. The house keeps working as it is.</p>}
       </div>
-      {!g.sealed && <label class="check"><input type="checkbox" checked={p.auto} onChange={e => { p.setAuto((e.target as HTMLInputElement).checked); }} /><span>The council fills in what I left open</span></label>}
-      {m && <div class="sums"><span title="Crowns when the month ends"><Icon name="coin" size={26} tone="gold" /><b>{fmt(m.crowns)}</b>{diff(m.crowns - P.crowns)}</span><span title="Food in your holdings when the month ends"><Icon name="wheat" size={26} tone="emerald" /><b>{fmt(food(m))}</b>{diff(food(m) - larder)}</span></div>}
+      {!g.sealed && <label class="check"><input type="checkbox" checked={p.auto} onChange={e => { p.setAuto((e.target as HTMLInputElement).checked); }} /><span>Let {role.they} fill in what I left open</span></label>}
       {bad.map(w => <button type="button" class="omen" key={w.key} onClick={() => go(w.unit ?? 0)}><Icon name="skull" size={24} tone="ruby" /><span>{w.text}</span></button>)}
+      <footer class="sealing">
+        {m ? <span class="sum" title="Crowns when the month ends"><Icon name="coin" size={30} tone="gold" /><b>{fmt(m.crowns)}</b>{diff(m.crowns - P.crowns)}</span> : <span />}
+        <button type="button" class={`bigseal ${g.sealed ? 'pressed' : ''}`} onClick={g.sealed ? () => ui.act(g => { g.sealed = false; }) : seal}><i class="wax"><Charge name={P.name} faction={P.faction} /></i><b>{g.sealed ? 'Break the seal' : p.ends ? 'End the month' : 'Press the seal'}</b></button>
+        {m && food(m) + larder > 0 ? <span class="sum" title="Food in your holdings when the month ends"><Icon name="wheat" size={30} tone="emerald" /><b>{fmt(food(m))}</b>{diff(food(m) - larder)}</span> : <span />}
+      </footer>
       {!g.sealed && <input type="text" class="journal-line" maxLength={300} placeholder="A line for the journal" aria-label="A line for the journal of the house" value={line ?? written} onInput={e => setLine((e.target as HTMLInputElement).value)} />}
-      <div class="actions">
-        {g.sealed ? <Btn onClick={() => ui.act(g => { g.sealed = false; })}>Break the seal</Btn> : <Btn kind="seal" onClick={seal}>{p.ends ? 'End the month' : 'Press the seal'}</Btn>}
-        {!p.ends && <span class="muted">{net && !g.cadenceH ? 'The courier rides when every desk has sealed.' : `The courier rides ${fmtWhen(g.nextAt)}.`}</span>}
-      </div>
+      {!p.ends && <p class="courier-note">{net && !g.cadenceH ? 'The courier rides when every desk has sealed.' : `The courier rides ${fmtWhen(g.nextAt)}.`}</p>}
     </aside>
   );
 }

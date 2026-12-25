@@ -157,7 +157,6 @@ button.goal:hover b { color: var(--hi); }
 .scene.city .scene-bar, .scene.battle .scene-bar, .scene-title, .scene-sub { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
 .scene-title { font: 600 27px/1 var(--display); letter-spacing: .01em; color: var(--bright); }
 .scene-sub { font-size: 14px; line-height: 1; color: var(--soft); overflow: hidden; text-overflow: ellipsis; padding: .3em 0; margin: -.3em 0; }
-.scene-hint { position: absolute; z-index: 2; right: 12px; top: 12px; max-width: 38%; padding: 9px 14px; background: var(--float-bg); border: var(--float-line); color: var(--soft); font-size: 13.500px; line-height: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-box: trim-both cap alphabetic; pointer-events: none; }
 .plaque h3 { font-size: 24px; line-height: 1.15; }
 .plaque h4, .council h4, .inhand h4 { font: 700 12px/1 var(--sans); text-transform: uppercase; letter-spacing: .14em; color: var(--hi); margin: 22px 0 10px; }
 .plaque-head { --mk: 38px; display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; }
@@ -262,23 +261,9 @@ button.goal:hover b { color: var(--hi); }
 
 /* ---------- orders as things to click ---------- */
 .actions-of h3 { margin: 26px 0 0; font-size: 20px; }
-.acts { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
-.act { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px; border: 1.500px solid var(--came2); border-radius: 3px; background: var(--well); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
-.act-name { font: 700 14.500px/1.2 var(--sans); }
-.act-sub { font: 400 12.500px/1.2 var(--sans); color: var(--soft); margin-top: -3px; }
-.act-why { font: 400 12.500px/1.3 var(--sans); color: var(--body2); }
-.act { position: relative; }
-.act-flag { position: absolute; top: calc(25px - 0.3205em); right: 10px; display: block; text-box: trim-both cap alphabetic; font: 700 10.500px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--gold); }
-.act.pick { border-color: var(--gold); }
-.act.given { border-color: var(--good); box-shadow: 0 0 0 1px var(--good); }
-.act.given .act-sub { color: var(--good); font-weight: 700; }
-.act.open { border-color: var(--on-line); box-shadow: var(--on-shadow); background: var(--on-bg); }
 .acts-off { margin-top: 16px; font-size: 14px; }
 .acts-off ul { margin: 8px 0 0; padding-left: 18px; line-height: 1.5; }
-.given { border-top: 1px solid var(--came); }
 .given.none { border: 0; font-size: 14.500px; }
-.given-row { display: flex; align-items: flex-start; gap: 9px; padding: 6px 0; border-bottom: 1px solid var(--came); }
-.given-text { flex: 1; min-width: 0; display: block; text-box: trim-both cap alphabetic; font-size: 14.500px; line-height: 1.35; margin-top: calc(11px - 0.3205em); margin-bottom: 4px; }
 .given-row .x { width: 22px; height: 22px; }
 .pickrow { display: flex; align-items: flex-start; gap: 12px; margin: 12px 0; }
 .pickrow > .lbl { width: 84px; display: block; text-box: trim-both cap alphabetic; margin-top: 11px; }
@@ -388,8 +373,6 @@ button.goal:hover b { color: var(--hi); }
 .dial-l { font-size: 14.500px; }
 .dial-n { font-size: 15px; }
 .scene-stage.muster, .scene-stage.court { display: flex; flex-direction: column; overflow: hidden; }
-.scene-stage.court { background: var(--sc-hall); }
-.scene-stage.court.side { flex-direction: row; }
 .scene.army .scene-bar, .scene.sheet .scene-bar { position: absolute; top: 0; left: 0; }
 .muster-view, .court-view { position: relative; flex: 1; min-width: 0; min-height: 0; }
 .muster-tray { flex: none; padding: 10px 14px 12px; background: var(--panel-bg); border-top: var(--edge3); }
@@ -414,26 +397,17 @@ button.goal:hover b { color: var(--hi); }
 .cap-sub.led { font-style: italic; }
 .way-t { font-weight: 700; font-size: 14px; letter-spacing: .14em; text-transform: uppercase; stroke: var(--sc-grass2); }
 .court-view .cap-name, .court-view .cap-sub { stroke: var(--sc-floor); }
-.court-sheet { flex: none; width: 340px; overflow-y: auto; padding: 16px 18px 28px; background: var(--panel-bg); border-left: var(--edge3); }
-.court.under .court-sheet { width: auto; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 12px; align-items: start; padding: 12px 14px 14px; border-left: 0; border-top: var(--edge3); }
 .folk.factions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; margin: 0; }
-.court-sheet h4 { font: 700 12px/1 var(--sans); text-transform: uppercase; letter-spacing: .14em; color: var(--hi); margin: 22px 0 10px; }
 .court-acts { display: flex; align-items: center; gap: 12px; margin-bottom: 18px; font-size: 14px; }
 .court-acts .muted { display: block; line-height: 1; text-box: trim-both cap alphabetic; }
 .dial { display: grid; grid-template-columns: 96px auto 1fr; align-items: center; gap: 10px; margin-bottom: 10px; }
 .dial .pips i { width: 13px; height: 11px; }
-.court-sheet .gauge { margin-top: 12px; grid-template-columns: 96px 1fr auto; }
 .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 18px; }
 .breathe { animation: breathe 3.4s ease-in-out infinite alternate; }
 @keyframes breathe { from { transform: translateY(0); } to { transform: translateY(-.9px); } }
 .orb-halo { transform-box: fill-box; transform-origin: center; animation: halo 2.6s ease-in-out infinite alternate; }
 @keyframes halo { from { transform: scale(.8); opacity: .2; } to { transform: scale(1.25); opacity: .5; } }
 .rays { transform-box: fill-box; transform-origin: center; animation: spin 40s linear infinite; }
-.bigstats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.bigstats > div { padding: 14px 14px 13px; border: var(--edge2); background: var(--well); box-shadow: var(--card-ring); }
-.bigstats b, .bigstats span { display: block; text-box: trim-both cap alphabetic; }
-.bigstats b { font: 600 32px/1 var(--display); color: var(--bright); }
-.bigstats span { font-size: 13.500px; line-height: 1; color: var(--soft); margin-top: 9px; }
 
 /* ---------- a battle, played back ---------- */
 .company { transition: transform 1.1s cubic-bezier(.3, .7, .3, 1), opacity .8s; }
