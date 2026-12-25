@@ -63,7 +63,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   const [ver, setVer] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [sel, setSel] = useState<[number, number] | null>(null);
-  const [center, setCenter] = useState<{ x: number; y: number; n: number; s?: number } | null>(null), [word, setWord] = useState<number | null>(null);
+  const [center, setCenter] = useState<UI['center']>(null), [word, setWord] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab | null>(null);
   const [draft, setDraft] = useState<Order | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -117,12 +117,14 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         if (ch === 'land') { const holds = forces.filter(f => f.type === 'location'), h = holds.find(f => ms.some(m => m.unit === f.id && pickOf(m))) || holds[0]; setScene(h ? { k: 'city', id: h.id } : { k: 'map' }); return; }
         setScene({ k: 'map' }); setFocus(null);
         if (ch === 'host') { const fs = forces.filter(f => f.type === 'field'), f = fs.find(x => !marchOf(P, x.id) && !milOf(P, x.id)) || fs[0]; if (f) { setFocus(f.id); look(f.x, f.y); } }
+        else { const h = g.forces[P.home] || forces[0]; if (h) ui.look(h.x, h.y); }
       },
       play: evs => { if (evs.length) { setSel(null); setRecap(null); setTab(null); setScene({ k: 'map' }); setPlaying({ evs, n: Date.now() }); } }, stopPlay: () => setPlaying(null),
       word, hear: id => {
         const r = id == null ? undefined : P.rumours?.find(x => x.id === id); setWord(r ? r.id : null); if (!r) return;
         setTab(null); setRecap(null); setSel(null); setPickRaw(null); setScene({ k: 'map' }); look(r.x, r.y);
       },
+      look: (x, y) => setCenter({ x, y, soft: true, n: Date.now() }),
       select: (x, y, c) => { setSel(x < 0 ? null : [x, y]); setWord(null); if (c) { setScene({ k: 'map' }); look(x, y); } },
       setTab, setDraft, setEditing, setFocus,
       open: s => { setVoice(v => (v?.stay ? v : null)); if (s.k !== 'map') { setPickRaw(null); setTab(null); } if (s.k !== 'people') setPerson(null); setRecap(null); setScene(s); },

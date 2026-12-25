@@ -108,7 +108,7 @@ export function setupPosition(g: Game, p: Position, home: Force, arch: string, r
     L.steward = b.id; p.persona = 'company';
   }
   L.race = race; L.alloc = defaultAlloc(L.pop, prov(g, home.x, home.y), 400);
-  host.stock = { food: 600 };
+  host.stock = { food: arch === 'company' ? 300 : 600 };
   p.home = home.id;
 }
 

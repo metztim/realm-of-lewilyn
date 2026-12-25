@@ -12,8 +12,8 @@ export function CommandBar() {
   const march = marchOf(P, f.id), mil = milOf(P, f.id), path = String(march?.p.path || ''), mode = String(march?.p.mode || 'march');
   const pts = march ? walk(f, path) : [], reach = march ? trimPath(g, f, path, mode === 'forced' ? 1.3 : mode === 'stealth' ? 0.7 : 1).length : 0;
   const stop = march && reach > 0 ? pts[reach - 1] : [f.x, f.y], end = march ? endOf(f, path) : [f.x, f.y], dest = locAt(g, end[0], end[1]);
-  // what stands where the force will be when the month's march is done
-  const targets = ui.locked ? [] : targetsAt(g, P, f, stop[0], stop[1]).filter(t => !(mil && mil.code === t.code && +mil.p.target === t.target)).slice(0, 3);
+  // what stands where the force will be when the month's march is done. Whoever is being shown round learns to ride first
+  const targets = ui.locked || ui.led ? [] : targetsAt(g, P, f, stop[0], stop[1]).filter(t => !(mil && mil.code === t.code && +mil.p.target === t.target)).slice(0, 3);
   const chip = (icon: string, text: string, title: string, uid: number) => <span class="cmd-chip"><Icon name={icon} flat size={14} /><b>{text}</b>{!ui.locked && <button type="button" class="x" aria-label={title} title={title} onClick={() => ui.strike(uid)}><Icon name="cross" flat size={10} /></button>}</span>;
   return (
     <div class="cmdbar noprint">

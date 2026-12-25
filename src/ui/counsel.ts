@@ -1,5 +1,5 @@
 import {
-  DIRS, FREE, GOODS, GUILDS, RACES, SPECS, STATNAME, TROOPS, WILD, aiOrders, charsIn, defStr, describe, findPath, forceStr, forcesAt, friendly, hostile, locAt, maxMP, moveCost, ownChars, ownForces, soldiers, stat, stockWeight, capacity,
+  DIRS, FREE, GOODS, GUILDS, RACES, SPECS, STATNAME, TROOPS, WILD, aiOrders, charsIn, defStr, describe, findPath, forceStr, forcesAt, friendly, hostile, locAt, moveCost, ownChars, ownForces, pace, soldiers, stat, stockWeight, capacity,
   type Character, type Force, type Game, type Order, type Position,
 } from '../engine';
 
@@ -42,7 +42,7 @@ export function endOf(f: { x: number; y: number }, path: string): [number, numbe
 
 /** Every province a force can reach this month, with what it costs to get there. */
 export function reachOf(g: Game, f: Force, explored: number[], mult = 1): Map<number, number> {
-  const out = new Map<number, number>(), budget = maxMP(g, f) * mult * (stockWeight(f) > capacity(g, f) ? 0.5 : 1);
+  const out = new Map<number, number>(), budget = pace(g, f) * mult;
   const open: [number, number][] = [[f.y * g.w + f.x, 0]]; out.set(f.y * g.w + f.x, 0);
   while (open.length) {
     open.sort((a, b) => a[1] - b[1]);

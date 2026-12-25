@@ -548,6 +548,12 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     flight.current = { from: { ...c }, to: end, t0: performance.now(), ms }; dirty.current = true;
   };
   const centerOn = (x: number, y: number, s?: number) => fly(facing(x + 0.5, y + 0.5, s ?? Math.max(cam.current.s, 20)));
+  /** Whether a place is seen well: inside what nothing covers, and not at the very edge of it. */
+  const inSight = (x: number, z: number) => {
+    const R = relief.current, el = glc.current; if (!R || !el || cam.current.s < 14) return false;
+    R.aim(flight.current?.to || cam.current); const c = covered(el), q = R.project(x + 0.5, 0.2, z + 0.5), m = 56;
+    return q[2] > 0 && q[0] > c.l + m && q[0] < el.clientWidth - c.r - m && q[1] > c.t + m && q[1] < el.clientHeight - c.b - m;
+  };
   // zooming keeps the ground under the pointer where it is
   const zoom = (f: number, mx?: number, my?: number) => {
     const R = relief.current, el = glc.current, c = cam.current; if (!R || !el) return;
@@ -641,7 +647,7 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     if (ui.eye) { far.current = true; if (unrolled.has(mine)) fly(whole(), 1700); else { cam.current = whole(); clampView(); } return; }
     if (!far.current) return; far.current = false; unrolled.add(mine); const home = atHome(); if (home) fly(home, 2400);
   }, [ui.eye]);
-  useEffect(() => { if (ui.center) centerOn(ui.center.x, ui.center.y, ui.center.s); }, [ui.center?.n]);
+  useEffect(() => { const at = ui.center; if (at && !(at.soft && inSight(at.x, at.y))) centerOn(at.x, at.y, at.s); }, [ui.center?.n]);
 
   // the playback: frame the month, then let it run
   useEffect(() => {

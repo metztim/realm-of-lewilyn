@@ -126,7 +126,8 @@ export function hostile(g: Game, a: number, b: number): boolean {
 
 export const add = (s: Record<string, number>, k: string, n: number) => { s[k] = Math.max(0, Math.round(((s[k] || 0) + n) * 100) / 100); if (!s[k]) delete s[k]; };
 export const stockWeight = (f: Force) => Object.entries(f.stock).reduce((s, [k, n]) => s + (k === 'horses' ? 0 : n), 0) + Object.values(f.wares).reduce((s, n) => s + n, 0);
-export const capacity = (g: Game, f: Force) => f.type !== 'field' ? Infinity : soldiers(f) * 4 + charsIn(g, f.id).length * 25 + (f.stock.horses || 0) * 12;
+/** What a force can carry before it slows down. A party that rides without soldiers leads a pack horse for each of its people. */
+export const capacity = (g: Game, f: Force) => f.type !== 'field' ? Infinity : soldiers(f) * 4 + charsIn(g, f.id).length * (soldiers(f) ? 25 : 100) + (f.stock.horses || 0) * 12;
 
 export function maxMP(g: Game, f: Force): number {
   const ts = f.slots.filter(Boolean) as Troop[];
@@ -138,6 +139,8 @@ export function maxMP(g: Game, f: Force): number {
   if (cmd && stat(cmd, 'wood') >= 4) mp += 3;
   return mp;
 }
+/** The movement points a force really has this month: half of them if it carries too much. */
+export const pace = (g: Game, f: Force) => maxMP(g, f) * (stockWeight(f) > capacity(g, f) ? 0.5 : 1);
 
 export function forceKind(f: Force): string {
   if (f.type === 'location') return LOCKIND[f.loc!.kind].name;

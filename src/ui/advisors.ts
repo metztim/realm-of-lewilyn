@@ -118,6 +118,17 @@ const weightOf = (g: Game, P: Position, plan: Plan): Partial<Record<Tag, number>
   return w;
 };
 
+/** Soldiers who are sent elsewhere or dismissed are gone from their place before anybody drills them there. */
+const leaves = (o: Order, x: Order) => /^B(4|18)$/.test(o.code) && x.code === 'C3' && +x.p.force === o.who && +x.p.slot === +o.p.slot;
+/** Whether an order comes to nothing beside one that is given already: the one bounty, land that is being surveyed, a wanderer whom somebody else is winning over or the chest cannot pay as well, or soldiers who are leaving. */
+function clash(g: Game, P: Position, x: Order): boolean {
+  const others = P.orders.filter(o => o.code === x.code && o.who !== x.who), fee = (o: Order) => g.chars[+o.p.char]?.fee || 0;
+  if (x.code === 'C22') return others.length > 0;
+  if (x.code === 'C21') return others.some(o => g.chars[o.who]?.force === g.chars[x.who]?.force);
+  if (x.code === 'C8') return others.length > 0 && (others.some(o => +o.p.char === +x.p.char) || P.crowns < others.reduce((n, o) => n + fee(o), fee(x) + 100));
+  return P.orders.some(o => leaves(o, x) || leaves(x, o));
+}
+
 /** Every decision open to the house this month, each with its choices. */
 export function matters(g: Game, P: Position, plan: Plan): Matter[] {
   const course = courseOf(P, plan), w = weightOf(g, P, plan), ctx = { g, P, editing: null };
@@ -211,7 +222,7 @@ export function matters(g: Game, P: Position, plan: Plan): Matter[] {
   }
   const men = forces.reduce((s, f) => s + soldiers(f), 0), people = forces.reduce((s, f) => s + (f.loc?.pop || 0), 0);
   // one drillmaster to a company: a second would find the first had taught them all he knows
-  const drilled = new Set<string>([...P.orders, ...[...list.values()].flatMap(m => m.options.flatMap(x => x.orders))].filter(o => o.code === 'C3').map(o => `${o.p.force}:${o.p.slot}`));
+  const drilled = new Set<string>([...P.orders, ...[...list.values()].flatMap(m => m.options.flatMap(x => x.orders))].flatMap(o => o.code === 'C3' ? [`${o.p.force}:${o.p.slot}`] : /^B(4|18)$/.test(o.code) ? [`${o.who}:${o.p.slot}`] : []));
   for (const c of chars) {
     if (actsOf(c) - plannedActs(P, c) <= 0) { matter(c.id, 'do'); continue; }
     const f = g.forces[c.force]; if (!f) continue;
@@ -250,10 +261,10 @@ export function matters(g: Game, P: Position, plan: Plan): Matter[] {
       if (sp && P.crowns >= cost + 100) offer('do', c.id, { title: `${who} learns ${sp.l.split(' (')[0]}`, why: `The guild here teaches it for ${cost} crowns.`, orders: [order('C7', c.id, { spell: sp.v })] });
     }
     if (can('C9', c.id)) { const t = g.forces[+order('C9', c.id).p.target]; if (t) offer('do', c.id, { title: `${who} sways the elders of ${t.name}`, why: `Each attempt adds ${stat(c, 'inf') * 3 + stat(c, 'lore')} to your standing there. When it passes the holding’s resistance, the place swears to you, garrison and all, and no blood is shed.`, orders: [order('C9', c.id)] }); }
-    if (can('C8', c.id) && ownChars(g, P.id).length < 14) { const o = order('C8', c.id), t = g.chars[+o.p.char]; if (t && P.crowns >= t.fee + 100) offer('do', c.id, { seat: 'purse', title: `${who} asks ${t.name} into your service`, why: `A masterless ${t.role.toLowerCase()}. The fee of ${t.fee} crowns is paid only if they accept.`, orders: [o] }); }
+    if (can('C8', c.id) && ownChars(g, P.id).length < 14) { const o = SPECS.C8.params[0].opts!(g, order('C8', c.id)).map(x => order('C8', c.id, { char: x.v })).find(o => !clash(g, P, o)), t = o && g.chars[+o.p.char]; if (o && t && P.crowns >= t.fee + 100) offer('do', c.id, { seat: 'purse', title: `${who} asks ${t.name} into your service`, why: `A masterless ${t.role.toLowerCase()}. The fee of ${t.fee} crowns is paid only if they accept.`, orders: [o] }); }
     if (can('C20', c.id)) offer('do', c.id, { base: 2, title: `${who} listens for legends`, why: 'Tales of lairs, ruins, and what sleeps in them. Five legends are part of the Loremaster’s deed.', orders: [order('C20', c.id)] });
-    if (can('C21', c.id) && f.type === 'field') offer('do', c.id, { base: 2, title: `${who} surveys the land`, why: 'Maps this province and its neighbours exactly, with their soil and ores, and finds any lair within two provinces.', orders: [order('C21', c.id)] });
-    if (can('C22', c.id) && !P.quest) offer('do', c.id, { tags: ['fame', 'coin'], title: `${who} asks after a bounty`, why: 'The elders name the nearest lair and promise crowns for clearing it.', orders: [order('C22', c.id)] });
+    if (can('C21', c.id) && f.type === 'field' && !clash(g, P, order('C21', c.id))) offer('do', c.id, { base: 2, title: `${who} surveys the land`, why: 'Maps this province and its neighbours exactly, with their soil and ores, and finds any lair within two provinces.', orders: [order('C21', c.id)] });
+    if (can('C22', c.id) && !P.quest && !clash(g, P, order('C22', c.id))) offer('do', c.id, { tags: ['fame', 'coin'], title: `${who} asks after a bounty`, why: 'The elders name the nearest lair and promise crowns for clearing it.', orders: [order('C22', c.id)] });
   }
 
   // every force in the field with no march and no deed of arms
@@ -300,7 +311,7 @@ export function takeAll(g: Game, P: Position, plan: Plan, only?: (m: Matter) => 
       const more = m.settled; if (more && (still < 1 || !m.key.startsWith('do:')) || (only && !only(m))) continue;
       const has = new Set(P.orders.filter(o => o.who === m.unit).map(o => o.code));
       for (const o of m.options) {
-        if (o.bold || !advised(o) || (more && o.orders.some(x => has.has(x.code)))) continue;
+        if (o.bold || !advised(o) || o.orders.some(x => clash(g, P, x) || (more && has.has(x.code)))) continue;
         const desk = deskCopy(P); follow(desk, o);
         const then = chest(g, desk), spent = idleClose - then.close;
         // food for a force and the way home come before the chest: hungry soldiers desert, and that is no saving
@@ -317,7 +328,7 @@ export function takeAll(g: Game, P: Position, plan: Plan, only?: (m: Matter) => 
     for (const m of matters(g, P, plan)) {
       if (!m.key.startsWith('do:') || (only && !only(m))) continue;
       const has = new Set(P.orders.filter(o => o.who === m.unit).map(o => o.code)), was = chest(g, P);
-      const o = m.options.find(x => { if (x.bold || x.orders.some(y => has.has(y.code))) return false; const desk = deskCopy(P); follow(desk, x); const then = chest(g, desk); return then.close >= was.close && then.broke >= was.broke; });
+      const o = m.options.find(x => { if (x.bold || x.orders.some(y => has.has(y.code) || clash(g, P, y))) return false; const desk = deskCopy(P); follow(desk, x); const then = chest(g, desk); return then.close >= was.close && then.broke >= was.broke; });
       if (o) { follow(P, o); chosen.push({ m, o }); n++; }
     }
   }

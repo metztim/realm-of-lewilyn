@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { GOODS, ITEMS, TROOPS, capacity, captivesIn, charsIn, coord, defStr, fmt, forceKind, forceStr, locAt, maxMP, soldiers, stockWeight, trimPath, type Character, type Force, type Troop } from '../engine';
+import { GOODS, ITEMS, TROOPS, capacity, captivesIn, charsIn, coord, defStr, fmt, forceKind, forceStr, locAt, pace, soldiers, stockWeight, trimPath, type Character, type Force, type Troop } from '../engine';
 import { Btn, useNarrow, useUI, walk } from './ctx';
 import { glassOf } from './art';
 import { Face } from './paint';
@@ -187,7 +187,7 @@ export function ArmyScene(p: { id: number }) {
                 <Tokens label="How it marches" value={mode} disabled={ui.locked} of={[{ v: 'march', l: 'March', icon: 'march' }, { v: 'forced', l: 'Forced', s: 'farther, and tired', icon: 'horse' }, { v: 'stealth', l: 'By stealth', s: 'shorter, unseen', icon: 'eye' }]} onPick={v => ui.give('V1', f.id, { path: march.p.path, mode: v }, '')} />
               </>
             ) : null}
-            <div class="actions"><Btn kind="seal" disabled={ui.locked} onClick={toMap}>{march ? 'Change the march' : 'Plan a march'}</Btn><Fact icon="march" what="Movement points this month" n={maxMP(g, f)} /></div>
+            <div class="actions"><Btn kind="seal" disabled={ui.locked} onClick={toMap}>{march ? 'Change the march' : 'Plan a march'}</Btn><Fact icon="march" what="Movement points this month" n={pace(g, f)} /></div>
             <h4>When it meets an enemy</h4>
             <Tokens label="When it meets an enemy" value={enc.resp} disabled={ui.locked} of={[{ v: 'ignore', l: 'March on', icon: 'march' }, { v: 'attack', l: 'Attack', icon: 'sword' }, { v: 'block', l: 'Bar the way', icon: 'shield' }, { v: 'evade', l: 'Slip past', icon: 'eye' }]} onPick={v => ui.give('B9', f.id, { resp: v, max: enc.max }, '')} />
             {(enc.resp === 'attack' || enc.resp === 'block') && <div class="pick"><div><Stepper value={enc.max} min={10} max={400} onChange={v => ui.give('B9', f.id, { resp: enc.resp, max: v }, '')} unit="% of its own strength" /></div></div>}

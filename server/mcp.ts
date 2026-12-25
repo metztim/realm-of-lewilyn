@@ -1,6 +1,6 @@
 import {
   ARCHETYPES, DIRNAME, DIRS, LOCKIND, PHASE_NAME, SPECS, SPEC_LIST, TERRAIN,
-  capacity, dateStr, findPath, forecast, inb, maxMP, ownChars, ownForces, ownLocs, soldiers, stockWeight, trimPath,
+  capacity, dateStr, findPath, forecast, inb, ownChars, ownForces, ownLocs, pace, soldiers, stockWeight, trimPath,
   type Force, type Order, type Position,
 } from '../src/engine/index';
 import { PROTOCOL, type Letter } from '../src/net/protocol';
@@ -130,7 +130,7 @@ const TOOLS: Tool[] = [
       const r = findPath(g, f.x, f.y, tx, ty, P.explored) ?? bad(`No road was found from ${f.x},${f.y} to ${tx},${ty}.`);
       const mult = mode === 'forced' ? 1.3 : mode === 'stealth' ? 0.7 : 1, now = trimPath(g, f, r.path, mult).slice(0, 60);
       let ex = f.x, ey = f.y; for (const ch of now) { ex += DIRS[+ch - 1][0]; ey += DIRS[+ch - 1][1]; }
-      const mp = maxMP(g, f) * mult;
+      const mp = pace(g, f) * mult;
       return {
         force: `${f.name} (F${f.id})`, from: [f.x, f.y], to: [tx, ty], provinces: r.path.length, cost_in_march_points: r0(r.cost), march_points_this_month: r0(mp),
         months_at_this_pace: Math.max(1, Math.ceil(r.cost / Math.max(1, mp))),

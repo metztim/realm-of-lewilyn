@@ -65,7 +65,9 @@ export interface UI {
   act: (fn: (g: Game) => void) => void;
   sel: [number, number] | null;
   select: (x: number, y: number, center?: boolean) => void;
-  center: { x: number; y: number; n: number; s?: number } | null;
+  center: { x: number; y: number; n: number; s?: number; /** Only if it is out of sight. */ soft?: boolean } | null;
+  /** Turns the chart to a place that is out of sight, and leaves it where it is otherwise. */
+  look: (x: number, y: number) => void;
   /** The eye stands high above the whole chart. */
   eye: 'far' | null;
   /** Which of the things told of far places is being looked at on the chart. */

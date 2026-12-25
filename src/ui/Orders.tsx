@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import {
-  JOBLIST, JOBS, PHASE_NAME, SPECS, SPEC_LIST, charsIn, coord, describe, findPath, fmt, forceKind, maxMP, ownChars, ownForces, sponsorName, trimPath,
+  JOBLIST, JOBS, PHASE_NAME, SPECS, SPEC_LIST, charsIn, coord, describe, findPath, fmt, forceKind, ownChars, ownForces, pace, sponsorName, trimPath,
   type Character, type Force, type Game, type Order, type Param, type Spec,
 } from '../engine';
 import { Btn, SLOT_NAMES, orderSlot, sponsorForce, useUI, walk, type UI } from './ctx';
@@ -84,8 +84,8 @@ export function Field(p: { q: Param; o: Order; f?: Force; set: (k: string, v: an
     if (f && path) {
       const mult = o.p.mode === 'forced' ? 1.3 : o.p.mode === 'stealth' ? 0.7 : 1, reach = trimPath(g, f, path, mult).length, pts = walk(f, path), end = pts[pts.length - 1], stop = pts[Math.max(0, reach - 1)];
       info = reach >= pts.length
-        ? <span>{pts.length} province{pts.length === 1 ? '' : 's'} to <b>{coord(end[0], end[1])}</b>, within this month’s {Math.round(maxMP(g, f) * mult)} movement points.</span>
-        : <span>{pts.length} provinces to <b>{coord(end[0], end[1])}</b>. With {Math.round(maxMP(g, f) * mult)} movement points the force gets {reach ? <>as far as <b>{coord(stop[0], stop[1])}</b> ({reach} province{reach === 1 ? '' : 's'})</> : 'nowhere'} this month. Order the rest next turn.</span>;
+        ? <span>{pts.length} province{pts.length === 1 ? '' : 's'} to <b>{coord(end[0], end[1])}</b>, within this month’s {Math.round(pace(g, f) * mult)} movement points.</span>
+        : <span>{pts.length} provinces to <b>{coord(end[0], end[1])}</b>. With {Math.round(pace(g, f) * mult)} movement points the force gets {reach ? <>as far as <b>{coord(stop[0], stop[1])}</b> ({reach} province{reach === 1 ? '' : 's'})</> : 'nowhere'} this month. Order the rest next turn.</span>;
     }
     return (
       <div class="row"><span class="lbl">{q.label}</span>

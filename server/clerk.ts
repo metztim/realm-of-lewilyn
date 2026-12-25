@@ -1,6 +1,6 @@
 import {
   FACTIONS, GOODS, ITEMS, LOCKIND, RACES, SPECS, SPELLS, STATNAME, TROOPS,
-  capacity, charsIn, commander, describe, forceStr, locAt, maxMP, soldiers, sponsorName, stat, stockWeight,
+  capacity, charsIn, commander, describe, forceStr, locAt, pace, soldiers, sponsorName, stat, stockWeight,
   type Character, type Force, type Game, type Order, type Position, type Report,
 } from '../src/engine/index';
 import type { Desk, GameInfo, Letter, Suggestion } from '../src/net/protocol';
@@ -133,7 +133,7 @@ export function fieldOf(g: Game, f: Force) {
   return {
     id: f.id, name: f.name, at: [f.x, f.y], standing_in: here ? `${here.name} (F${here.id})` : 'open country',
     commander: cmd ? `${cmd.name} (C${cmd.id})` : 'none', characters: charsIn(g, f.id).map(c => `${c.name} (C${c.id})`),
-    soldiers: soldiers(f), troops: troopsOf(f), strength: r0(forceStr(g, f)), march_points: maxMP(g, f),
+    soldiers: soldiers(f), troops: troopsOf(f), strength: r0(forceStr(g, f)), march_points: pace(g, f),
     stores: stockOf(f.stock), load: `${r0(stockWeight(f))} of ${r0(capacity(g, f))}`,
     retreat_at_loss_percent: f.retreat, on_meeting_an_enemy: f.enc,
   };

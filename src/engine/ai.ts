@@ -1,7 +1,7 @@
 import type { Game, Order, Position, Force, Character } from './types';
 import { FREE } from './types';
 import { TROOPS, DEEDS, GUILDS } from './data';
-import { allForces, charsIn, soldiers, stat, forceStr, defStr, friendly, hostile, ownForces, ownLocs, ownChars, prov, dist, findPath, moveCost, maxMP, DIRS, locAt, siteAt, commander, troopStr } from './util';
+import { allForces, charsIn, soldiers, stat, forceStr, defStr, friendly, hostile, ownForces, ownLocs, ownChars, prov, dist, findPath, moveCost, pace, DIRS, locAt, siteAt, commander, troopStr } from './util';
 import { defaultAlloc } from './worldgen';
 import { eligible } from './deeds';
 import { stewardOf } from './turn';
@@ -10,7 +10,7 @@ import { POS_DEEDS } from './deeds';
 
 /** How much of a route a force can cover this month. */
 export function trimPath(g: Game, f: Force, path: string, mult = 1): string {
-  let mp = maxMP(g, f) * mult, x = f.x, y = f.y, out = '';
+  let mp = pace(g, f) * mult, x = f.x, y = f.y, out = '';
   for (const ch of path) {
     const k = +ch - 1, nx = x + DIRS[k][0], ny = y + DIRS[k][1];
     const c = moveCost(g, x, y, nx, ny);

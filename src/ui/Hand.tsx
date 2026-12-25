@@ -99,6 +99,8 @@ export function Hand(p: { voice: Said | null; onGone: () => void; /** Says somet
   const i = Math.min(at, Math.max(0, decks.length - 1)), d = decks[i] as Deck | undefined;
   const cards = useMemo(() => (d ? d.cards.slice(from, from + SHOWN).map(c => (c.marks.length || d.theirs || d.door ? c : { ...c, marks: marksFor(g, P, ui.ahead.outlook, c.orders, 3) })) : []), [d, from, ui.ahead]);
   useEffect(() => { setFrom(0); setLifted(null); ui.setGhost([]); }, [d?.id]);
+  // the chart turns to whomever the question is about, where they are out of sight
+  useEffect(() => { const u = d?.m?.unit, f = u ? g.forces[g.chars[u]?.force ?? u] : undefined; if (f && ui.scene.k === 'map' && ui.focus == null) ui.look(f.x, f.y); }, [d?.id]);
   // the page of decks goes back to the first when the stage changes
   useEffect(() => { setAt(0); }, [ui.scene, ui.focus, ui.chapter, ui.person]);
   // a line said at the table leaves by itself, and the question comes back. One that asks something waits

@@ -32,6 +32,7 @@ const HERE: Record<string, (g: Game, P: Position, who: number) => string> = {
   C2: (g, P, w) => { const f = sponsorForce(g, w), L = f && locAt(g, f.x, f.y); return L && L.pos === P.id ? '' : 'Needs a holding of yours here'; },
   C4: (g, P, w) => HERE.C2(g, P, w),
   C5: (g, P, w) => { const c = g.chars[w], f = sponsorForce(g, w), L = f && locAt(g, f.x, f.y); return stat(c, 'faith') <= 0 ? 'Needs Faith' : L && L.loc!.guilds.some(x => x.kind === 'shrine') && !hostile(g, P.id, L.pos) ? '' : 'No shrine here'; },
+  C9: (_g, P) => P.arch === 'hero' ? 'A band keeps no walls, and the elders will not swear to one' : '',
   C18: (g, _P, w) => g.chars[w].wounds > 0 ? '' : 'Not wounded',
   C19: (g, _P, w) => stat(g.chars[w], 'wood') >= 3 ? '' : 'Needs Woodcraft 3',
   C20: (g, _P, w) => { const f = sponsorForce(g, w); return stat(g.chars[w], 'lore') <= 0 ? 'Needs Lore' : f && locAt(g, f.x, f.y) ? '' : 'Needs a settlement here'; },
