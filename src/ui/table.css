@@ -355,7 +355,6 @@ aside.seal-sheet { left: 50%; top: calc(var(--in-t) + 20px); max-height: calc(10
 @media print { .rail, .hand, .agenda, aside.sheet, .books, .caption, .cmdbar, .scene, .toast, .inhand.float { display: none !important; } }
 
 /* ---------- a battle in half a window ---------- */
-.scene.battle .scene-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ticker-text span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* ---------- vellum: whatever is written on lies on the table as a leaf with an inked edge ---------- */

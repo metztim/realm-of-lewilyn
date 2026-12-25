@@ -21,8 +21,9 @@ Each script writes PNG files into a working folder, here `lab/`. No graphics car
 | Rooms behind them | `scenes.py lab/scenes-full hall 1800 1200 12`, also `camp` and `cell` |
 | Buildings and walls | `town.py lab/town-summer summer all`, and the same for winter |
 | The land round a holding | `land.py lab/land/plains-summer.png plains summer` |
-| Open fields for hosts | `FIELD=1 SCALE=.75 land.py lab/field/plains-summer.png plains summer` |
+| Battlefields: every land in summer and winter | `sights.py lab/wars war-plains-summer …`, then `export.py lab ../.. war` |
 | Soldiers and camp gear | `troop.py lab/troop all` |
+| Miniatures for a fight at close quarters: the ten callings from behind and in front, thirteen kinds of monster, and their dens | `minis.py lab/minis all` (`ROUGH=.6` for a quick look), then `export.py lab ../.. mini field` |
 | Far places as travellers tell of them, the war tent, the camp fire, the road, the title | `sights.py lab/sights all` |
 | Still lifes for the cards: one for every kind of order | `stills.py lab/stills all` |
 | The oak of the table, the beam and the grain of vellum | `textures.py lab/textures` |
@@ -36,4 +37,5 @@ Each script writes PNG files into a working folder, here `lab/`. No graphics car
 - `human.py`, `person.py`, `hair.py`, `wear.py`, `outfit.py`, `cast.py`: a person from bones to buttons, and who there is.
 - `cast.OWN` holds the few who are nobody's character: the steward, the squire and the bards who stand beside a new player. They are rendered like everyone else, by name.
 - `sights.py` and `stills.py` are lists of small scenes, each a function that builds the place and says where the light, the air and the eye are. A new one is a new function; `SIZE=.5` gives a quick look at it.
+- `minis.py` casts its figures from the same bodies as the portraits. `mini` makes one that is seen from both sides and carries the colours of its house, `foe` one that is only met from the front, `den` the place it lives in.
 - `town.py` and `Town.tsx` share one ground plan: a step on the ground is three points of the picture, and the wall stands 130 steps out.

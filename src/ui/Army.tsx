@@ -114,7 +114,7 @@ function Muster(p: { f: Force }) {
   stand(cmd, PX - 4, BACK + 62, 64); stand(loose, CX + 20, CAMP + 66, 52);
   const w = stockWeight(f), cap = capacity(g, f), wagons = field ? Math.max(1, Math.min(3, Math.ceil(w / Math.max(1, cap) * 3))) : 0, who = held ? g.chars[held] : undefined;
   return (
-    <div class="muster-view"><Field g={g} x={f.x} y={f.y} /><div class="muster-in" style={`--w:${MW};--h:${L.H}`}>
+    <div class="muster-view"><Field g={g} x={f.x} y={f.y} at={0.13} /><div class="muster-in" style={`--w:${MW};--h:${L.H}`}>
       <svg class="muster-pic" viewBox={`0 ${L.Y0} ${MW} ${L.H}`} preserveAspectRatio="xMidYMid meet" role="group" aria-label={`${f.name}, drawn up as it will stand in battle`}>
         {!field && rampart({ x: MW / 2, y: 190, len: MW - 60, lv: f.loc?.walls || 1, ...art })}
         <g class="way" pointer-events="none"><path d={`M${MW / 2},${field ? 120 : 60} v-30 m-9,11 l9,-11 l9,11`} /><text x={MW / 2} y={field ? 144 : 84} class="cap-sub">The enemy</text></g>

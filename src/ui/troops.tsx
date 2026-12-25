@@ -22,13 +22,15 @@ export function useSoldiers(): boolean {
   return ready;
 }
 
+/** By day, by night, or by night with torches among them. */
+export type Night = boolean | 'torch';
 /** One figure cut from the sheet and dyed, by day or by night, or nothing while the sheet is still on its way. */
-export function figure(n: string, cloth: string, night: boolean): HTMLCanvasElement | null {
+export function figure(n: string, cloth: string, night: Night): HTMLCanvasElement | null {
   if (!sheet || !CUTS.host?.[n]) return null;
   const [x, y, w, h] = CUTS.host[n], c = blank(w, h), k = c.getContext('2d')!, t = blank(w, h), d = t.getContext('2d')!;
   k.drawImage(sheet, x, y, w, h, 0, 0, w, h);
   if (cloths) { d.drawImage(cloths, x, y, w, h, 0, 0, w, h); d.globalCompositeOperation = 'source-in'; d.fillStyle = cloth; d.fillRect(0, 0, w, h); k.globalCompositeOperation = 'multiply'; k.drawImage(t, 0, 0); }
-  if (night && n !== 'fire') { k.globalCompositeOperation = 'multiply'; k.fillStyle = '#5c6cae'; k.fillRect(0, 0, w, h); k.globalCompositeOperation = 'destination-in'; k.drawImage(sheet, x, y, w, h, 0, 0, w, h); }
+  if (night && n !== 'fire') { k.globalCompositeOperation = 'multiply'; k.fillStyle = night === 'torch' ? '#a3958f' : '#5c6cae'; k.fillRect(0, 0, w, h); k.globalCompositeOperation = 'destination-in'; k.drawImage(sheet, x, y, w, h, 0, 0, w, h); }
   return c;
 }
 const dressed = new Map<string, string>();
@@ -55,16 +57,27 @@ const kindOf = (what: string) => { const w = what.toLowerCase(); return KIND[w] 
 export const LIKE: Record<string, [string, number]> = { giant: ['ogre', 1.7], wyvern: ['harpy', 2], drake: ['serpent', 2.4] };
 export const BIG = /^(riders|knights|revenant|bear|serpent|troll|ogre|spider|harpy|giant|wyvern|drake)$/;
 
-/** A company in ranks about its own middle. `up` faces it up the picture, so its ranks fall away below. */
-export function ranks(p: { full: number; alive: number; glass: string; up: boolean; night: boolean; fight?: boolean; what: string }) {
-  const kind = kindOf(p.what), [n, s] = LIKE[kind] || [kind, 1], big = BIG.test(kind);
-  const cols = Math.min(6, p.full), rows = Math.ceil(p.full / 6), back = p.up ? 1 : -1, CW = big ? 23 : 18, RH = big ? 21 : 15, figs: [number, ComponentChildren][] = [];
+/** Where everyone in a company stands about its own middle, from the back of the picture to the front. `up` faces it up the picture, so its ranks fall away below. */
+export function placed(p: { full: number; alive: number; up: boolean; what: string; cols?: number }) {
+  const kind = kindOf(p.what), [n, s] = LIKE[kind] || [kind, 1], big = BIG.test(kind), wide = p.cols || 6;
+  const cols = Math.min(wide, p.full), rows = Math.ceil(p.full / wide), back = p.up ? 1 : -1, CW = (big ? 23 : 18) * Math.max(1, s * 0.85), RH = (big ? 21 : 15) * Math.max(1, s * 0.6), figs: { i: number; k: number; n: string; x: number; y: number; s: number; dead: boolean }[] = [];
   for (let i = 0; i < p.full; i++) {
-    const r = Math.floor(i / 6), k = i % 6, x = (k - (cols - 1) / 2) * CW + (r % 2 ? 3 : -3), y = back * r * RH + (k % 2) * 1.5;
-    figs.push([y + k * 0.01, i >= p.alive ? piece({ key: i, n: 'fallen', x, y, s: 0.72, cloth: p.glass, night: p.night })
-      : piece({ key: i, n: `${n}-${p.up ? 'b' : 'f'}`, x, y, s, cloth: p.glass, night: p.night, cls: p.fight ? 'bob' : undefined, style: p.fight ? `animation-delay:${-((i * 0.41) % 1.6)}s` : undefined })]);
+    const r = Math.floor(i / wide), k = i % wide, dead = i >= p.alive;
+    figs.push({ i, k, n: dead ? 'fallen' : `${n}-${p.up ? 'b' : 'f'}`, x: (k - (cols - 1) / 2) * CW + (r % 2 ? 3 : -3), y: back * r * RH + (k % 2) * 1.5, s: dead ? 0.72 : s, dead });
   }
-  return { figs: figs.sort((a, b) => a[0] - b[0]).map(x => x[1]), rows, cols, CW, RH, tall: (big ? 40 : 30) * s, width: cols * CW };
+  return { figs: figs.sort((a, b) => a.y + a.k * 0.01 - b.y - b.k * 0.01), rows, cols, CW, RH, tall: (big ? 40 : 30) * s, width: cols * CW };
+}
+/** The same company as pictures in a drawing. */
+export function ranks(p: { full: number; alive: number; glass: string; up: boolean; night: boolean; what: string }) {
+  const R = placed(p);
+  return { ...R, figs: R.figs.map(q => piece({ key: q.i, n: q.n, x: q.x, y: q.y, s: q.s, cloth: p.glass, night: p.night })) };
+}
+const cutOut = new Map<string, HTMLCanvasElement>();
+/** Lays one piece on a canvas with its foot at `x`, `y`; `s` is the size it has in a drawing, `k` how many dots go to a step. */
+export function layPiece(c: CanvasRenderingContext2D, n: string, x: number, y: number, s: number, k: number, cloth: string, night: Night) {
+  const cut = CUTS.host?.[n], key = `${n} ${cloth} ${night}`; if (!cut) return;
+  let im = cutOut.get(key); if (!im) { const f = figure(n, cloth, night); if (!f) return; cutOut.set(key, im = f); }
+  const q = SIZE * s / (cut[6] ?? 1) * k; c.drawImage(im, x * k - cut[4] * q, y * k - cut[5] * q, cut[2] * q, cut[3] * q);
 }
 
 /** A town's wall seen face on, across the picture, with its foot at `y` and the gate in the middle. */
@@ -73,11 +86,11 @@ export const rampart = (p: { x: number; y: number; len: number; lv: number; clot
   return piece({ n, x: p.x, y: p.y, s: p.len / (cut[2] * SIZE / (cut[6] ?? 1)), cloth: p.cloth, night: p.night });
 };
 
-const FIELD: Record<string, string> = { hills: 'plains', deep: 'forest' };
+const LAND: Record<string, string> = { hills: 'plains', deep: 'forest', water: 'swamp' };
 /** The picture of the open ground in a province, by its land and the season. */
-function groundOf(g: Game, x: number, y: number): string | undefined {
-  const t = g.map[y * g.w + x]?.t ?? 'plains', sea = isWinter(g) ? 'winter' : 'summer', n = [`field-${t}-${sea}`, `field-${FIELD[t]}-${sea}`, `field-plains-${sea}`, 'field-plains-summer'].find(k => ART[k]);
+export function groundOf(g: Game, x: number, y: number): string | undefined {
+  const t = g.map[y * g.w + x]?.t ?? 'plains', sea = isWinter(g) ? 'winter' : 'summer', n = [`war-${LAND[t] || t}-${sea}`, `war-plains-${sea}`, 'war-plains-summer'].find(k => ART[k]);
   return n && ART[n];
 }
-/** The open ground a host stands on, filling whatever lies behind the picture. */
-export const Field = (p: { g: Game; x: number; y: number }) => <img class="ground under" src={groundOf(p.g, p.x, p.y)} alt="" draggable={false} decoding="async" />;
+/** The open land a host stands on, as far as the eye goes. `at` says how far down the picture the sky ends. */
+export const Field = (p: { g: Game; x: number; y: number; at?: number }) => <div class="war" style={p.at ? `--q:${p.at}` : undefined}><img src={groundOf(p.g, p.x, p.y)} alt="" draggable={false} decoding="async" /></div>;

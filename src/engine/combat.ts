@@ -86,9 +86,24 @@ export function battle(g: Game, atkF: Force, defF: Force, o: BattleOpts): Battle
   else D.dfMult *= 1 + TERRAIN[o.terrain].def / 100;
   const rows: (string | number)[][] = [];
   for (const s of [A, D]) for (const u of s.units) rows.push([s.atk ? 'Attacker' : 'Defender', u.idx + 1 + (u.idx >= 5 ? ' (reserve)' : ''), u.t ? `${u.t.n} ${RACES[u.t.race].name === 'Beast' ? '' : RACES[u.t.race].name + ' '}${TROOPS[u.t.kind].name.toLowerCase()}` : 'no soldiers', u.t ? u.t.lvl : '', u.t ? Math.round(u.t.morale) : '', u.c ? u.c.name : '']);
-  E.push({ k: 'p', t: `${fname(atkF)}${A.cmd ? ', commanded by ' + A.cmd.name + ',' : ''} attacks ${fname(defF)}${D.cmd ? ', commanded by ' + D.cmd.name : ''} in the ${TERRAIN[o.terrain].name.toLowerCase()} at ${o.place}.${walls ? ` The defenders stand behind walls of level ${walls}.` : ''}${atkF.mode === 'forced' ? ' The attackers are worn from a forced march.' : ''}` });
+  const intro: Extract<Entry, { k: 'p' }> = { k: 'p', t: `${fname(atkF)}${A.cmd ? ', commanded by ' + A.cmd.name + ',' : ''} attacks ${fname(defF)}${D.cmd ? ', commanded by ' + D.cmd.name : ''} in the ${TERRAIN[o.terrain].name.toLowerCase()} at ${o.place}.${walls ? ` The defenders stand behind walls of level ${walls}.` : ''}${atkF.mode === 'forced' ? ' The attackers are worn from a forced march.' : ''}` };
+  E.push(intro);
   E.push({ k: 'tbl', head: ['Side', 'Slot', 'Troops', 'Level', 'Morale', 'Leader'], rows });
   A.s0 = active(A).reduce((a, u) => a + uStr(u, o.terrain), 0); D.s0 = active(D).reduce((a, u) => a + uStr(u, o.terrain), 0);
+
+  /** How whole each leader still is, in quarters. The report notes it at the start and wherever it changes. */
+  const whole = new Map<Unit, number>();
+  const hearts = (): [number, number, number][] => {
+    const out: [number, number, number][] = [];
+    for (const s of [A, D]) for (const u of s.units) {
+      if (!u.c && !whole.has(u)) continue;
+      const n = u.c && u.c.state === 'ok' && u.c.wounds < 100 ? 4 - Math.floor(u.c.wounds / 25) : 0;
+      if (whole.get(u) !== n) { whole.set(u, n); out.push([s.atk ? 0 : 1, u.idx + 1, n]); }
+    }
+    return out;
+  };
+  const line = (t: string, dice?: [number, number, number][]) => { const h = hearts(), e: Extract<Entry, { k: 'p' }> = { k: 'p', t }; if (dice?.length) e.dice = dice; if (h.length) e.hearts = h; E.push(e); };
+  intro.hearts = hearts();
 
   // --- magic ---
   const notes: string[] = [];
@@ -102,11 +117,15 @@ export function battle(g: Game, atkF: Force, defF: Force, o: BattleOpts): Battle
       if (c.battleSpell === 'ward') { s.dfMult *= 1.2; notes.push(`${c.name} raises a ward over ${s.f.name}.`); }
       if (c.battleSpell === 'bless') { for (const u of s.units) if (u.t) u.t.morale = Math.min(150, u.t.morale + 8 + lv); notes.push(`${c.name} blesses the host of ${s.f.name}.`); }
       if (c.battleSpell === 'dread') { for (const u of e.units) if (u.t && !TROOPS[u.t.kind].monster) u.t.morale = Math.max(30, u.t.morale - 8 - lv); notes.push(`${c.name} looses a dread upon ${e.f.name}.`); }
-      if (c.battleSpell === 'firestorm') { const t = largest(e); if (t) { const b = e.lost; hit(t, lv * 30 * e.dfMult * 0.8, notes); notes.push(`${c.name} calls a firestorm on the ${uName(t)}${e.lost - b ? `, killing ${e.lost - b}` : ''}.`); } }
-      if (c.battleSpell === 'smite') { const t = largest(e); if (t) { const m = t.t && (TROOPS[t.t.kind].monster || t.t.kind === 'wisps'); const b = e.lost; hit(t, lv * 40 * (m ? 1 : 0.3) * e.dfMult, notes); notes.push(`${c.name} smites the ${uName(t)}${e.lost - b ? `, felling ${e.lost - b}` : ''}.`); } }
+      if (c.battleSpell === 'firestorm') { const t = largest(e); if (t) { const b = e.lost, whom = uName(t); hit(t, lv * 30 * e.dfMult * 0.8, notes); notes.push(`${c.name} calls a firestorm on ${t.t ? 'the ' : ''}${whom}${e.lost - b ? `, killing ${e.lost - b}` : ''}.`); } }
+      if (c.battleSpell === 'smite') { const t = largest(e); if (t) { const m = t.t && (TROOPS[t.t.kind].monster || t.t.kind === 'wisps'); const b = e.lost, whom = uName(t); hit(t, lv * 40 * (m ? 1 : 0.3) * e.dfMult, notes); notes.push(`${c.name} smites ${t.t ? 'the ' : ''}${whom}${e.lost - b ? `, felling ${e.lost - b}` : ''}.`); } }
     }
   }
-  if (notes.length) E.push({ k: 'p', t: 'Before the lines meet: ' + notes.join(' ') });
+  if (notes.length) line('Before the lines meet: ' + notes.join(' '));
+
+  /** What luck a company, or whoever fights alone, has in this round: its die of twenty moves its blows by up to 15 in the hundred either way. The report keeps the numbers, so that the table can roll them again. */
+  let dice: [number, number, number][] = [];
+  const fortune = (s: Side, u: Unit) => { const luck = rnd(g); dice.push([s.atk ? 0 : 1, u.idx + 1, 1 + Math.floor(luck * 20)]); return 0.85 + luck * 0.3; };
 
   // --- missiles ---
   const volley = (only?: Side, factor = 1): number[] => {
@@ -117,7 +136,7 @@ export function battle(g: Game, atkF: Force, defF: Force, o: BattleOpts): Battle
         if (!u.t || u.t.n <= 0) continue;
         const mis = TROOPS[u.t.kind].mis; if (mis <= 0) continue;
         const tg = pickTarget(u, e); if (!tg) continue;
-        let H = u.t.n * (mis + RACES[u.t.race].mis + u.t.lvl * 0.5) * (u.t.morale / 100) * 0.1 * factor * (0.85 + rnd(g) * 0.3) * (u.line < 0 ? 0.6 : 1);
+        let H = u.t.n * (mis + RACES[u.t.race].mis + u.t.lvl * 0.5) * (u.t.morale / 100) * 0.1 * factor * fortune(s, u) * (u.line < 0 ? 0.6 : 1);
         if (s.atk && walls) H *= 0.6;
         pend.push([tg.main, tg.second ? H * 0.8 : H]); if (tg.second) pend.push([tg.second, H * 0.2]);
       }
@@ -127,10 +146,10 @@ export function battle(g: Game, atkF: Force, defF: Force, o: BattleOpts): Battle
     k[0] = A.lost - before[0]; k[1] = D.lost - before[1];
     return k;
   };
-  if (o.surprise) { const k = volley(A); E.push({ k: 'p', t: `Surprise! ${atkF.name} strikes before ${defF.name} can form up${k[1] ? `, and a first volley fells ${k[1]}` : ''}.` }); }
+  if (o.surprise) { const k = volley(A); line(`Surprise! ${atkF.name} strikes before ${defF.name} can form up${k[1] ? `, and a first volley fells ${k[1]}` : ''}.`); }
   if ([A, D].some(s => s.units.some(u => u.t && TROOPS[u.t.kind].mis > 0))) {
-    const k = volley();
-    if (k[0] || k[1]) E.push({ k: 'p', t: `The missile exchange: ${atkF.name} loses ${k[0]}, ${defF.name} loses ${k[1]}.` });
+    dice = []; const k = volley();
+    if (k[0] || k[1]) line(`The missile exchange: ${atkF.name} loses ${k[0]}, ${defF.name} loses ${k[1]}.`, dice);
   }
 
   // --- melee rounds ---
@@ -143,7 +162,7 @@ export function battle(g: Game, atkF: Force, defF: Force, o: BattleOpts): Battle
     return false;
   };
   for (r = 1; r <= 10; r++) {
-    const ev: string[] = [];
+    const ev: string[] = []; dice = [];
     for (const s of [A, D]) { // reserves fill gaps
       const res = active(s).filter(u => u.line < 0);
       const taken = new Set(front(s).map(u => u.line));
@@ -154,7 +173,7 @@ export function battle(g: Game, atkF: Force, defF: Force, o: BattleOpts): Battle
     for (const [s, e] of [[A, D], [D, A]] as [Side, Side][]) for (const u of front(s)) {
       u.roundStart = u.t ? u.t.n : 0; u.killed = 0;
       const tg = pickTarget(u, e); if (!tg) continue;
-      let S = uStr(u, o.terrain) * (0.85 + rnd(g) * 0.3);
+      let S = uStr(u, o.terrain) * fortune(s, u);
       if (r === 1 && u.t) { const chg = TROOPS[u.t.kind].chg; const braced = tg.main.t && TROOPS[tg.main.t.kind].braced; if (chg && !(walls && s.atk) && !(braced && chg >= 40)) S *= 1 + chg / 100; }
       if (r === 1 && o.surprise && s.atk) S *= 1.25;
       if (tg.flank) S *= 1.25;
@@ -163,7 +182,7 @@ export function battle(g: Game, atkF: Force, defF: Force, o: BattleOpts): Battle
     }
     const b = [A.lost, D.lost];
     for (const [u, H] of pend) hit(u, H, ev);
-    if (r > 1) volley(undefined, 0.4);
+    const thrown = dice; dice = []; if (r > 1) volley(undefined, 0.4);
     // morale and routs
     for (const s of [A, D]) for (const u of front(s)) {
       if (u.t) {
@@ -176,7 +195,7 @@ export function battle(g: Game, atkF: Force, defF: Force, o: BattleOpts): Battle
       if (u.c && !u.out && (!u.t || u.t.n <= 0) && u.c.wounds >= 60) { u.out = true; if (u.c.wounds < 100) ev.push(`${u.c.name} withdraws, bleeding.`); }
       if (u.c && u.c.wounds >= 100 && u.c.state === 'ok') { u.c.state = 'dead'; u.c.slot = 0; res.dead.push(u.c); ev.push(`${u.c.name} falls and does not rise.`); if (!u.t) u.out = true; u.c = null; }
     }
-    E.push({ k: 'p', t: `Round ${r}${r === 1 ? ' (the charge)' : ''}: ${atkF.name} loses ${A.lost - b[0]}, ${defF.name} loses ${D.lost - b[1]}. ${ev.join(' ')}` });
+    line(`Round ${r}${r === 1 ? ' (the charge)' : ''}: ${atkF.name} loses ${A.lost - b[0]}, ${defF.name} loses ${D.lost - b[1]}. ${ev.join(' ')}`, thrown);
     if (sideCheck(A) || sideCheck(D)) break;
   }
   res.rounds = Math.min(r, 10);

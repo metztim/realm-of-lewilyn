@@ -444,11 +444,52 @@ def _(k, M, r):
     light('SUN', (.62, .62, .34), (0, 0, 0), 5.2, .02, (1., .74, .46)); world((.5, .58, .8), .66); camera((-26, -48, 34), (40, 900, 28), 31)
     return dict(hy=.43, sky=dict(stops=[(0, bgr((1., .82, .55))), (.2, bgr((.95, .72, .54))), (.5, bgr((.6, .62, .7))), (1, bgr((.2, .32, .52)))], seed=91, cl=(bgr((.52, .47, .56)), bgr((1., .82, .62))), cover=(.47, .7), k=.9, sun=(.72, .31, .021, bgr((1., .9, .66)), .17, .36), sc=.8), fog=(2500, bgr((.9, .72, .56)), .8), after=lambda im, pt, sm: birds(rays(im, .72, .31, 10, 170, bgr((1., .78, .46)), .2, 7, 17), flock(.3, .24, .07, .04, 13, .006, 8) + [(.44, .17, .012)], bgr((.2, .17, .2))), grade=dict(g=.8, sat=1.12, con=.24, vig=.3), loose=True)
 
+# ---------------------------------------------------------------- the ground a battle is fought on, seen from the rise behind one's own lines
+def turf(name, a, b, c, d, snow=0.):
+    """Open ground seen from a rise: broad patches, smaller ones in them, and worn places."""
+    m = N(name); p = m.n('NewGeometry').outputs['Position']; g = m.n('SeparateXYZ'); m.set(g, 'Vector', m.n('NewGeometry').outputs['Normal']); hard = lambda v, lo, hi: m.ramp(v, [(lo, (0, 0, 0)), (hi, (1, 1, 1))])
+    q = m.mix(hard(m.noise(.0042, 5, .62, p), .42, .6), a, b); q = m.mix(m.math('MULTIPLY', hard(m.noise(.017, 5, .66, p), .5, .64), .75), q, c); q = m.mix(m.math('MULTIPLY', hard(m.noise(.05, 5, .7, p), .56, .7), .8), q, d); q = m.mix(m.math('MULTIPLY', m.noise(.21, 4, .7, p), .55), q, tuple(v * .5 for v in a))
+    steep = m.ramp(m.math('ADD', g.outputs[2], m.math('MULTIPLY', m.math('SUBTRACT', m.noise(.03, 5, .7, p), .5), .3)), [(.66, (1, 1, 1)), (.86, (0, 0, 0))]); q = m.mix(steep, q, (.2, .185, .165))
+    if snow: f = m.math('MULTIPLY', hard(m.math('ADD', m.noise(.012, 6, .68, p), m.math('MULTIPLY', m.math('SUBTRACT', m.noise(.07, 5, .7, p), .5), .5)), .37, .47), m.ramp(g.outputs[2], [(.7, (0, 0, 0)), (.9, (1, 1, 1))])); q = m.mix(m.math('MULTIPLY', f, snow), q, m.mix(m.noise(.02, 4, .6, p), (.66, .72, .82), (.84, .86, .88)))
+    m.bsdf(Base_Color=q, Roughness=.97, Specular_IOR_Level=.1, Normal=m.bump(m.noise(.5, 6, .75, p), .8, 2.2)); return m.m
+def passing(im, hy, seed, k, sc=1.):
+    """The shadows of clouds, lying on the ground and growing smaller towards the horizon."""
+    H, W = im.shape[:2]; n = fbm(1024, 9, seed, 4); y, x = np.mgrid[:H, :W].astype(np.float32); e = (y / H - hy); d = 1 / np.maximum(e + .05, .02); q = cv2.remap(n, np.mod((x / W - .5) * d * 74 * sc + 400, 1023).astype(np.float32), np.mod(d * 60 * sc + 90, 1023).astype(np.float32), cv2.INTER_LINEAR); a = st(.46, .62, q) * st(.0, .05, e) * k; return im * (1 - a[..., None] * C(.62, .8, 1.))
+def war(land, sea, k, M, r):
+    """An open field between two hosts, with nobody on it yet: the land beside it, and the sky above."""
+    snow = sea == 'winter'; dry = land == 'waste'; n = len(land)
+    col = dict(plains=((.1, .125, .045), (.2, .2, .075), (.27, .235, .1), (.17, .125, .075)), forest=((.07, .1, .04), (.125, .15, .06), (.18, .16, .075), (.13, .095, .055)), moor=((.1, .105, .05), (.18, .135, .075), (.22, .12, .14), (.12, .09, .07)), mountain=((.1, .115, .065), (.18, .185, .11), (.26, .245, .2), (.2, .18, .15)), swamp=((.055, .075, .035), (.1, .115, .05), (.15, .14, .07), (.08, .065, .04)), waste=((.2, .115, .065), (.32, .195, .105), (.38, .27, .16), (.16, .085, .055)))[land]
+    f0, f2, f1 = wavy(n * 7 + 3, 16, 210), wavy(n * 3 + 5, 5, 60), wavy(n * 5 + 1, 110, 1500); amp = dict(mountain=1.6, swamp=.5, moor=1.5).get(land, 1.); f = lambda X, Y: (f0(X, Y) + f2(X, Y) * .5) * amp * (.55 + .45 * st(150, 700, np.abs(X))) + f1(X, Y) * amp * st(1500, 3600, Y) + dict(mountain=300, moor=170, swamp=0).get(land, 100) * st(1900, 6000, Y) * (.55 + .45 * np.sin(X * .0011 + n))
+    g = turf('g', *col, snow=.96 if snow else 0.); ground(f, -1500, 1500, 90, 1750, g, 340); ground(lambda X, Y: f(X, Y) - 1.5, -9000, 9000, 1700, 12000, g, 280)
+    if land == 'swamp': water(-3.6, -5200, 5200, 90, 7000, (.035, .045, .04) if not snow else (.2, .25, .3), .07, .2)
+    if land in ('plains', 'waste', 'forest', 'moor'): w = lambda Y: 40 + 150 * np.sin(Y * .0021 + .9) * st(150, 1000, Y); track(w, f, 95, 3600, 30, turf('t', *(((.2, .155, .1), (.25, .195, .125), (.29, .235, .155), (.15, .11, .07)) if not dry else ((.33, .21, .125), (.42, .29, .18), (.48, .35, .22), (.26, .155, .095))), snow=.55 if snow else 0.), 460)
+    else: w = lambda Y: 0 * Y
+    # what grows and what lies about: nothing tall where the hosts will stand, but woods beyond them
+    side = lambda x, y: abs(x) > 300 + .3 * y and y > 420; far = lambda x, y: y > 1750 and abs(x - w(y)) > 70 and math.sin(x * .0031 + n) + math.sin(y * .0027 + x * .0011) > dict(forest=-.6, plains=.45, moor=1.1, mountain=.5, swamp=.7, waste=1.3)[land]
+    big = dict(plains=(('oak', 100), ('elm', 92), ('oak', 84)), forest=(('oak', 128), ('pine', 180), ('elm', 118), ('pine', 150)), moor=(('dead', 80), ('pine', 92)), mountain=(('pine', 140), ('pine', 104)), swamp=(('dead', 112), ('dead', 86)), waste=(('dead', 78),))[land]; T = trees(M, *big)
+    wood(T, f, dict(forest=300, plains=60, mountain=90, swamp=60).get(land, 26), (-2100, 2100, 420, 2000), r, (.75, 1.35), side); wood(T, f, dict(forest=900, plains=420, mountain=420, swamp=160, moor=60, waste=30)[land], (-4200, 4200, 1750, 5600), r, (.9, 1.6), far)
+    wood(trees(M, *dict(moor=(('heath', 13), ('heath', 18), ('bush', 14)), waste=(('dead', 14),)).get(land, (('bush', 22), ('bush', 15), ('heath', 11)))), f, dict(moor=700, waste=60, swamp=320).get(land, 170), (-1500, 1500, 150, 2300), r, (.5, 1.4), lambda x, y: abs(x) > 150 + .24 * y)
+    if land in ('mountain', 'waste', 'moor'):
+        P = crags(M, 4)
+        for c in range({'mountain': 110, 'waste': 70}.get(land, 30)): y = r.uniform(200, 3000); x = r.choice([-1, 1]) * r.uniform(250 + .3 * y, 600 + 1. * y); q = r.uniform(12, 46) * (1 + y / 1500); put(P[c % 4], x, y, float(f(x, y)) + q * .2, (q * r.uniform(.8, 1.4), q * r.uniform(.8, 1.3), q * r.uniform(.6, 1.7) * (1.7 if dry else 1.)), r.random() * 6.3)
+    wood(trees(M, ('bush', 5), ('heath', 4), ('bush', 3)) if not dry else trees(M, ('dead', 8)), f, 420 if not dry else 80, (-560, 560, 130, 1500), r, (.5, 1.3))
+    if land in ('plains', 'moor'): H = houses(M); [put(H[i % 5], x, y, float(f(x, y)) - .5, 1.7, a) for i, (x, y, a) in enumerate(((-820, 2300, .3), (-760, 2350, -.4), (-880, 2380, 1.2), (-700, 2290, .1), (-800, 2440, 2.), (930, 3100, .4), (1010, 3140, 1.4), (860, 3180, -.3)))]
+    m = soil('m', (.17, .18, .18), (.23, .24, .22), (.2, .2, .19), snow=1100. if snow else 2100. if land == 'mountain' else 0., sc=.004) if not dry else soil('m', (.24, .15, .1), (.32, .2, .13), (.19, .12, .09), snow=1400. if snow else 0., sc=.004)
+    if land == 'mountain': range_(M, m, 8200, (-8400, 8600), 2100, r, 5, .8, -60); range_(M, m, 12500, (-12500, 12500), 3700, r, 14, .8, -100)
+    elif land != 'swamp': range_(M, m, 9800, (-10500, 10500), dict(plains=1050, forest=1200, moor=900, waste=1600)[land], r, dict(plains=8, forest=13, moor=21, waste=34)[land], .9, -60)
+    light('SUN', (-.9, .3, .4), (0, 0, 0), (4.9 if not dry else 5.2) if not snow else 3.1, .02, (1., .84, .6) if not snow else (1., .88, .72)); world((.46, .58, .82), .6 if not snow else .72); camera((0, -40, 205), (0, 1000, -48), 24)
+    sk = dict(waste=((.96, .74, .5), (.82, .58, .42), (.46, .4, .42)), swamp=((.86, .84, .68), (.66, .7, .62), (.36, .44, .44)), moor=((.95, .84, .7), (.68, .7, .76), (.32, .4, .55))).get(land, ((.97, .88, .7), (.7, .77, .8), (.29, .46, .67))) if not snow else ((.93, .88, .82), (.76, .79, .84), (.5, .58, .69)); cl = ((.6, .5, .48), (.98, .8, .62)) if dry and not snow else ((.52, .56, .54), (.9, .88, .78)) if land == 'swamp' and not snow else ((.62, .65, .72), (1., .96, .88)) if not snow else ((.66, .69, .75), (.98, .96, .94))
+    air = dict(waste=(.86, .66, .5), swamp=(.72, .74, .64)).get(land, (.8, .82, .78)) if not snow else (.82, .85, .89)
+    return dict(hy=.24, sky=dict(stops=[(0, bgr(sk[0])), (.4, bgr(sk[1])), (1, bgr(sk[2]))], seed=n * 13 + snow, cl=(bgr(cl[0]), bgr(cl[1])), cover=(.42, .66), k=.9, sun=(.12, .1, 0, bgr((1., .9, .7)), .3, .34), sc=.7), fog=(dict(swamp=2600, forest=5600).get(land, 7600), bgr(air), .8, .16), after=lambda im, pt, sm: birds(passing(im, .24, n * 3 + snow, .42 if not snow else .3), flock(.72, .12, .1, .04, 12, .006, n), bgr((.2, .2, .22))), grade=dict(g=.8 if not snow else .86, sat=1.18, con=.3, vig=.22), loose=True)
+LANDS = ('plains', 'forest', 'moor', 'mountain', 'swamp', 'waste')
+for land in LANDS:
+    for sea in ('summer', 'winter'): sight(f'war-{land}-{sea}', 2000, 1250, snow=float(sea == 'winter'))(lambda k, M, r, a=land, b=sea: war(a, b, k, M, r))
+
 def go(out, names):
     os.makedirs(out, exist_ok=True); Q = float(os.environ.get('SIZE', 1))
     for nm in names:
         if os.path.exists(f'{out}/{nm}.png') and not os.environ.get('AGAIN'): continue
-        t0 = time.time(); f, W, H, o = S[nm]; W, H = int(W * Q), int(H * Q); s = reset(W, H, int(os.environ.get('SPP', 20)), transparent=True); s.cycles.adaptive_threshold = .06; s.cycles.max_bounces = 4; s.render.threads_mode = 'FIXED'; s.render.threads = int(os.environ.get('THREADS', 3)); M = mats(0.); m = N('cloth2'); m.bsdf(Base_Color=(.5, .43, .33), Roughness=.9); M['cloth2'] = m.m; more(M); flames(M)
+        t0 = time.time(); f, W, H, o = S[nm]; W, H = int(W * Q), int(H * Q); s = reset(W, H, int(os.environ.get('SPP', 20)), transparent=True); s.cycles.adaptive_threshold = .06; s.cycles.max_bounces = 4; s.render.threads_mode = 'FIXED'; s.render.threads = int(os.environ.get('THREADS', 3)); M = mats(o.get('snow', 0.)); m = N('cloth2'); m.bsdf(Base_Color=(.5, .43, .33), Roughness=.9); M['cloth2'] = m.m; more(M); flames(M)
         k = Kit(sum(map(ord, nm))); r = np.random.default_rng(sum(map(ord, nm))); D = f(k, M, r); k.finish(M); bpy.context.view_layer.update(); cam = s.camera; cam.data.clip_end = 20000
         def pt(p): v = world_to_camera_view(s, cam, Vector(p)); return v.x, 1 - v.y
         pts = pt; tmp = f'{out}/{nm}-raw.png'; render(tmp); t1 = time.time()

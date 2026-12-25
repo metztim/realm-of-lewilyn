@@ -10,6 +10,7 @@ export const ART = named<string>({
   ...import.meta.glob('../art/town/*.webp', { eager: true, query: '?url', import: 'default' }),
   ...import.meta.glob('../art/land/*.webp', { eager: true, query: '?url', import: 'default' }),
   ...import.meta.glob('../art/host/*.webp', { eager: true, query: '?url', import: 'default' }),
+  ...import.meta.glob('../art/war/*.webp', { eager: true, query: '?url', import: 'default' }),
   ...import.meta.glob('../art/stuff/*.webp', { eager: true, query: '?url', import: 'default' }),
 });
 // Far places, as travellers tell of them. They go by names of their own: a sight called "host" is not the sheet of soldiers.

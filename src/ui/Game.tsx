@@ -43,6 +43,7 @@ import './table.css';
 import './paint.css';
 import './party.css';
 import './tale.css';
+import './war.css';
 import './tools.css';
 import './talk.css';
 

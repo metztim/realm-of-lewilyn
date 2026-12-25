@@ -9,12 +9,12 @@ import { BIG, LIKE, figure, muster } from './troops';
 // one of its soldiers under the standard. Each is struck once and kept as a picture for as long as the game is open.
 
 const struck = new Map<string, string>(), PX = 128;
-const groundFor = (g: Game, f: Force, low: boolean) => { const t = g.map[f.y * g.w + f.x]?.t ?? 'plains', s = isWinter(g) ? 'winter' : 'summer'; return low ? [`field-${t === 'hills' ? 'plains' : t === 'deep' ? 'forest' : t}-${s}`, `field-plains-${s}`] : [`${t}-${s}`, `plains-${s}`]; };
+const groundFor = (g: Game, f: Force, low: boolean) => { const t = g.map[f.y * g.w + f.x]?.t ?? 'plains', s = isWinter(g) ? 'winter' : 'summer'; return low ? [`war-${t === 'hills' ? 'plains' : t === 'deep' ? 'forest' : t}-${s}`, `war-plains-${s}`] : [`${t}-${s}`, `plains-${s}`]; };
 const firstOf = async (names: string[]) => { for (const n of names) { const im = await picture(n); if (im) return im; } return null; };
 
 async function strike(g: Game, f: Force, cloth: string): Promise<string> {
   const cv = blank(PX, PX), c = cv.getContext('2d')!, home = f.type === 'location', land = await firstOf(groundFor(g, f, !home)); c.imageSmoothingQuality = 'high';
-  if (land) { const side = Math.min(land.width, land.height) * (home ? 0.42 : 0.62); c.drawImage(land, (land.width - side) / 2, (land.height - side) * (home ? 0.5 : 0.42), side, side, 0, 0, PX, PX); }
+  if (land) { const side = Math.min(land.width, land.height) * (home ? 0.42 : 0.5); c.drawImage(land, (land.width - side) / 2, home ? (land.height - side) * 0.5 : land.height * 0.08, side, side, 0, 0, PX, PX); }
   if (home) {
     const season = isWinter(g) ? 'winter' : 'summer', big = f.loc!.kind === 'castle' || f.loc!.kind === 'city', cuts = CUTS[season] || {}, [sheet, banner] = await Promise.all([picture(season), picture(`${season}-banner`)]);
     const put = (n: string, x: number, y: number, wide: number, dyed = false) => {

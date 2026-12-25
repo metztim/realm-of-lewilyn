@@ -53,11 +53,11 @@ function paint(c: CanvasRenderingContext2D, px: number, m: M3, dy: number, squas
 }
 
 /** One throw. It rolls when it is first seen, after `wait` milliseconds, and lies still from then on. */
-export function Die(p: { n: number; need: number; size?: number; wait?: number; still?: boolean }) {
-  const ref = useRef<HTMLCanvasElement>(null), size = p.size ?? 76, ok = p.n >= p.need;
+export function Die(p: { n: number; /** What it had to show; without it the number is luck, for better or worse. */ need?: number; size?: number; wait?: number; still?: boolean; title?: string }) {
+  const ref = useRef<HTMLCanvasElement>(null), size = p.size ?? 76, need = p.need ?? 0, ok = p.n >= need;
   useEffect(() => {
     const cv = ref.current; if (!cv) return; const k = Math.min(2, window.devicePixelRatio || 1), px = Math.round(size * k), c = cv.getContext('2d')!; cv.width = cv.height = px;
-    const side = NUMBERS.indexOf(p.n), F = frameOf(side), rest = times(about([1, 0, 0], 0.16), F), seed = p.n * 7 + p.need * 13 + (p.wait || 0), axis: V3 = [Math.sin(seed), 1.2 * Math.cos(seed * 1.7), 0.5 + 0.4 * Math.sin(seed * 2.3)];
+    const side = NUMBERS.indexOf(p.n), F = frameOf(side), rest = times(about([1, 0, 0], 0.16), F), seed = p.n * 7 + need * 13 + (p.wait || 0), axis: V3 = [Math.sin(seed), 1.2 * Math.cos(seed * 1.7), 0.5 + 0.4 * Math.sin(seed * 2.3)];
     const lie = () => { paint(c, px, rest, 0, 1, ok ? 0 : 1); cv.parentElement?.classList.add('landed'); };
     if (p.still || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { document.fonts.load('600 20px "Grenze Gotisch"').then(lie, lie); lie(); return; }
     let raf = 0; const t0 = performance.now() + (p.wait || 0), ms = 1250;
@@ -70,8 +70,8 @@ export function Die(p: { n: number; need: number; size?: number; wait?: number; 
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [p.n, p.need, size]);
-  return <span class={`die ${ok ? 'ok' : 'no'} ${p.n === 20 || p.n === 1 ? 'rare' : ''}`} data-need={`${p.need}+`} title={`Threw ${p.n}. ${p.need} or better was needed.`}><canvas ref={ref} style={`width:${size}px;height:${size}px`} role="img" aria-label={`A ${p.n} on the die, where ${p.need} was needed`} /></span>;
+  }, [p.n, need, size]);
+  return <span class={`die ${ok ? 'ok' : 'no'} ${p.n === 20 || p.n === 1 ? 'rare' : ''}`} data-need={need ? `${need}+` : undefined} title={p.title || `Threw ${p.n}. ${need} or better was needed.`}><canvas ref={ref} style={`width:${size}px;height:${size}px`} role="img" aria-label={need ? `A ${p.n} on the die, where ${need} was needed` : `A ${p.n} on the die`} /></span>;
 }
 
 /** What the die must show for something to come off, from its chance in a hundred. */

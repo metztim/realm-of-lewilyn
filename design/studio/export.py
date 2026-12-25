@@ -1,8 +1,8 @@
 """Cuts the painted pictures down to what the game ships: small WebP files. export.py LAB REPO"""
 import sys, os, glob, json; from PIL import Image; import numpy as np, cv2
 LAB, ART = sys.argv[1], sys.argv[2] + '/src/art'
-only = sys.argv[3:] or ['people', 'town', 'land', 'rooms', 'field', 'sights', 'stills']
-for d in ('people', 'faces', 'town', 'land', 'rooms', 'host', 'sights', 'stills', 'stuff'): os.makedirs(f'{ART}/{d}', exist_ok=True)
+only = sys.argv[3:] or ['people', 'town', 'land', 'rooms', 'field', 'mini', 'war', 'sights', 'stills']
+for d in ('people', 'faces', 'town', 'land', 'rooms', 'host', 'war', 'sights', 'stills', 'stuff'): os.makedirs(f'{ART}/{d}', exist_ok=True)
 fresh = lambda src, dst: not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src)
 def mask(a, path, q=60): z = np.zeros((*a.shape, 4), np.uint8); z[..., 3] = a; Image.fromarray(z).save(path, 'WEBP', quality=1, alpha_quality=q, method=6)
 def rd(p): im = cv2.imread(p, -1); return cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA if im.ndim == 3 and im.shape[2] == 4 else cv2.COLOR_BGR2RGB) if im.ndim == 3 else im
@@ -37,27 +37,48 @@ if 'land' in only:
         n = os.path.basename(p)[:-4]
         if n.endswith('-raw') or not fresh(p, f'{ART}/land/{n}.webp'): continue
         im = grade(rd(p), 'winter' if 'winter' in n else 'summer'); Image.fromarray(im).save(f'{ART}/land/{n}.webp', 'WEBP', quality=74, alpha_quality=60, method=6)
+small = lambda a, k: cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else a
+def pack(name, ims, ms, at, WW=2048):
+    """Lays the pieces out on one sheet, tallest first, with their dyed cloth on a second one and their places in a list."""
+    pos, X, Y, row = {}, 0, 0, 0
+    for n in sorted(ims, key=lambda n: -ims[n].shape[0]):
+        h, w = ims[n].shape[:2]
+        if X + w + 2 > WW: X, Y, row = 0, Y + row + 2, 0
+        pos[n] = (X, Y, w, h); X += w + 2; row = max(row, h)
+    HH = Y + row; sheet, ban = np.zeros((HH, WW, 4), np.uint8), np.zeros((HH, WW), np.uint8)
+    for n in ims: x, y, w, h = pos[n]; sheet[y:y + h, x:x + w] = ims[n]; ban[y:y + h, x:x + w] = ms[n]
+    if ims: Image.fromarray(grade(sheet, 'summer')).save(f'{ART}/host/{name}.webp', 'WEBP', quality=82, alpha_quality=75, method=6); mask(ban, f'{ART}/host/{name}-banner.webp', 60); json.dump({n: [*pos[n], *at[n]] for n in sorted(ims)}, open(f'{ART}/host/{name}.json', 'w'), separators=(',', ':'))
+FINER = dict(giant=6.5, drake=6., wyvern=7.)                                # as in minis.py: how many dots went to a step
+def figurine(p, k):
+    """A miniature from minis.py, cut to what is painted, `k` times its size: the picture, its cloth, where its foot is, and how much finer it is than the soldiers' sheet."""
+    im, m = rd(p + '.png'), cv2.imread(p + '-m.png')[..., 0]; ax, ay = (float(v) for v in open(p + '.txt').read().split()[:2]); n = os.path.basename(p); ppu = 4.5 if n.startswith('den-') else FINER.get(n[:-2], 8.); ys, xs = np.nonzero(im[..., 3] > 6); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    return small(im[y0:y1, x0:x1], k), small(m[y0:y1, x0:x1], k), [round((ax - x0) * k), round((ay - y0) * k), round(ppu / 4.5 * k, 3)]
+MINIS = sorted(os.path.basename(p)[:-4] for p in glob.glob(f'{LAB}/minis/*.txt'))
 if 'field' in only:
-    # soldiers and a camp's gear on one sheet, and the empty fields they stand on
-    N = sorted(os.path.basename(p)[:-4] for p in glob.glob(f'{LAB}/troop/*.txt')); ims, ms = {}, {}; at, X, Y, row, WW = {}, 0, 0, 0, 2048
-    small = lambda a, k: cv2.resize(a, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else a
+    # soldiers and a camp's gear on one sheet, and the miniatures as small as the chart needs them
+    N = sorted(os.path.basename(p)[:-4] for p in glob.glob(f'{LAB}/troop/*.txt')); ims, ms, at = {}, {}, {}
     for n in N:
         k = .8 if '-' in n or n == 'fallen' else 1.; ims[n], ms[n] = small(rd(f'{LAB}/troop/{n}.png'), k), small(cv2.imread(f'{LAB}/troop/{n}-m.png')[..., 0], k)
         if n.startswith('wall'):  # its shadow dies out before the picture ends
             im = ims[n]; w = im.shape[1]; f = np.clip((w - 1 - np.arange(w)) / (w * .09), 0, 1); im[..., 3] = (im[..., 3] * (f * f * (3 - 2 * f))[None]).astype(im.dtype)
         at[n] = [round(float(v) * k) for v in open(f'{LAB}/troop/{n}.txt').read().split()] + [k * (2 / 3 if n.startswith('wall') else 1)]
-    pos = {}
-    for n in sorted(N, key=lambda n: -ims[n].shape[0]):
-        h, w = ims[n].shape[:2]
-        if X + w + 2 > WW: X, Y, row = 0, Y + row + 2, 0
-        pos[n] = (X, Y, w, h); X += w + 2; row = max(row, h)
-    HH = Y + row; sheet, ban = np.zeros((HH, WW, 4), np.uint8), np.zeros((HH, WW), np.uint8)
-    for n in N: x, y, w, h = pos[n]; sheet[y:y + h, x:x + w] = ims[n]; ban[y:y + h, x:x + w] = ms[n]
-    if N: Image.fromarray(grade(sheet, 'summer')).save(f'{ART}/host/host.webp', 'WEBP', quality=82, alpha_quality=75, method=6); mask(ban, f'{ART}/host/host-banner.webp', 60); json.dump({n: [*pos[n], *at[n]] for n in N}, open(f'{ART}/host/host.json', 'w'), separators=(',', ':'))
-    for p in sorted(glob.glob(f'{LAB}/field/*.png')):
+    for n in MINIS:
+        if n.endswith('-f'): ims[f'mini-{n}'], ms[f'mini-{n}'], at[f'mini-{n}'] = figurine(f'{LAB}/minis/{n}', .25 if n[:-2] in ('drake', 'wyvern') else .42)
+    pack('host', ims, ms, at)
+if 'mini' in only:
+    # the miniatures of a fight at close quarters on one sheet, and each den in a picture of its own
+    ims, ms, at, dens = {}, {}, {}, {}
+    for n in MINIS:
+        im, m, a = figurine(f'{LAB}/minis/{n}', 1.)
+        if not n.startswith('den-'): ims[f'mini-{n}'], ms[f'mini-{n}'], at[f'mini-{n}'] = im, m, a; continue
+        Image.fromarray(grade(im, 'summer')).save(f'{ART}/host/{n}.webp', 'WEBP', quality=80, alpha_quality=75, method=6); dens[n] = [0, 0, im.shape[1], im.shape[0], *a]
+    pack('mini', ims, ms, at); json.dump(dens, open(f'{ART}/host/den.json', 'w'), separators=(',', ':'))
+if 'war' in only:
+    # the open land a host stands on, and where battles are fought
+    for p in sorted(glob.glob(f'{LAB}/wars/*.png')):
         n = os.path.basename(p)[:-4]
-        if n.endswith('-raw') or not fresh(p, f'{ART}/host/field-{n}.webp'): continue
-        im = cv2.resize(rd(p), (1900, 1120), interpolation=cv2.INTER_CUBIC); Image.fromarray(grade(im, n.split('-')[1])).save(f'{ART}/host/field-{n}.webp', 'WEBP', quality=72, method=6)
+        if n.endswith(('-raw', '-d')) or not fresh(p, f'{ART}/war/{n}.webp'): continue
+        im = rd(p)[..., :3]; Image.fromarray(cv2.resize(im, (2000, 1250), interpolation=cv2.INTER_AREA)).save(f'{ART}/war/{n}.webp', 'WEBP', quality=68, method=6)
 if 'rooms' in only:
     import brush
     for n in ('hall', 'camp', 'cell'):
@@ -83,4 +104,4 @@ if 'stills' in only:
         n = os.path.basename(p)[:-4]
         if n.endswith('-raw') or not fresh(p, f'{ART}/stills/{n}.webp'): continue
         Image.fromarray(cv2.resize(rd(p)[..., :3], (560, 373), interpolation=cv2.INTER_AREA)).save(f'{ART}/stills/{n}.webp', 'WEBP', quality=74, method=6)
-for d in ('people', 'faces', 'town', 'land', 'rooms', 'host', 'sights', 'stills', 'stuff'): fs = glob.glob(f'{ART}/{d}/*'); print(d, len(fs), sum(os.path.getsize(f) for f in fs) // 1024, 'KB')
+for d in ('people', 'faces', 'town', 'land', 'rooms', 'host', 'war', 'sights', 'stills', 'stuff'): fs = glob.glob(f'{ART}/{d}/*'); print(d, len(fs), sum(os.path.getsize(f) for f in fs) // 1024, 'KB')

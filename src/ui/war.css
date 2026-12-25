@@ -1,0 +1,86 @@
+/* A field of battle and a host drawn up on its land: one painted view, and small pictures pushed about on it.
+   Everything that moves here is moved by the browser alone, and stands still once the field is won. */
+
+/* ---------- the land, with its sky ending where the picture wants it ---------- */
+.war { position: absolute; inset: 0; overflow: hidden; isolation: isolate; background: #6f7d5a; user-select: none; --q: .24; }
+.war img { position: absolute; left: 0; width: 100%; height: max(100%, calc((1 - var(--q)) / .76 * 100%)); top: min(0%, calc((var(--q) - .24 * (1 - var(--q)) / .76) * 100%)); object-fit: cover; object-position: 50% 0; display: block; }
+.war::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(24,12,2,.42), transparent 17%, transparent 74%, rgba(24,12,2,.4)); }
+/* by candlelight the day is almost gone: blue above and below, and a last glow along the edge of the land */
+:root[data-theme="dark"] .war::before { content: ''; position: absolute; inset: 0; z-index: 1; mix-blend-mode: multiply; background: linear-gradient(180deg, #202b5c 0, #4d4a80 calc(var(--q) * 55%), #d48f68 calc(var(--q) * 100%), #8a79a4 calc(var(--q) * 100% + 6%), #6671a8 calc(var(--q) * 100% + 24%), #46538c 100%); }
+:root[data-theme="dark"] .war:has(img[src*="winter"])::before { background: linear-gradient(180deg, #1c2550 0, #434578 calc(var(--q) * 55%), #b98379 calc(var(--q) * 100%), #6f74a8 calc(var(--q) * 100% + 7%), #5767a0 calc(var(--q) * 100% + 26%), #3f4e88 100%); }
+
+/* ---------- the companies ---------- */
+.war-behind, .war-wall { position: absolute; left: 0; top: 0; pointer-events: none; }
+.co { position: absolute; left: 0; top: 0; width: 0; height: 0; transition: transform 1.15s cubic-bezier(.4, .1, .3, 1), opacity .9s; }
+.co canvas { position: absolute; max-width: none; }
+/* by night they carry torches, and stand in a pool of light */
+:root[data-theme="dark"] .co-in::before { content: ''; position: absolute; left: 0; top: 0; width: calc(var(--wide) * 1.5); height: calc(var(--deep) + 90px); translate: -50% -42%; background: radial-gradient(closest-side, rgba(255,176,92,.4), rgba(255,150,70,.16) 55%, transparent); }
+.co.ran { opacity: 0; transition: transform 2.1s cubic-bezier(.5, 0, .8, .7), opacity 2s .4s; }
+.co.live canvas { animation: stir .7s ease-in-out infinite alternate; }
+.co.live canvas + canvas { animation-delay: -.35s; }
+.co.fight canvas { animation: press .42s cubic-bezier(.5, 0, .3, 1) infinite alternate; --by: 5px; }
+.co.fight canvas + canvas { animation-delay: -.42s; }
+.co.fight.near canvas { --by: -5px; }
+.co-tag { position: absolute; z-index: 1; display: flex; align-items: center; gap: 7px; width: max-content; translate: -50% 0; color: #fff3d6; pointer-events: none; }
+.co.far .co-tag { translate: -50% -100%; }
+.co-tag b { font: 700 19px/1 var(--sans); padding: 5px 9px 4px; border-radius: 12px; background: rgba(28,14,4,.66); box-shadow: 0 0 0 1px rgba(255,214,140,.32); }
+.co-tag .face { border-radius: 50%; box-shadow: 0 0 0 2px #e2b25c, 0 0 0 3.5px #2a1405, 0 4px 9px rgba(0,0,0,.6); }
+.co-tag .face + b { margin-left: -14px; padding-left: 17px; z-index: -1; }
+.co-tag .die { margin: -10px -3px -8px; filter: drop-shadow(0 3px 4px rgba(0,0,0,.55)); }
+.co-tag em { position: absolute; left: 50%; bottom: 100%; font: 700 25px/1 var(--display); color: #ff8d72; text-shadow: 0 0 3px #1c0800, 0 1px 3px #1c0800, 0 2px 10px #1c0800; animation: lost 1.8s ease-out both; }
+.co.far .co-tag em { bottom: auto; top: 100%; }
+@keyframes stir { from { transform: translateY(0); } to { transform: translateY(-2px); } }
+@keyframes press { from { transform: translateY(0); } to { transform: translateY(var(--by)); } }
+@keyframes lost { from { opacity: 0; transform: translate(-50%, 6px) scale(.7); } 18% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 60% { opacity: 1; } to { opacity: 0; transform: translate(-50%, -30px); } }
+
+/* ---------- arrows, dust, sparks and spells ---------- */
+.war-fx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.arrow { animation: fly 1.05s linear both; }
+.arrow .arc { animation: arc 1.05s both; }
+@keyframes fly { from { transform: translate(var(--x0), var(--y0)); opacity: 0; } 9%, 92% { opacity: 1; } to { transform: translate(var(--x1), var(--y1)); opacity: 0; } }
+@keyframes arc { from { transform: translateY(0); animation-timing-function: cubic-bezier(.2, .6, .5, 1); } 50% { transform: translateY(var(--rise)); animation-timing-function: cubic-bezier(.5, 0, .8, .4); } to { transform: translateY(0); } }
+.dust { transform-box: fill-box; transform-origin: 50% 80%; animation: dust 1.9s ease-out both; }
+@keyframes dust { from { transform: scale(.3, .2); opacity: 0; } 35% { transform: scale(1, 1.15); opacity: 1; } to { transform: scale(1.15, 1.35); opacity: .3; } }
+.spark { fill: #fff1b8; stroke: #ffb63c; stroke-width: .8; opacity: 0; animation: spark .42s ease-out both; }
+@keyframes spark { from { transform: var(--at) scale(.2); opacity: 0; } 30% { transform: var(--at) scale(1.25); opacity: 1; } to { transform: var(--at) scale(.4); opacity: 0; } }
+.magic { position: absolute; translate: -50% -62%; border-radius: 50%; pointer-events: none; mix-blend-mode: screen; animation: magic 1.9s ease-out both; }
+.magic.ward { background: radial-gradient(closest-side, rgba(90,170,255,.05) 55%, rgba(120,200,255,.5) 88%, rgba(210,240,255,.85) 94%, transparent); }
+.magic.bless { background: repeating-conic-gradient(from 0deg at 50% 0, rgba(255,226,140,.5) 0 5deg, transparent 5deg 13deg); mask: radial-gradient(closest-side, #000, transparent); }
+.magic.fire { background: radial-gradient(closest-side, rgba(255,240,170,.95), rgba(255,150,40,.8) 34%, rgba(220,50,10,.5) 62%, transparent); }
+.magic.smite { background: linear-gradient(90deg, transparent 44%, rgba(255,250,210,.95) 48%, #fff 50%, rgba(255,250,210,.95) 52%, transparent 56%), radial-gradient(closest-side, rgba(255,240,180,.8), transparent 60%); }
+.magic.dread { mix-blend-mode: multiply; background: radial-gradient(closest-side, rgba(40,10,60,.85), rgba(60,20,80,.6) 55%, transparent); }
+@keyframes magic { from { transform: scale(.35); opacity: 0; } 30% { transform: scale(1); opacity: 1; } 70% { transform: scale(1.06); opacity: .9; } to { transform: scale(1.2); opacity: 0; } }
+
+/* ---------- its name when it begins, and how it ended ---------- */
+.war-title { position: absolute; z-index: 3; left: calc((var(--in-l) + 100%) / 2); top: 43%; translate: -50% -50%; width: max-content; max-width: calc(100% - var(--in-l) - 24px); margin: 0; padding: 18px 60px 22px; text-align: center; text-wrap: balance; font: 600 clamp(38px, 6.4vw, 74px)/1.02 var(--display); color: #fff3d6; text-shadow: 0 0 3px #1c0800, 0 2px 4px #1c0800, 0 4px 26px #1c0800; pointer-events: none; background: radial-gradient(closest-side, rgba(24,10,0,.62), transparent); animation: named 2.7s ease-out both; }
+.war-title.won { top: 34%; animation: won 1s cubic-bezier(.2, 1.3, .4, 1) both; color: #ffe39a; }
+.war-title.lost { color: #e9b9a4; }
+@keyframes named { from { opacity: 0; letter-spacing: .06em; } 16%, 72% { opacity: 1; letter-spacing: 0; } to { opacity: 0; } }
+@keyframes won { from { opacity: 0; scale: 1.35; } to { opacity: 1; scale: 1; } }
+
+/* ---------- who leads on either side, and how many still stand ---------- */
+.tallies { position: absolute; z-index: 2; top: calc(var(--in-t) + 18px); left: calc(var(--in-l) + 10px); right: 12px; display: flex; justify-content: space-between; gap: 16px; pointer-events: none; }
+.tally { --text: #f0e2c4; --good: #b5da98; --bad: #ffab95; position: relative; width: min(330px, 47%); display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 8px 16px 11px 42px; border-radius: 6px; color: var(--text); pointer-events: auto; cursor: help;
+  background: linear-gradient(180deg, rgba(20,8,0,.35), rgba(60,34,14,.1) 30%, rgba(20,8,0,.45)), var(--plank) 20% 60% / 900px; box-shadow: 0 0 0 1px #1a0d04, inset 0 0 0 1px rgba(255,214,140,.22), 0 8px 18px rgba(20,8,0,.5); margin-left: 34px; transition: filter .5s; }
+.tally > .medal, .tally > .shield { position: absolute; left: -34px; top: 50%; translate: 0 -50%; width: 68px; height: 68px; }
+.tally-name { grid-column: 1 / 3; font: 600 19px/1.15 var(--serif); color: #fff3d6; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 2px #120700; }
+.tally-n { display: flex; align-items: baseline; gap: 8px; }
+.tally-n b { font: 600 27px/1 var(--display); color: #fff3d6; }
+.tally-n em { font: 700 16px/1 var(--sans); font-style: normal; color: var(--bad); }
+.tally-bar { grid-column: 1 / -1; display: block; height: 11px; border: 1.5px solid #c9973f; border-radius: 6px; background: #1d1007; overflow: hidden; }
+.tally-bar i { display: block; height: 100%; transition: width .9s; box-shadow: inset 0 3px 3px rgba(255,255,255,.3); }
+.tally.right { margin: 0 34px 0 0; padding: 8px 42px 11px 16px; }
+.tally.right > .medal, .tally.right > .shield { left: auto; right: -34px; }
+.tally.right .tally-name { grid-column: 2 / 4; grid-row: 1; text-align: right; }
+.tally.right .tally-n { grid-column: 1; grid-row: 1; flex-direction: row-reverse; }
+.tally.right .tally-bar i { margin-left: auto; }
+.tally.won { box-shadow: 0 0 0 1px #1a0d04, 0 0 0 4px #ffdf8e, 0 0 26px 5px rgba(255,205,96,.55); }
+.tally.lost { filter: saturate(.45) brightness(.78); }
+.ticker { left: calc((var(--in-l) + 100%) / 2); width: min(640px, calc(100% - var(--in-l) - 24px)); }
+.scene.battle .plaque-tab { top: auto; bottom: calc(var(--in-b) + 122px); }
+
+@media (max-width: 640px) {
+  .tallies { left: 6px; right: 6px; gap: 6px; } .tally, .tally.right { width: 50%; padding: 6px 10px 8px; margin: 0; } .tally > .medal, .tally > .shield { display: none; } .tally-name { font-size: 15px; } .tally-n b { font-size: 21px; }
+  .co-tag { gap: 4px; } .co-tag b { font-size: 14px; padding: 4px 7px 3px; } .co-tag em { font-size: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .co canvas, .arrow, .arrow .arc, .dust, .spark, .magic, .co-tag em, .war-title { animation: none !important; } .arrow, .spark, .magic { display: none; } }
