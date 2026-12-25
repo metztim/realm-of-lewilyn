@@ -1,9 +1,60 @@
-/* The relief map: the lit land on one canvas, its names and banners on another laid over it. */
-.map.land { background: #dfe5ea; }
-:root[data-theme="dark"] .map.land { background: #151a27; }
-.map.land::before { display: none; }
-.map.land canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.map.land .relief-land { cursor: grab; touch-action: none; }
+/* The chart on the table. The lit land is on one canvas, what walks and flies on a second, and the names and the hosts on
+   a third laid over both. The tools lie at the edge of the table as brass buttons. */
+.map { position: relative; overflow: hidden; background: #1d1108; }
+.map canvas { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.map.picking canvas, .map.land.picking .relief-land { cursor: crosshair; }
+.map.aiming canvas, .map.land.aiming .relief-land, .map.land .relief-land.over { cursor: pointer; }
+.map.land canvas { position: absolute; inset: 0; }
 .map.land .relief-land:active { cursor: grabbing; }
-.map.land.picking .relief-land { cursor: crosshair; }
 .map.land .relief-over { pointer-events: none; }
+
+.map-tools { position: absolute; z-index: 3; right: 14px; top: calc(var(--in-t) + 34px); display: grid; justify-items: center; gap: 9px; }
+.map-tools .btn { width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: var(--brass); box-shadow: 0 0 0 1.2px #3a210a, inset 0 0 0 3px rgba(74,38,8,.28), 0 4px 9px rgba(20,8,0,.5); color: #43240a; }
+.map-tools .btn:hover { background: linear-gradient(165deg, #fff0c4, #e0ae52 40%, #a06c28 76%, #d9a54d); }
+.map-hover { position: absolute; z-index: 3; right: 14px; bottom: calc(var(--low) + 14px); height: 30px; padding: 0 12px; display: flex; align-items: center; gap: 9px; border: 1px solid #1a0d04; border-radius: 3px; background: linear-gradient(180deg, #553820, #2d1b0d); box-shadow: inset 0 0 0 1px rgba(255,214,140,.16), 0 3px 8px rgba(10,4,0,.4); color: #f3e3c0; font: 700 13.5px/1 var(--sans); white-space: nowrap; pointer-events: none; }
+.map-hover i { font-style: normal; font-weight: 400; color: #c9ae80; }
+.map-banner { position: absolute; z-index: 4; top: calc(var(--in-t) + 22px); left: 50%; transform: translateX(-50%); max-width: calc(100% - var(--in-l) - 130px); display: flex; gap: 14px; align-items: center; padding: 8px 9px 8px 18px; border: 1px solid #3a210a; border-radius: 3px; background: var(--brass); box-shadow: var(--float-shadow); color: #2a1507; font-weight: 700; }
+
+/* ---------- a province looked at ---------- */
+.prov { position: absolute; z-index: 4; right: 68px; top: calc(var(--in-t) + 22px); width: min(316px, calc(100% - var(--in-l) - 88px)); max-height: calc(100% - var(--in-t) - var(--low) - 70px); overflow-y: auto; padding: 0 0 6px; color: var(--text); }
+.prov-art { position: relative; height: 118px; background: #4a3520 50% 40% / cover no-repeat; border-bottom: 2px solid #6b4a20; }
+.prov-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(24,12,4,.82), rgba(24,12,4,.1) 58%, rgba(24,12,4,0)); }
+:root[data-theme="dark"] .prov-art { filter: brightness(.72); }
+.prov-art h3 { position: absolute; z-index: 1; left: 14px; right: 12px; bottom: 10px; font: 600 26px/1.05 var(--display); letter-spacing: .015em; color: #fff3d6; text-shadow: 0 1px 4px #000; }
+.prov-art h3 i { margin-left: 9px; font: 400 13.5px/1 var(--sans); font-style: normal; letter-spacing: 0; color: #dcc596; }
+.prov-art .x { position: absolute; z-index: 1; top: 7px; right: 7px; background: rgba(28,14,5,.72); color: #f3e3c0; }
+.prov > .signs { padding: 11px 14px 10px; }
+.prov > p { margin: 0; padding: 0 14px 10px; }
+.prov-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; margin: 0 14px; padding: 11px 0; border-top: 1px solid var(--came); }
+.prov-row > div { min-width: 0; }
+.prov-row b.prov-n { display: block; font: 600 16.5px/1.2 var(--serif); color: var(--bright); }
+.prov-row .medal, .prov-row .shield { grid-row: 1 / span 2; align-self: start; }
+.prov-row .muted { font-size: 13.5px; line-height: 1.35; }
+.prov-btns { display: flex; gap: 6px; flex-shrink: 0; }
+.prov-row .faces-s { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 9px; padding: 6px 0 2px; }
+.faces-s button { padding: 0; border: 0; background: none; cursor: pointer; }
+.faces-s button:hover { filter: brightness(1.12); }
+.prov-in { grid-column: 1 / -1; font-size: 13.5px; line-height: 1.4; }
+/* what is only told of a place */
+.told-row { width: 100%; display: flex; align-items: center; gap: 13px; padding: 11px 14px; border: 0; border-top: 1px dashed var(--came2); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.told-row:hover { background: var(--on-bg); }
+.told-row .medal { width: 46px; height: 46px; }
+.told-row b, .told-row i { display: block; }
+.told-row b { font: italic 600 16.5px/1.2 var(--serif); color: var(--bright); }
+.told-row i { font: 400 13.5px/1.35 var(--sans); font-style: normal; color: var(--soft); }
+.chips { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; }
+.chip { font-size: 13.5px; font-weight: 700; color: var(--hi); text-decoration: none; border-bottom: 1px solid var(--came2); }
+.chip:hover { border-color: var(--hi); }
+
+/* ---------- the month, played back ---------- */
+.play { position: absolute; z-index: 4; left: calc(50% + var(--in-l) / 2); bottom: calc(var(--in-b) + 22px); transform: translateX(-50%); width: min(580px, calc(100% - var(--in-l) - 28px)); display: grid; grid-template-columns: 1fr auto; gap: 10px 14px; align-items: center; padding: 14px 16px 14px 20px; color: var(--text); }
+.play-text { display: grid; gap: 3px; min-width: 0; }
+.play-text span { font: 400 18px/1.35 var(--serif); min-height: 2.7em; }
+.play-bar { grid-column: 1 / -1; height: 4px; border-radius: 2px; background: var(--came); overflow: hidden; }
+.play-bar span { display: block; height: 100%; width: 0; background: var(--fill); box-shadow: 0 0 10px var(--amber); }
+.play .btn { grid-row: 1; grid-column: 2; }
+@media (max-width: 640px) {
+  .prov { right: 8px; left: 8px; top: auto; bottom: calc(var(--low) + 8px); width: auto; max-height: 46%; }
+  .map-tools { right: 8px; top: calc(var(--in-t) + 12px); }
+  .map-hover { display: none; }
+}

@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import { fmt, type Order } from '../engine';
+import { SPECS, commander, fmt, type Order } from '../engine';
 import type { Mark } from '../net/table';
 import { Btn, useUI, type UI } from './ctx';
-import { Face as Portrait } from './paint';
-import { ICON_OF, Icon } from './Act';
+import { Face as Portrait, Likeness } from './paint';
+import { Icon } from './Act';
+import { planArt } from './cards';
 import { chapterOf, fillIn, marksFor, openIn, plansFrom, questionOf, takePlan } from './matters';
 import { pickOf, type Matter, type Option } from './advisors';
 
-// The cards on the table. Every choice in the game is made here: the plans an assistant lays out, or, where nobody has
-// laid any, what the council would do with whatever is on the stage. A card is a face, a name, and a few signs. What
-// speaks for it is said aloud by whoever wants it when the card is lifted, and drawn on the stage as a ghost.
+// The cards on the table, and whoever stands behind them. Every choice in the game is made here: the plans an assistant
+// lays out, or, where nobody has laid any, what the house's own people would do with whatever is on the stage. A card
+// is a painted picture, a face, and a name. The one it is about puts the question; when a card is lifted, whoever wants
+// it speaks up for it, and it is drawn on the stage as a ghost.
 
 interface Card { key: string; name: string; line: string; who: number; orders: Order[]; marks: Mark[]; bold?: boolean; pick?: boolean }
 interface Deck { id: string; ask: string; cards: Card[]; m?: Matter; theirs?: boolean }
@@ -51,70 +53,79 @@ export function Face(p: { who: number; size: number }) {
   return c ? <Portrait c={c} g={g} size={p.size} title={c.name} /> : <Icon name="scroll" size={p.size} />;
 }
 
+/** Who puts the question: the one it is about, the commander of the host, or whoever speaks for such things. */
+function askerOf(ui: UI, d: Deck): number {
+  const { g } = ui, u = d.m?.unit ?? 0; if (g.chars[u]) return u;
+  const f = g.forces[u]; if (f) return (f.type === 'field' ? commander(g, f) || ui.seats.host : ui.seats.land)?.id || 0;
+  return d.cards.find(c => c.pick)?.who || d.cards[0]?.who || 0;
+}
+/** How many actions a plan takes of those who carry it out. */
+const costOf = (orders: Order[]) => orders.reduce((n, o) => n + (SPECS[o.code]?.acts || 0), 0);
+
+export interface Said { who: number; text: string; n: number; stay?: boolean }
 const SHOWN = 3;
-export function Hand() {
-  const ui = useUI(), { g, P, link } = ui, decks = useMemo(() => decksOf(ui), [ui.ver, ui.ms, ui.scene, ui.focus, ui.chapter, ui.person, ui.recap, ui.draft, ui.playing, ui.pick, ui.locked, link.table]);
+/** The cards, and the one who speaks: the question while nobody has said anything else, or the last line said at the table. */
+export function Hand(p: { voice: Said | null; onGone: () => void }) {
+  const ui = useUI(), { g, P, link, role } = ui, v = p.voice, decks = useMemo(() => decksOf(ui), [ui.ver, ui.ms, ui.scene, ui.focus, ui.chapter, ui.person, ui.recap, ui.draft, ui.playing, ui.pick, ui.locked, link.table]);
   const [at, setAt] = useState(0), [from, setFrom] = useState(0), [lifted, setLifted] = useState<string | null>(null), [put, setPut] = useState<Record<string, boolean>>({});
   const i = Math.min(at, Math.max(0, decks.length - 1)), d = decks[i] as Deck | undefined;
   const cards = useMemo(() => (d ? d.cards.slice(from, from + SHOWN).map(c => (c.marks.length || d.theirs ? c : { ...c, marks: marksFor(g, P, ui.ahead.outlook, c.orders, 3) })) : []), [d, from, ui.ahead]);
   useEffect(() => { setFrom(0); setLifted(null); ui.setGhost([]); }, [d?.id]);
   // the page of decks goes back to the first when the stage changes
   useEffect(() => { setAt(0); }, [ui.scene, ui.focus, ui.chapter, ui.person]);
-  if (!d || !cards.length) return null;
-  const taken = d.theirs ? link.table.taken?.key : undefined;
-  // with an assistant at the table the council keeps its cards down until it is asked
-  const up = put[d.theirs ? d.id : 'council'] ?? (d.theirs || !link.seated || !link.heard);
-  if (!up) return <div class="hand down noprint"><button type="button" class="hand-tab" onClick={() => setPut({ ...put, [d.theirs ? d.id : 'council']: true })}><Icon name="talk" flat size={15} /><span>{d.ask}</span></button></div>;
+  // a line said at the table leaves by itself, and the question comes back
+  useEffect(() => { if (!v) return; const id = setTimeout(p.onGone, (v.stay ? 14000 : 5000) + v.text.length * 70); return () => clearTimeout(id); }, [v?.n]);
+  const on = !!d && cards.length > 0, taken = d?.theirs ? link.table.taken?.key : undefined, key = d?.theirs ? d.id : 'council';
+  // with an assistant at the table the house keeps its cards down until it is asked
+  const up = on && (put[key] ?? (d!.theirs || !link.seated || !link.heard));
+  const down = () => { setLifted(null); ui.setGhost([]); if (d?.theirs) link.tell({ clear: true }); else setPut({ ...put, council: false }); };
   const lift = (c: Card) => { if (lifted === c.key) { setLifted(null); ui.setGhost([]); return; } setLifted(c.key); ui.setGhost(c.orders); if (c.line) ui.speak(c.who, c.line); };
   const take = (c: Card) => {
     const before = P.orders.map(o => ({ ...o, p: { ...o.p } })), was = link.table.taken; let uids: number[] = [];
     // the question answered is all that a player short of time is asked: the council sees to the rest
-    const rest = !d.theirs && ui.chapter === 'course' && link.strategy.way === 'brief';
-    ui.act(g => { const Q = g.pos[g.player]; uids = takePlan(Q, c, d.theirs ? was : null); if (rest) fillIn(g, Q, ui.plan); });
-    if (d.theirs) link.tell({ taken: { key: c.key, uids } });
-    setLifted(null); ui.setGhost([]);
+    const rest = !d!.theirs && ui.chapter === 'course' && link.strategy.way === 'brief';
+    ui.act(g => { const Q = g.pos[g.player]; uids = takePlan(Q, c, d!.theirs ? was : null); if (rest) fillIn(g, Q, ui.plan); });
+    if (d!.theirs) link.tell({ taken: { key: c.key, uids } });
+    setLifted(null); ui.setGhost([]); if (v && !v.stay) p.onGone();
     if (rest) ui.turnTo('seal');
-    ui.say(c.name, () => { ui.act(g => { g.pos[g.player].orders = before; }); if (d.theirs) link.tell({ taken: was ? { key: was.key, uids: was.uids } : null }); });
+    ui.say(c.name, () => { ui.act(g => { g.pos[g.player].orders = before; }); if (d!.theirs) link.tell({ taken: was ? { key: was.key, uids: was.uids } : null }); });
   };
-  const chapter = d.m ? chapterOf(d.m) : ui.chapter, open = d.theirs ? 0 : openIn(ui.ms, chapter).length;
-  const asAdvised = () => { const before = P.orders.map(o => ({ ...o, p: { ...o.p } })); let n = 0; ui.act(g => { n = fillIn(g, g.pos[g.player], ui.plan, chapter).length; }); ui.say(`The council gave ${n} ${n === 1 ? 'order' : 'orders'}.`, () => ui.act(g => { g.pos[g.player].orders = before; })); };
-  const down = () => { setLifted(null); ui.setGhost([]); if (d.theirs) link.tell({ clear: true }); else setPut({ ...put, council: false }); };
+  const chapter = d?.m ? chapterOf(d.m) : ui.chapter, open = !d || d.theirs ? 0 : openIn(ui.ms, chapter).length;
+  const asAdvised = () => { const before = P.orders.map(o => ({ ...o, p: { ...o.p } })); let n = 0; ui.act(g => { n = fillIn(g, g.pos[g.player], ui.plan, chapter).length; }); ui.say(`${role.They} gave ${n} ${n === 1 ? 'order' : 'orders'}.`, () => ui.act(g => { g.pos[g.player].orders = before; })); };
+  if (!up && !v) return on ? <div class="hand down noprint"><button type="button" class="hand-tab" onClick={() => setPut({ ...put, [key]: true })}><Icon name="talk" flat size={15} /><span>{d!.ask}</span></button></div> : null;
+  const who = v ? v.who : askerOf(ui, d!), c = g.chars[who], text = v ? v.text : d!.ask;
   return (
-    <section class="hand noprint" aria-label="Choices on the table">
-      <header class="hand-head">
-        <h3>{d.ask}</h3>
-        {decks.length > 1 && <span class="hand-page"><button type="button" class="turn back" aria-label="The decision before" disabled={i === 0} onClick={() => setAt(i - 1)}><i class="chev" /></button><b>{i + 1}/{decks.length}</b><button type="button" class="turn" aria-label="The next decision" disabled={i === decks.length - 1} onClick={() => setAt(i + 1)}><i class="chev" /></button></span>}
-        {open > 1 && <Btn small kind="quiet" title="The council gives its own peaceful orders for everything still open here" onClick={asAdvised}>Leave all {fmt(open)} to the council</Btn>}
-        <button type="button" class="x" aria-label="Put the cards away" title="Put the cards away" onClick={down}><Icon name="cross" flat size={12} /></button>
-      </header>
-      <div class="cardrow">
-        {cards.map(c => {
-          const on = lifted === c.key, has = taken === c.key;
-          return (
-            <div key={c.key} class={`plancard ${on ? 'up' : ''} ${has ? 'taken' : ''} ${taken && !has ? 'past' : ''} ${c.bold ? 'bold' : ''}`}>
-              <button type="button" class="plan-face" aria-pressed={on} onClick={() => lift(c)}>
-                <span class="plan-who"><Face who={c.who} size={46} />{c.orders.length > 0 && <Icon name={ICON_OF[c.orders[c.orders.length - 1].code] || 'star'} size={22} tone={c.bold ? 'ruby' : 'cobalt'} />}</span>
-                <span class="plan-t"><b>{c.name}</b><Marks marks={c.marks} /></span>
-                {has ? <span class="plan-s good" title="Taken"><Icon name="check" flat size={14} /></span> : c.bold ? <span class="plan-s bad" title="A venture: the council never orders this by itself"><Icon name="sword" flat size={14} /></span> : c.pick ? <span class="plan-s" title="The council’s choice"><Icon name="star" flat size={14} /></span> : null}
-              </button>
-              {on && !has && <Btn small kind="seal" onClick={() => take(c)}>{taken ? 'Take this one' : 'Do it'}</Btn>}
-            </div>
-          );
-        })}
-        {d.cards.length > SHOWN && <button type="button" class="turn more" aria-label="Other choices" title="Other choices" onClick={() => { setLifted(null); ui.setGhost([]); setFrom(from + SHOWN >= d.cards.length ? 0 : from + SHOWN); }}><i class="chev" /></button>}
+    <section class={`hand noprint ${up ? 'up' : 'aside'}`} aria-label={up ? 'Choices on the table' : 'Said at the table'}>
+      <div class="hand-in">
+        <button type="button" key={`b${who}`} class="talk-bust" disabled={!c} title={c ? `${c.name}, ${c.role}` : undefined} onClick={() => c && ui.open({ k: 'char', id: c.id })}>{c ? <Likeness c={c} g={g} /> : <Icon name="scroll" size={76} />}</button>
+        <div class={`talk ${v ? 'said' : ''}`} key={v ? v.n : d!.id} aria-live="polite">
+          {c && <b class="talk-n">{c.name}</b>}
+          <p class={text.length > 150 ? 'long' : ''}>{text}</p>
+          {up && !v && decks.length > 1 && <span class="hand-page"><button type="button" class="turn back" aria-label="The decision before" disabled={i === 0} onClick={() => setAt(i - 1)}><i class="chev" /></button><b>{i + 1}/{decks.length}</b><button type="button" class="turn" aria-label="The next decision" disabled={i === decks.length - 1} onClick={() => setAt(i + 1)}><i class="chev" /></button></span>}
+          <button type="button" class="x" aria-label={v ? 'Dismiss' : 'Put the cards away'} title={v ? 'Dismiss' : 'Put the cards away'} onClick={v ? p.onGone : down}><Icon name="cross" flat size={12} /></button>
+        </div>
+        {up && <div class="cardrow">
+          {cards.map(c => {
+            const on = lifted === c.key, has = taken === c.key, cost = costOf(c.orders), art = planArt(g, c.orders);
+            return (
+              <div key={c.key} class={`plancard ${on ? 'up' : ''} ${has ? 'taken' : ''} ${taken && !has ? 'past' : ''} ${c.bold ? 'bold' : ''}`}>
+                <button type="button" class="plan-face" aria-pressed={on} onClick={() => lift(c)}>
+                  <span class="plan-art" style={art ? `background-image:url(${art})` : ''}><Marks marks={c.marks} /></span>
+                  <span class="plan-who"><Face who={c.who} size={38} /></span>
+                  {cost > 0 && <span class="flames" title={cost === 1 ? 'Takes one action' : `Takes ${fmt(cost)} actions`}>{Array.from({ length: Math.min(4, cost) }, (_, i) => <i key={i} />)}</span>}
+                  <b class={`plan-t ${c.name.length > 46 ? 'long' : ''}`}>{c.name}</b>
+                  {has ? <span class="plan-s good" title="Taken"><Icon name="check" flat size={15} /></span> : c.bold ? <span class="plan-s bad" title="A venture: nobody orders this for you"><Icon name="sword" flat size={15} /></span> : c.pick ? <span class="plan-s" title={`What ${role.they} would do`}><Icon name="star" flat size={15} /></span> : null}
+                </button>
+                {on && !has && <Btn small kind="seal" onClick={() => take(c)}>{taken ? 'Take this one' : 'Do it'}</Btn>}
+              </div>
+            );
+          })}
+          <span class="hand-more">
+            {d!.cards.length > SHOWN && <button type="button" class="turn more" aria-label="Other choices" title="Other choices" onClick={() => { setLifted(null); ui.setGhost([]); setFrom(from + SHOWN >= d!.cards.length ? 0 : from + SHOWN); }}><i class="chev" /></button>}
+            {open > 1 && <button type="button" class="hand-rest" title={`Leave everything still open here to ${role.they}: they start no fight`} onClick={asAdvised}><Icon name="people" flat size={17} /><b>Leave all {fmt(open)}</b></button>}
+          </span>
+        </div>}
       </div>
     </section>
-  );
-}
-
-/** What was said last at the table: a face and one line over the stage. It leaves by itself. */
-export function Voice(p: { who: number; text: string; n: number; stay?: boolean; onGone: () => void }) {
-  const { g } = useUI(), c = g.chars[p.who];
-  useEffect(() => { const id = setTimeout(p.onGone, (p.stay ? 14000 : 5000) + p.text.length * 70); return () => clearTimeout(id); }, [p.n]);
-  return (
-    <button type="button" class="voice noprint" key={p.n} title="Dismiss" onClick={p.onGone}>
-      <Face who={p.who} size={54} />
-      <span>{c && <em>{c.name}</em>}<b>{p.text}</b></span>
-    </button>
   );
 }

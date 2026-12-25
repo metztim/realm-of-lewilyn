@@ -5,8 +5,8 @@ import {
 } from '../src/engine/index';
 import { PROTOCOL, type Letter } from '../src/net/protocol';
 import { journalled } from '../src/net/table';
-import { SEATS, SEAT_LIST, alarms, counsel, idle, place, seatsOf } from '../src/ui/counsel';
-import { Bad, ORDER_SCHEMA, TERR, bad, charOf, checkOrder, facName, fieldOf, holdingOf, int, meanwhile, need, obj, orderOf, r0, reportText, seatFor, voiceOf, whenStr, type Aide, type Tool } from './clerk';
+import { SEATS, SEAT_LIST, alarms, counsel, idle, place, seatsOf, voiceOf } from '../src/ui/counsel';
+import { Bad, ORDER_SCHEMA, TERR, bad, charOf, checkOrder, facName, fieldOf, holdingOf, int, meanwhile, need, obj, orderOf, r0, reportText, seatFor, whenStr, type Aide, type Tool } from './clerk';
 import { SITTING, planCard } from './sitting';
 import { CARD_HTML, CARD_MIME, CARD_URI } from './card';
 

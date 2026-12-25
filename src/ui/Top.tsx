@@ -1,21 +1,36 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
-import { dateStr, fmt } from '../engine';
+import { dateStr, fmt, month } from '../engine';
 import { Btn, useUI } from './ctx';
-import { Shield } from './art';
+import { Charge, Shield } from './art';
 import { Icon } from './Act';
 import { AssistantLink } from './Guide';
 import { useGist } from './Outlook';
 import { fmtDur, fmtWhen, turnLine } from './store';
 import { ModeSwitch } from './theme';
 
-// The bar across the top: the house, the month, the purse, when the courier rides, who sits at the table, and the seal.
-// Whatever else the bar once held is a click away under the last sign.
+// The beam across the top of the table: the arms of the house, the turning year, the purse, when the courier rides, who
+// sits beside the player, and the seal. Whatever else the bar once held is a click away under the last sign.
+
+/** The colours of the twelve months, from the frost through the green to the leaf-fall. */
+const TINT = ['#c3d3dd', '#a9c0b0', '#9fc07a', '#84b155', '#a6b94a', '#e3bf45', '#eeb23a', '#df9336', '#cb6f2f', '#a65b33', '#8a8f97', '#a8bccb'];
+/** The year as a wheel under a brass pin. It turns by one month at a time. */
+export function YearWheel(p: { m: number; size?: number }) {
+  const s = p.size ?? 38, at = (a: number, r: number) => `${(20 + Math.sin(a * Math.PI / 180) * r).toFixed(2)},${(20 - Math.cos(a * Math.PI / 180) * r).toFixed(2)}`;
+  return (
+    <svg class="yearwheel" width={s} height={s} viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="19" fill="#2a1a0e" stroke="#c9973f" stroke-width="1.6" />
+      <g class="yw-in" style={`transform:rotate(${-p.m * 30}deg)`}>{TINT.map((c, i) => <path key={i} d={`M${at(i * 30 - 14, 10)} L${at(i * 30 - 14.4, 17)} A17,17 0 0 1 ${at(i * 30 + 14.4, 17)} L${at(i * 30 + 14, 10)} A10,10 0 0 0 ${at(i * 30 - 14, 10)} Z`} fill={c} opacity={i === p.m ? 1 : 0.42} />)}</g>
+      <circle cx="20" cy="20" r="7.4" fill={p.m >= 10 || p.m === 0 ? '#dfe8ee' : '#f3c552'} stroke="#8d5f22" stroke-width="1" />
+      <path d="M20,11.5 L23.4,1.6 H16.600 Z" fill="#fff0c4" stroke="#6b4314" stroke-width=".8" stroke-linejoin="round" />
+    </svg>
+  );
+}
 
 function Purse() {
   const ui = useUI(), { g, P } = ui, gist = useGist(), d = gist.next - P.crowns;
   return (
     <button type="button" class="top-item purse" onClick={() => ui.setTab('council')} title={g.over ? 'The treasury' : gist.first || `${fmt(gist.next)} crowns when the month ends, as your orders stand`}>
-      <Icon name="coin" flat size={16} /><b class="t">{fmt(P.crowns)}</b>
+      <i class="crownpiece" /><b class="t">{fmt(P.crowns)}</b>
       {!g.over && d !== 0 && <span class={`t trend ${d > 0 ? 'up' : 'dn'}`}>{d > 0 ? '+' : '−'}{fmt(Math.abs(d))}</span>}
       {!g.over && gist.trouble > 0 && <span class="mark bad" />}
     </button>
@@ -32,19 +47,19 @@ function Courier(p: { now: number }) {
   if (!timed) return desks.length > 1 ? <span class="t muted" title="The courier rides when every desk has sealed.">{sealed}/{desks.length} sealed</span> : null;
   return (
     <span class={`due ${g.sealed || !P.alive ? 'done' : left < 3 * 3600000 ? 'late' : left < 24 * 3600000 ? 'soon' : ''}`} title={`${tally}The courier rides ${fmtWhen(g.nextAt)}. Whatever lies on your desk then is carried out.`}>
-      <Icon name={g.sealed ? 'check' : 'horse'} flat size={16} /><b class="t">{left > 0 ? fmtDur(left) : 'waiting'}</b>
+      <Icon name={g.sealed ? 'check' : 'horse'} flat size={17} /><b class="t">{left > 0 ? fmtDur(left) : 'waiting'}</b>
     </span>
   );
 }
 
-/** The assistant's place at the table: empty, or taken. */
+/** The place beside the player: a council, a squire, the fellows, or a bard. It is empty until an assistant has taken it. */
 function Seat() {
-  const ui = useUI(), { net, link } = ui, [open, setOpen] = useState(false), [err, setErr] = useState('');
+  const ui = useUI(), { net, link, role } = ui, [open, setOpen] = useState(false), [err, setErr] = useState('');
   if (!net) return null;
   const lively = link.heard && Date.now() - link.heard < 20 * 60000;
   return (
     <>
-      <button type="button" class={`seatchip ${link.seated ? 'taken' : ''} ${lively ? 'lively' : ''}`} onClick={() => setOpen(true)} title={link.seated ? (lively ? 'Your assistant is at the table' : 'Your assistant has a key. Say “Let’s play the month” to it.') : 'Play with an assistant such as Claude beside the game'}><Icon name="talk" flat size={15} /><span>{link.seated ? 'Assistant' : 'Seat an assistant'}</span></button>
+      <button type="button" class={`seatchip ${link.seated ? 'taken' : ''} ${lively ? 'lively' : ''}`} onClick={() => setOpen(true)} title={link.seated ? (lively ? `Your assistant is at the table. ${role.line}` : `Your assistant has a key. Say “${role.call}” to it.`) : `Play with an assistant such as Claude beside the game. ${role.line}`}><Icon name="bell" flat size={16} /><span>{role.bell}</span></button>
       {open && <div class="veil over noprint" onClick={() => setOpen(false)}><div class="dialog wide" onClick={e => e.stopPropagation()}><AssistantLink seat={net.seat} onErr={setErr} />{err && <p class="warn">{err}</p>}<div class="actions"><Btn kind="primary" onClick={() => setOpen(false)}>Back to the game</Btn></div></div></div>}
     </>
   );
@@ -69,18 +84,18 @@ function More(p: { onGuide: () => void; onClose: () => void; minutes: number }) 
 }
 
 export function TopBar(p: { now: number; onGuide: () => void; onClose: () => void }) {
-  const ui = useUI(), { g, P, net } = ui, news = net?.unread || 0, [month, year] = dateStr(g).split(', ');
+  const ui = useUI(), { g, P, net } = ui, news = net?.unread || 0, [name, year] = dateStr(g).split(', ');
   return (
-    <header class="top lean noprint">
-      <button type="button" class="top-item house" onClick={() => ui.open({ k: 'house' })} title={`${P.name}: votes, gifts, captives, contests`}><Shield name={P.name} faction={P.faction} size={26} /><b class="t">{P.name}</b></button>
-      <span class="top-item date"><b class="t">{month}</b><span class="t muted">{year}</span></span>
+    <header class="top beam noprint">
+      <button type="button" class="top-item house" onClick={() => ui.open({ k: 'house' })} title={`${P.name}: votes, gifts, captives, contests`}><Shield name={P.name} faction={P.faction} size={46} /><b class="t">{P.name}</b></button>
+      <span class="top-item date" title={`${name}, ${year}`}><YearWheel m={month(g)} /><span><b class="t">{name}</b><i class="t">{year}</i></span></span>
       <Purse />
       <span class="grow" />
-      <span class="top-item"><Courier now={p.now} /></span>
+      <Courier now={p.now} />
       <Seat />
-      <button type="button" class={`iconbtn ${ui.tab ? 'on' : ''}`} aria-label="The books of the house" title="The books: council in full, reports, orders, the realm, heralds, letters, almanac" onClick={() => ui.setTab(ui.tab ? null : 'report')}><Icon name="book" flat size={18} />{news > 0 && <i class="ag-n">{news}</i>}</button>
-      {!g.over && (!net || P.alive) && <Btn kind={g.sealed ? undefined : 'seal'} onClick={() => ui.turnTo('seal')}>{g.sealed ? 'Sealed' : 'Seal'}</Btn>}
+      <button type="button" class={`iconbtn ${ui.tab ? 'on' : ''}`} aria-label="The books of the house" title="The books: council in full, reports, orders, the realm, heralds, letters, almanac" onClick={() => ui.setTab(ui.tab ? null : 'report')}><Icon name="book" flat size={19} />{news > 0 && <i class="ag-n">{news}</i>}</button>
       <More onGuide={p.onGuide} onClose={p.onClose} minutes={Math.floor((g.spent[g.turn] || 0) / 60)} />
+      {!g.over && (!net || P.alive) && <button type="button" class={`waxseal ${g.sealed ? 'pressed' : ''}`} title={g.sealed ? 'The month is sealed' : 'Look over the month and seal it'} onClick={() => ui.turnTo('seal')}><i class="wax"><Charge name={P.name} faction={P.faction} /></i><b>{g.sealed ? 'Sealed' : 'Seal'}</b></button>}
     </header>
   );
 }

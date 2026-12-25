@@ -57,7 +57,7 @@ export function worldOf(g: Game, P: Position): { key: string; inp: ReliefInput; 
 }
 
 /** The kind of soldier a force is known by: the company that has most men, or the hero who leads it alone. */
-function figureFor(g: Game, f: Force): string {
+export function figureFor(g: Game, f: Force): string {
   const top = f.slots.filter(t => t && t.n > 0).sort((a, b) => b!.n - a!.n)[0]; if (top) return top.kind;
   const c = charsIn(g, f.id)[0], s = c ? glyphFor(c) : 'sword'; return s === 'bow' ? 'wardens' : s === 'staff' || s === 'sun' ? 'wight' : 'swordsmen';
 }

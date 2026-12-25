@@ -137,27 +137,6 @@ export function fieldOf(g: Game, f: Force) {
   };
 }
 
-/** How a character would speak at the table: who they are, what they are good at, and what has happened to them. */
-export function voiceOf(c: Character, taken: Set<string> = new Set()): string {
-  // two at one table do not talk alike: the second is known by what they are next best at
-  const ways = Object.keys(STATNAME).map(k => [k, stat(c, k)] as const).sort((a, b) => b[1] - a[1]).map(x => x[0]), top = ways.find(k => !taken.has(k)) || ways[0] || 'inf';
-  taken.add(top);
-  const manner: Record<string, string> = {
-    cmb: 'a fighter first: blunt, impatient with talk, measures every plan by who has to bleed for it',
-    tac: 'a commander: dry and exact, thinks in ground, supply, and what the enemy will do next',
-    inf: 'a courtier: warm, watchful of how a thing will look, always asks who will be offended',
-    steward: 'a keeper of granaries: careful, counts mouths and months, distrusts anything that cannot be stored',
-    arcana: 'a scholar of the hidden arts: speaks in omens and odd certainties, bored by coin',
-    faith: 'devout: speaks of duty and the shrine, slow to approve cruelty, quick to approve works',
-    shadow: 'a quiet hand: wry, sees a knife behind every curtain, prefers what leaves no trace',
-    wood: 'a ranger: laconic, speaks of roads, weather, and tracks, uneasy inside walls',
-    commerce: 'a factor: weighs every crown, quotes prices, believes most quarrels can be bought off',
-    engineer: 'a builder: practical, thinks in stone and seasons, wants the walls finished before anything else',
-    lore: 'a chronicler: remembers how it went the last time, fond of precedent and old names',
-  };
-  const marks = [c.wounds >= 30 ? `carries wounds (${r0(c.wounds)} in a hundred) and feels them` : '', c.state === 'captive' ? 'is a captive, and cannot be at the table in person' : '', c.titles.length ? `bears the title ${c.titles.join(', ')}` : '', c.feats.wins ? `has won ${c.feats.wins} ${c.feats.wins === 1 ? 'battle' : 'battles'}` : '', c.renown >= 10 ? 'is known in the Realm' : ''].filter(Boolean);
-  return `${c.name}, ${RACES[c.race]?.name || c.race} ${c.role.toLowerCase()}${c.main ? ', head of the house' : ''}; ${manner[top] || manner.inf}${marks.length ? `; ${marks.join('; ')}` : ''}.`;
-}
 /** Which seat of the council an order belongs to. */
 export function seatFor(code: string): Seat {
   if (/^(P|E)\d/.test(code) || ['B2', 'C4', 'B5', 'C21', 'M8', 'M11'].includes(code)) return 'land';

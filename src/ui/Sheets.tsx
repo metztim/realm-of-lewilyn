@@ -9,8 +9,12 @@ import { wouldAdd, courseOf, coursesFor, pursued } from './advisors';
 import { tell } from './counsel';
 import { useGo } from './Seats';
 import { fmtWhen } from './store';
+import { ART } from './pictures';
 
 // The two stops of the month that have no place on the map: the course of the house, and the seal.
+
+/** What each course looks like when it has been followed. */
+const COURSE_ART: Record<string, string> = { tend: 'still-harvest', arm: 'still-muster', reach: 'sight-siege', name: 'still-laurel', purse: 'still-purse' };
 
 /** Where the house is going, as far as it has come: the course, its goals as bars, and what the player said of it. */
 export function CourseSheet(p: { onClose: () => void }) {
@@ -22,7 +26,7 @@ export function CourseSheet(p: { onClose: () => void }) {
       <header><h3>Set a course</h3>{shut}</header>
       <div class="courses">{coursesFor(P).map(c => (
         <button type="button" key={c.id} class={`course-pick ${course?.id === c.id ? 'on' : ''}`} title={c.blurb} disabled={ui.locked} onClick={() => { ui.setPlan({ course: c.id, goals: plan.goals }); setChoosing(false); if (ui.seats[c.seat]) ui.speak(ui.seats[c.seat]!.id, c.means.length <= 200 ? c.means : c.blurb); }}>
-          <Face who={ui.seats[c.seat]?.id || 0} size={40} /><b>{c.name}</b>
+          <i style={`background-image:url(${ART[COURSE_ART[c.id]] || ''})`} /><Face who={ui.seats[c.seat]?.id || 0} size={34} /><b>{c.name}</b>
         </button>))}
       </div>
     </aside>

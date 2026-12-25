@@ -1,20 +1,25 @@
 import type { ComponentChildren } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
-  FACTIONS, LOCKIND, TERRAIN, RW, RH, charsIn, findPath, fmt, forceKind, forceStr, friendly, hostile, maxMP, moveCost, ownForces, soldiers, trimPath,
+  FACTIONS, LOCKIND, TALES, TERRAIN, RW, RH, charsIn, findPath, fmt, forceKind, friendly, hostile, isWinter, moveCost, ownForces, soldiers, trimPath,
   type Ev, type Force, type Game, type Position, type Seen,
 } from '../engine';
 import { Btn, Pill, useUI, walk, sponsorForce, type UI } from './ctx';
 import { Shield, armsFor, drawShield, type Arms } from './art';
 import { createRelief, reliefAble, type Camera, type Relief } from './relief';
 import { BEAT_MS, MARCH_MS, along, beats, crossed, playLen } from './playback';
+import { covered } from './frame';
 import { drawOver, isDark, clampN, worldOf, type Aim, type Hit } from './overland';
 import { reachOf } from './counsel';
 import { LETTERS, inkChart, sheetOf } from './chart';
 import { createLife, seasonOf, type Life } from './life';
 import { muster } from './troops';
-import { picture } from './pictures';
-import { whenSightsCome } from './word';
+import { ART, picture } from './pictures';
+import { sightUrl, whenSightsCome } from './word';
+import { Icon } from './Act';
+import { Fact } from './Parts';
+import { Face } from './paint';
+import { Medal } from './Medal';
 import './map.css';
 
 const INK = '#151a28', RUBY = '#c2262e', EMERALD = '#1f8a5b', AMBER = '#f0b429', STAIN = '#f7d774', PARCH = [223, 229, 234];
@@ -464,15 +469,15 @@ function FlatMap(p: MapProps) {
         }}
       />
       <Furniture hover={hover} caption={caption}>
-        <Btn small onClick={() => zoom(1.25)} title="Zoom in">+</Btn>
-        <Btn small onClick={() => zoom(0.8)} title="Zoom out">−</Btn>
+        <Btn small onClick={() => zoom(1.25)} title="Closer"><Icon name="plus" flat size={18} /></Btn>
+        <Btn small onClick={() => zoom(0.8)} title="Further off"><Icon name="minus" flat size={18} /></Btn>
         <HomeBtn />
       </Furniture>
     </div>
   );
 }
 
-/** What lies over either map: the tools, the province under the pointer, the banner while picking, the playback bar, and the province card. */
+/** What lies over either map: the tools, the province under the pointer, the banner while picking, the playback bar, and the card of a province looked at. */
 function Furniture(p: { hover: [number, number] | null; caption: string; children: ComponentChildren }) {
   const ui = useUI(), { g, P } = ui, hover = p.hover;
   const hc = hover && P.explored[hover[1] * g.w + hover[0]] ? g.map[hover[1] * g.w + hover[0]] : null;
@@ -480,11 +485,11 @@ function Furniture(p: { hover: [number, number] | null; caption: string; childre
   return (
     <>
       <div class="map-tools noprint">{p.children}</div>
-      {hover && !ui.playing && <div class="map-hover">{hover[0]},{hover[1]}{hc ? ` · ${TERRAIN[hc.t].name}` : ' · unmapped'}{region && hc ? ` · ${region.name}` : ''}</div>}
-      {ui.pick && <div class="map-banner">{ui.pick.type === 'path' ? 'Click the province the force should march to. Shift-click adds a further leg.' : 'Click the province.'} <Btn small onClick={() => ui.setPick(null)}>Done</Btn></div>}
+      {hover && !ui.playing && <div class="map-hover">{hc ? `${TERRAIN[hc.t].name}${region ? `, ${region.name}` : ''}` : 'Beyond the known land'}<i>{hover[0]},{hover[1]}</i></div>}
+      {ui.pick && <div class="map-banner"><span>{ui.pick.type === 'path' ? 'Click the province the force should march to. Shift-click adds a further leg.' : 'Click the province.'}</span><Btn small onClick={() => ui.setPick(null)}>Done</Btn></div>}
       {ui.playing && (
         <div class="play noprint">
-          <div class="play-text"><b>The month, played back</b><span>{p.caption}</span></div>
+          <div class="play-text"><span>{p.caption}</span></div>
           <div class="play-bar"><span /></div>
           <Btn small onClick={() => ui.stopPlay()}>Stop</Btn>
         </div>
@@ -495,7 +500,7 @@ function Furniture(p: { hover: [number, number] | null; caption: string; childre
 }
 function HomeBtn() {
   const ui = useUI(), { g, P } = ui;
-  return <Btn small onClick={() => { const h = g.forces[P.home] || ownForces(g, P.id)[0]; if (h) ui.select(h.x, h.y, true); }} title={P.home ? 'Go to your home' : 'Go to your band'}>{P.home ? 'Home' : 'Band'}</Btn>;
+  return <Btn small onClick={() => { const h = g.forces[P.home] || ownForces(g, P.id)[0]; if (h) ui.select(h.x, h.y, true); }} title={P.home ? 'Go to your home' : 'Go to your band'}><Icon name={P.home ? 'tower' : 'flag'} flat size={20} /></Btn>;
 }
 
 // ---------- the relief: the same world as lit land, with its names and banners drawn over it ----------
@@ -524,8 +529,16 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{ x: number; y: number; moved: boolean; turn: boolean; march?: number } | null>(null), pinch = useRef<{ d: number; s: number } | null>(null);
 
+  /** How wide and how high the part of the chart is that nothing covers. */
+  const open = (): [number, number] => { const el = glc.current; if (!el || !el.clientWidth) return [0, 0]; const c = covered(el); return [Math.max(200, el.clientWidth - c.l - c.r), Math.max(160, el.clientHeight - c.t - c.b)]; };
+  /** The view that has a place on the chart in the middle of what is left free, not under the cards. */
+  const facing = (x: number, z: number, s: number, yaw = cam.current.yaw): Camera => {
+    const R = relief.current, el = glc.current, at = { x, z, s, yaw }; if (!R || !el) return at;
+    const c = covered(el); R.aim(at); const q = R.ground((c.l + el.clientWidth - c.r) / 2, (c.t + el.clientHeight - c.b) / 2);
+    return { ...at, x: 2 * x - q[0], z: 2 * z - q[1] };
+  };
   /** As far off as the eye can go: until the whole sheet lies before it on the table. */
-  const farthest = () => { const S = sheetOf(g.w, g.h), el = glc.current; return el && el.clientWidth ? Math.max(2.6, Math.min(el.clientWidth / S.w, el.clientHeight / S.h) * 0.94) : 7; };
+  const farthest = () => { const S = sheetOf(g.w, g.h), [w, h] = open(); return w ? Math.max(2.6, Math.min(w / S.w, h / S.h) * 0.94) : 7; };
   const clampView = (c = cam.current) => { c.s = clampN(farthest(), 120, c.s); c.x = clampN(-7, g.w + 7, c.x); c.z = clampN(-7, g.h + 7, c.z); dirty.current = true; };
   /** Takes the eye to another view, in a glide unless the player has asked for stillness. */
   const fly = (to: Partial<Camera>, ms = 700) => {
@@ -533,7 +546,7 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) { cam.current = end; clampView(); return; }
     flight.current = { from: { ...c }, to: end, t0: performance.now(), ms }; dirty.current = true;
   };
-  const centerOn = (x: number, y: number) => fly({ x: x + 0.5, z: y + 0.5, s: Math.max(cam.current.s, 20) });
+  const centerOn = (x: number, y: number) => fly(facing(x + 0.5, y + 0.5, Math.max(cam.current.s, 20)));
   // zooming keeps the ground under the pointer where it is
   const zoom = (f: number, mx?: number, my?: number) => {
     const R = relief.current, el = glc.current, c = cam.current; if (!R || !el) return;
@@ -610,11 +623,11 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
   // a chronicle opens on the whole chart, and the eye comes down from there to the house's own door
   useEffect(() => {
     const home = g.forces[P.home] || ownForces(g, P.id)[0], el = glc.current, b = live.current.world.box; if (!el || !home) return;
-    const to = { x: home.x + 0.5, z: home.y + 0.5, s: clampN(30, 48, Math.min(el.clientWidth / (b[2] - b[0] + 6), el.clientHeight / (b[3] - b[1] + 5))), yaw: 0 }, key = `${g.name}|${P.id}`;
+    const [ow, oh] = open(), near = clampN(30, 48, Math.min(ow / (b[2] - b[0] + 6), oh / (b[3] - b[1] + 5))), to = facing(home.x + 0.5, home.y + 0.5, near, 0), key = `${g.name}|${P.id}`;
     cam.current = { ...cam.current, ...to }; clampView(); if (unrolled.has(key)) return;
-    cam.current = { x: g.w / 2, z: g.h / 2, s: farthest(), yaw: 0 }; clampView(); const from = { ...cam.current };
+    cam.current = facing(g.w / 2, g.h / 2, farthest(), 0); clampView(); const from = { ...cam.current };
     // it waits until the map is in sight and the sheet is inked
-    const id = setInterval(() => { const u = live.current.ui; if (u.scene.k !== 'map' || u.recap || !inked.current || document.querySelector('.veil')) return; clearInterval(id); unrolled.add(key); if (cam.current.s === from.s && cam.current.x === from.x) fly(to, 2600); }, 200);
+    const id = setInterval(() => { const u = live.current.ui; if (u.scene.k !== 'map' || u.recap || !inked.current || document.querySelector('.veil')) return; clearInterval(id); unrolled.add(key); if (cam.current.s === from.s && cam.current.x === from.x) fly(facing(home.x + 0.5, home.y + 0.5, near, 0), 2600); }, 200);
     return () => clearInterval(id);
   }, [g.name]);
   useEffect(() => { if (ui.center) centerOn(ui.center.x, ui.center.y); }, [ui.center?.n]);
@@ -625,8 +638,8 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     const xs: number[] = [], ys: number[] = [];
     for (const e of pl.evs) { if (e.k === 'march') for (const q of e.pts) { xs.push(q[0]); ys.push(q[1]); } else { xs.push(e.x); ys.push(e.y); } }
     if (xs.length && glc.current) {
-      const c = cam.current, w = glc.current.clientWidth, h = glc.current.clientHeight, ax = Math.min(...xs) - 2, bx = Math.max(...xs) + 3, ay = Math.min(...ys) - 2, by = Math.max(...ys) + 3;
-      fly({ s: clampN(14, 44, Math.min(w / (bx - ax), h / (by - ay))), x: (ax + bx) / 2, z: (ay + by) / 2 }, 600);
+      const [w, h] = open(), ax = Math.min(...xs) - 2, bx = Math.max(...xs) + 3, ay = Math.min(...ys) - 2, by = Math.max(...ys) + 3;
+      fly(facing((ax + bx) / 2, (ay + by) / 2, clampN(14, 44, Math.min(w / (bx - ax), h / (by - ay)))), 600);
     }
     const len = playLen(pl.evs), t0 = performance.now(), bs = beats(pl.evs), lead = pl.evs.some(e => e.k === 'march') ? MARCH_MS : 0;
     let raf = 0, last = '';
@@ -705,9 +718,9 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
       <canvas ref={thin} class="relief-over" />
       <canvas ref={over} class="relief-over" />
       <Furniture hover={hover} caption={caption}>
-        {turned && <Btn small onClick={() => { cam.current.yaw = 0; dirty.current = true; setTurned(false); }} title="Turn the map north up">North</Btn>}
-        <Btn small onClick={() => zoom(1.25)} title="Zoom in">+</Btn>
-        <Btn small onClick={() => zoom(0.8)} title="Zoom out">−</Btn>
+        {turned && <Btn small onClick={() => { cam.current.yaw = 0; dirty.current = true; setTurned(false); }} title="Turn the chart north up"><Icon name="north" flat size={20} /></Btn>}
+        <Btn small onClick={() => zoom(1.25)} title="Closer"><Icon name="plus" flat size={18} /></Btn>
+        <Btn small onClick={() => zoom(0.8)} title="Further off"><Icon name="minus" flat size={18} /></Btn>
         <HomeBtn />
       </Furniture>
     </div>
@@ -721,54 +734,53 @@ export function MapView(p: MapProps) {
   return flat ? <FlatMap onCell={p.onCell} onDrag={p.onDrag} /> : <ReliefMap onCell={p.onCell} onDrag={p.onDrag} lost={() => setFlat(true)} />;
 }
 
+/** A province looked at: a painting of its land, what crossing it costs, and whoever stands there. */
 function ProvinceCard() {
-  const ui = useUI();
-  const { g, P, sel } = ui;
-  if (!sel) return null;
-  const [x, y] = sel, i = y * g.w + x, p = g.map[i];
-  if (!P.explored[i]) return <div class="prov"><h3>{x},{y}</h3><p class="muted">No one of your house has mapped this province.</p></div>;
-  const mine = ownForces(g, P.id).filter(f => f.x === x && f.y === y);
-  const seen = (Object.entries(P.seen) as [string, Seen][]).filter(([id, s]) => s.x === x && s.y === y && !mine.some(f => f.id === +id));
-  const T = TERRAIN[p.t];
-  const from = mine[0] ? null : ownForces(g, P.id).find(f => f.type === 'field' && Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) === 1);
+  const ui = useUI(), { g, P, sel } = ui; if (!sel) return null;
+  const [x, y] = sel, i = y * g.w + x, p = g.map[i], known = !!P.explored[i], told = (P.rumours || []).filter(r => r.x === x && r.y === y && r.state !== 'false');
+  const mine = ownForces(g, P.id).filter(f => f.x === x && f.y === y), seen = (Object.entries(P.seen) as [string, Seen][]).filter(([id, s]) => s.x === x && s.y === y && !mine.some(f => f.id === +id));
+  const T = TERRAIN[p.t], from = known && !mine[0] ? ownForces(g, P.id).find(f => f.type === 'field' && Math.max(Math.abs(f.x - x), Math.abs(f.y - y)) === 1) : undefined;
+  const land = known ? ART[`${p.t}-${isWinter(g) ? 'winter' : 'summer'}`] || ART['sight-sea'] : ART['sight-title'] || ART['sight-range'], step = from ? Math.round(moveCost(g, from.x, from.y, x, y) * 10) / 10 : T.cost;
   return (
     <div class="prov">
-      <h3>{x},{y} · {T.name}{p.river ? ', river' : ''}{p.road ? ', road' : ''}</h3>
-      <p class="muted">{p.t === 'water' ? 'No force can cross open water.' : `Costs ${T.cost} movement points to enter${T.def ? `; defenders gain ${T.def}%` : ''}.`}{from ? ` From ${from.name}: ${Math.round(moveCost(g, from.x, from.y, x, y) * 10) / 10}.` : ''}{P.vis && !P.vis[i] ? ' Out of sight this month.' : ''}</p>
+      <div class="prov-art" style={land ? `background-image:url(${land})` : ''}><h3>{known ? T.name : 'Unknown land'}<i>{x},{y}</i></h3><button type="button" class="x" aria-label="Close" onClick={() => ui.select(-1, -1)}><Icon name="cross" flat size={11} /></button></div>
+      {known && p.t !== 'water' && <div class="signs">
+        <Fact icon="march" what={from ? `Movement points from ${from.name}` : 'Movement points to enter'} n={step} />
+        {T.def > 0 && <Fact icon="shield" what="Defenders gain, in a hundred" n={`+${T.def}%`} />}
+        {p.road && <Fact icon="road" what="A road runs through it" n="Road" />}
+        {p.river && <Fact icon="wave" tone="cobalt" what="A river runs through it" n="River" />}
+        {!!P.vis && !P.vis[i] && <Fact icon="eye" tone="off" what="Nobody of yours can see it this month" n="Out of sight" />}
+      </div>}
+      {!known && !told.length && <p class="muted" style="padding-top:11px">Nobody of your house has been there.</p>}
       {mine.map(f => <OwnRow key={f.id} f={f} />)}
       {seen.map(([id, s]) => <SeenRow key={id} id={+id} s={s} g={g} P={P} />)}
-      {!mine.length && !seen.length && <p class="muted">Nothing is known to be here.</p>}
+      {told.map(r => <button type="button" key={r.id} class="told-row" onClick={() => ui.hear(r.id)}><span class="medal" style={`--pic:url(${sightUrl(r)})`} /><span><b>{TALES[r.k].title}</b><i>{r.by[0].toUpperCase()}{r.by.slice(1)}</i></span></button>)}
     </div>
   );
 }
 
 function OwnRow(p: { f: Force }) {
-  const ui = useUI(), { g } = ui, f = p.f, cs = charsIn(g, f.id);
+  const ui = useUI(), { g } = ui, f = p.f, cs = charsIn(g, f.id), n = soldiers(f);
   return (
     <div class="prov-row">
-      <div>
-        <b>{f.name}</b> <span class="muted">{forceKind(f)}{f.loc ? ` · ${fmt(f.loc.pop)} people · walls ${f.loc.walls}` : ''}</span>
-        <div class="muted">{soldiers(f) ? `${fmt(soldiers(f))} soldiers, strength ${fmt(forceStr(g, f))}` : 'No soldiers'}{f.type === 'field' ? ` · ${maxMP(g, f)} movement points` : ''}</div>
-        {cs.length > 0 && <div class="chips">{cs.map(c => <a key={c.id} href="#" class="chip" onClick={e => { e.preventDefault(); ui.compose(c.id); }} title={`Open ${c.name}`}>{c.name}</a>)}</div>}
-      </div>
+      <Medal g={g} f={f} size={46} />
+      <div><b class="prov-n">{f.name}</b><span class="muted">{f.loc ? `${fmt(f.loc.pop)} people` : forceKind(f)}{n ? `, ${fmt(n)} soldiers` : ''}</span></div>
       <div class="prov-btns">
         {f.type === 'field' && ui.focus !== f.id && !ui.locked && <Btn small kind="seal" onClick={() => ui.setFocus(f.id)}>Command</Btn>}
         <Btn small kind={f.type === 'location' ? 'seal' : undefined} onClick={() => ui.compose(f.id)}>{f.type === 'location' ? 'Enter' : 'Inspect'}</Btn>
       </div>
+      {cs.length > 0 && <div class="faces-s">{cs.map(c => <button type="button" key={c.id} title={`${c.name}, ${c.role}`} onClick={() => ui.compose(c.id)}><Face c={c} g={g} size={34} /></button>)}</div>}
     </div>
   );
 }
 function SeenRow(p: { id: number; s: Seen; g: Game; P: Position }) {
-  const { s, g, P, id } = p, f = g.forces[id], ally = friendly(g, P.id, s.pos), foe = hostile(g, P.id, s.pos);
-  const age = g.turn - s.turn;
+  const { s, g, P, id } = p, f = g.forces[id], ally = friendly(g, P.id, s.pos), foe = hostile(g, P.id, s.pos), age = g.turn - s.turn, lair = s.type === 'lair', whose = g.pos[s.pos];
   return (
-    <div class="prov-row">
-      <div>
-        {s.type !== 'lair' && s.pos > 0 && <Shield name={g.pos[s.pos].name} faction={g.pos[s.pos].faction} size={16} />} <b>{s.name}</b> <span class="muted">F{id} · {s.type === 'location' && f?.loc ? LOCKIND[f.loc.kind].name : s.kind}{f?.loc?.seat ? ' · Seat' : ''}</span>{' '}
-        {s.type !== 'lair' && <Pill tone={ally ? 'good' : foe ? 'bad' : ''}>{ally ? 'Ally' : foe ? 'Hostile' : s.pos === 0 ? 'Free' : 'At peace'}</Pill>}
-        <div class="muted">{s.type !== 'lair' ? `${g.pos[s.pos].name} · ` : ''}{s.size ? `${s.detail ? '' : 'about '}${fmt(s.size)} ${s.type === 'lair' ? 'creatures' : 'soldiers'}` : s.type === 'lair' ? 'numbers unknown' : 'no soldiers seen'}{age > 1 ? ` · seen ${age - 1} month${age === 2 ? '' : 's'} ago` : ''}</div>
-        {s.detail && <div class="muted small">{s.detail}</div>}
-      </div>
+    <div class="prov-row" title={`F${id}`}>
+      {lair ? <span class="medal" style={`width:46px;height:46px;--pic:url(${ART[f?.lair?.ruin ? 'sight-ruin' : 'sight-barrow']})`} /> : <Shield name={whose.name} faction={whose.faction} size={42} />}
+      <div><b class="prov-n">{s.name}</b><span class="muted">{lair ? s.kind : `${s.type === 'location' && f?.loc ? `${LOCKIND[f.loc.kind].name}${f.loc.seat ? ', a Seat,' : ''} of ` : ''}${whose.name}`}</span></div>
+      {!lair && <Pill tone={ally ? 'good' : foe ? 'bad' : ''}>{ally ? 'Ally' : foe ? 'Hostile' : s.pos === 0 ? 'Free' : 'At peace'}</Pill>}
+      <div class="prov-in">{s.size ? `${s.detail ? '' : 'About '}${fmt(s.size)} ${lair ? 'creatures' : 'soldiers'}` : lair ? 'Nobody has counted what lives there' : 'No soldiers seen'}{age > 1 ? `, seen ${age - 1} month${age === 2 ? '' : 's'} ago` : ''}.{s.detail ? ` ${s.detail}` : ''}</div>
     </div>
   );
 }

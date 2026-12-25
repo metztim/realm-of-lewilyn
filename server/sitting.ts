@@ -3,9 +3,9 @@ import { CHAPTERS, WAYS, isChapter, isWay, journalled, mendStrategy, type Chapte
 import { COURSES, courseOf, coursesFor, goalsOf, wouldAdd, type Matter, type Plan } from '../src/ui/advisors';
 import { agendaOf, choiceId, chapterOf, fillIn, findChoice, marksFor, openIn, mattersIn, questionOf, takePlan } from '../src/ui/matters';
 import { AHEAD, aheadOf, warningsOf, whenOf, withOrders } from '../src/ui/ahead';
-import { SEATS, SEAT_LIST, actsOf, idle, plannedActs, seatsOf } from '../src/ui/counsel';
+import { SEATS, SEAT_LIST, actsOf, idle, plannedActs, seatsOf, voiceOf } from '../src/ui/counsel';
 import { plain, slidesOf } from '../src/ui/stops';
-import { ORDER_SCHEMA, bad, brief, checkOrder, eyeName, int, meanwhile, need, obj, orderOf, r0, voiceOf, type Aide, type Tool } from './clerk';
+import { ORDER_SCHEMA, bad, brief, checkOrder, eyeName, int, meanwhile, need, obj, orderOf, r0, type Aide, type Tool } from './clerk';
 
 // The sitting: the tools by which an assistant and a player go through a month together. The assistant talks in its own
 // chat and turns the player's screen to what it is talking about; the player answers in the chat or with a click, and

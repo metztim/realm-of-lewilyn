@@ -40,7 +40,9 @@ export function Face(p: { c: Character; g: Game; size?: number; title?: string }
   return <span class={`face ${flip ? 'flip' : ''} ${c.state !== 'ok' ? 'captive' : ''}`} style={`--cloth:${clothOf(g.pos[c.pos]?.faction ?? 0)};width:${s}px;height:${s}px`} title={name}>{dyed(FACES[key], FACES[key + '-m'], name)}</span>;
 }
 
-/** What lies behind a person: the hall of a holding, a camp, or a cell. */
-export function Room(p: { kind: 'hall' | 'camp' | 'cell'; faction: number }) {
+export type RoomKind = 'hall' | 'camp' | 'cell' | 'tent' | 'fire' | 'way';
+export const roomUrl = (kind: RoomKind) => ROOMS[kind] || ROOMS.hall;
+/** What lies behind a person: the hall of a holding, a camp, a cell, a war tent, a fire in the wild, or the open road. */
+export function Room(p: { kind: RoomKind; faction: number }) {
   return <div class={`room ${p.kind}`} style={`--cloth:${clothOf(p.faction)}`} aria-hidden="true">{dyed(ROOMS[p.kind], ROOMS[p.kind + '-m'], '')}</div>;
 }

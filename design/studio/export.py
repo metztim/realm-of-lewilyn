@@ -1,8 +1,8 @@
 """Cuts the painted pictures down to what the game ships: small WebP files. export.py LAB REPO"""
 import sys, os, glob, json; from PIL import Image; import numpy as np, cv2
 LAB, ART = sys.argv[1], sys.argv[2] + '/src/art'
-only = sys.argv[3:] or ['people', 'town', 'land', 'rooms', 'field', 'sights']
-for d in ('people', 'faces', 'town', 'land', 'rooms', 'host', 'sights', 'stuff'): os.makedirs(f'{ART}/{d}', exist_ok=True)
+only = sys.argv[3:] or ['people', 'town', 'land', 'rooms', 'field', 'sights', 'stills']
+for d in ('people', 'faces', 'town', 'land', 'rooms', 'host', 'sights', 'stills', 'stuff'): os.makedirs(f'{ART}/{d}', exist_ok=True)
 fresh = lambda src, dst: not os.path.exists(dst) or os.path.getmtime(dst) < os.path.getmtime(src)
 def mask(a, path, q=60): z = np.zeros((*a.shape, 4), np.uint8); z[..., 3] = a; Image.fromarray(z).save(path, 'WEBP', quality=1, alpha_quality=q, method=6)
 def rd(p): im = cv2.imread(p, -1); return cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA if im.ndim == 3 and im.shape[2] == 4 else cv2.COLOR_BGR2RGB) if im.ndim == 3 else im
@@ -77,4 +77,10 @@ if 'sights' in only:
         to = f'{ART}/rooms/{n}.webp' if room else f'{ART}/sights/{n}.webp'
         if fresh(p, to): Image.fromarray(im).save(to, 'WEBP', quality=76 if room or n == 'title' else 72, method=6)
         if room: m = rd(p[:-4] + '-m.png'); m = m if m.ndim == 2 else m[..., 0]; mask(cv2.resize(cv2.GaussianBlur(m, (0, 0), 1.2), (900, 900 * h // w), interpolation=cv2.INTER_AREA), f'{ART}/rooms/{n}-m.webp', 50)
-for d in ('people', 'faces', 'town', 'land', 'rooms', 'host', 'sights', 'stuff'): fs = glob.glob(f'{ART}/{d}/*'); print(d, len(fs), sum(os.path.getsize(f) for f in fs) // 1024, 'KB')
+if 'stills' in only:
+    # the pictures on the cards of the hand
+    for p in sorted(glob.glob(f'{LAB}/stills/*.png')):
+        n = os.path.basename(p)[:-4]
+        if n.endswith('-raw') or not fresh(p, f'{ART}/stills/{n}.webp'): continue
+        Image.fromarray(cv2.resize(rd(p)[..., :3], (560, 373), interpolation=cv2.INTER_AREA)).save(f'{ART}/stills/{n}.webp', 'WEBP', quality=74, method=6)
+for d in ('people', 'faces', 'town', 'land', 'rooms', 'host', 'sights', 'stills', 'stuff'): fs = glob.glob(f'{ART}/{d}/*'); print(d, len(fs), sum(os.path.getsize(f) for f in fs) // 1024, 'KB')

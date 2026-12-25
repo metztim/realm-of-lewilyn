@@ -1,6 +1,6 @@
-"""The stuffs the game's table is made of: an oak top, and the grain of vellum. Seamless, made from noise alone.
+"""The stuffs the game's table is made of: an oak top, the beam along its edges, and the grain of vellum. Seamless, made from noise alone.
 
-    python textures.py OUT_DIR        writes oak.webp and grain.webp
+    python textures.py OUT_DIR        writes oak.webp, beam.webp and grain.webp
 """
 import os, sys
 import cv2
@@ -20,8 +20,8 @@ def wrap(a, x, y):
     return (a[y0, x0] * (1 - u) + a[y0, x1] * u) * (1 - v) + (a[y1, x0] * (1 - u) + a[y1, x1] * u) * v
 
 
-def oak(S=1024, planks=5):
-    """A table top: planks side by side, the grain running along them from left to right."""
+def oak(S=1024, planks=5, ends=True):
+    """A table top: planks side by side, the grain running along them from left to right. Without its ends a plank runs on for ever."""
     yy, xx = np.mgrid[:S, :S].astype(np.float32); H = S / planks; n = np.floor(yy / H).astype(int); v = yy / H - n
     r = np.random.default_rng(4); shift = r.integers(0, S, planks)[n]; tone = r.normal(size=planks)[n] * .06
     # each plank is cut from another part of the tree, and its fibres bow round the knots
@@ -37,7 +37,7 @@ def oak(S=1024, planks=5):
     # the joints: a dark gap, a worn edge that catches the light, and two pegs where a board ends
     edge = np.minimum(v, 1 - v) * H + (field(S, S, 9, 1.8, 3., 1.) - .5) * 4; gap = np.clip(1 - edge / 2.4, 0, 1); worn = np.exp(-((edge - 5.5) / 2.6) ** 2)
     im = im * (1 - .86 * gap)[..., None] + worn[..., None] * np.array([.03, .05, .07])
-    for i in range(planks):
+    for i in range(planks if ends else 0):
         x0 = int(r.integers(0, S)); dx = np.abs((xx - x0 + S / 2) % S - S / 2); m = (n == i); im = np.where((m & (dx < 1.6))[..., None], im * .3, im)
         for q in (-15, 15):
             e = np.hypot((xx - x0 - q + S / 2) % S - S / 2, yy - (i + .5) * H); im = np.where((e < 5)[..., None], im * .66, im); im = np.where(((e >= 5) & (e < 6.2))[..., None], im * .42, im)
@@ -60,5 +60,6 @@ if __name__ == '__main__':
     from PIL import Image
     out = sys.argv[1]; os.makedirs(out, exist_ok=True)
     o = oak(); Image.fromarray((o[..., ::-1] * 255).astype(np.uint8)).save(f'{out}/oak.webp', quality=68, method=6)
+    b = oak(1280, 6, ends=False)[232:408]; Image.fromarray((b[..., ::-1] * 255).astype(np.uint8)).save(f'{out}/beam.webp', quality=70, method=6)
     g = grain(); Image.fromarray((g[..., [2, 1, 0, 3]] * 255).astype(np.uint8), 'RGBA').save(f'{out}/grain.webp', quality=55, method=6, alpha_quality=70)
-    print({f: os.path.getsize(f'{out}/{f}') // 1024 for f in ('oak.webp', 'grain.webp')}, 'KB')
+    print({f: os.path.getsize(f'{out}/{f}') // 1024 for f in ('oak.webp', 'beam.webp', 'grain.webp')}, 'KB')

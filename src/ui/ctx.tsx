@@ -2,6 +2,7 @@ import { createContext, type ComponentChildren } from 'preact';
 import { useContext, useEffect, useState } from 'preact/hooks';
 import { DIRS, SPECS, type Character, type Ev, type Force, type Game, type Order, type Position } from '../engine';
 import type { GameInfo, Letter } from '../net/protocol';
+import type { Role } from '../net/roles';
 import type { Chapter, Strategy, Table, Told } from '../net/table';
 import type { SeatRef } from './remote';
 import type { Matter, Plan, Seat } from './advisors';
@@ -46,6 +47,8 @@ export interface Pick { type: 'path' | 'spot'; key: string }
 
 export interface UI {
   g: Game; P: Position; ver: number;
+  /** Who sits beside the player, in what room, and what everything is called there: it follows from the kind of the house. */
+  role: Role;
   /** Changes the game and saves it. */
   act: (fn: (g: Game) => void) => void;
   sel: [number, number] | null;

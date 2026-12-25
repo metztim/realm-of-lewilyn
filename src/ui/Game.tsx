@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { SPECS, courierReady, locAt, ownForces, runCourier, openContests, verdictFor, type Ev, type Game, type Order } from '../engine';
+import { roleOf } from '../net/roles';
 import type { Show, Way } from '../net/table';
 import { Btn, UICtx, type Net, type Pick, type Scene, type Tab, type TableLink, type UI } from './ctx';
 import { flush, saveSoon } from './store';
@@ -31,7 +32,7 @@ import { RecapScene } from './Recap';
 import { Foresight } from './Outlook';
 import { Agenda, Ways } from './Agenda';
 import { CourseSheet, SealSheet } from './Sheets';
-import { Hand, Voice } from './Hand';
+import { Hand, type Said } from './Hand';
 import { useLocalLink } from './link';
 import { aheadOf } from './ahead';
 import './game.css';
@@ -46,7 +47,7 @@ const eyeOf = (s: Scene, past: boolean): { what: string; id: number } => (past ?
 const began = { key: (g: Game) => `lewilyn-began:${g.name}:${g.player}`, get(g: Game) { try { return +(localStorage.getItem(began.key(g)) || -1) >= g.turn; } catch { return true; } }, set(g: Game) { try { localStorage.setItem(began.key(g), String(g.turn)); } catch { /* no storage here */ } } };
 
 export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: boolean; table?: TableLink }) {
-  const g = p.g, P = g.pos[g.player], net = p.net;
+  const g = p.g, P = g.pos[g.player], net = p.net, role = roleOf(P.arch);
   const own = useLocalLink(g, P), link = p.table || own, { table, strategy } = link, chapter = table.chapter;
   const [ver, setVer] = useState(0);
   const [now, setNow] = useState(Date.now());
@@ -69,7 +70,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   // what the player has told the council, and what the council makes of the month
   const plan = useMemo(() => ({ course: strategy.course, goals: strategy.goals }), [strategy.course, strategy.goals.join()]);
   const [ghost, setGhostRaw] = useState<Order[]>([]), [person, setPerson] = useState<number | null>(null);
-  const [voice, setVoice] = useState<{ who: number; text: string; n: number; stay?: boolean } | null>(null);
+  const [voice, setVoice] = useState<Said | null>(null);
   const [sheet, setSheet] = useState(false);
   const ms = useMemo(() => (locked ? [] : agendaOf(g, P, plan)), [g, ver, locked, plan]);
   const seats = useMemo(() => seatsOf(g, P), [g, ver]);
@@ -85,7 +86,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     const setPick = (k: Pick | null) => { if (k) setScene({ k: 'map' }); setPickRaw(k); };
     const look = (x: number, y: number) => setCenter({ x, y, n: Date.now() });
     return {
-      g, P, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, act, say, setPick,
+      g, P, ver, role, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, act, say, setPick,
       plan, ms, seats, ahead, recap, link, chapter, ghost, person, setPerson, seal: () => ui.turnTo('seal'),
       setGhost: os => setGhostRaw(old => (old.length || os.length ? os : old)),
       speak: (who, text) => setVoice(text ? { who, text, n: Date.now() } : null),
@@ -106,7 +107,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         const r = id == null ? undefined : P.rumours?.find(x => x.id === id); setWord(r ? r.id : null); if (!r) return;
         setTab(null); setRecap(null); setSel(null); setPickRaw(null); setScene({ k: 'map' }); look(r.x, r.y);
       },
-      select: (x, y, c) => { setSel([x, y]); setWord(null); if (c) { setScene({ k: 'map' }); look(x, y); } },
+      select: (x, y, c) => { setSel(x < 0 ? null : [x, y]); setWord(null); if (c) { setScene({ k: 'map' }); look(x, y); } },
       setTab, setDraft, setEditing, setFocus,
       open: s => { setVoice(v => (v?.stay ? v : null)); if (s.k !== 'map') { setPickRaw(null); setTab(null); } if (s.k !== 'people') setPerson(null); setRecap(null); setScene(s); },
       compose: (who, code) => {
@@ -168,7 +169,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     const before = P.orders.map(o => ({ ...o, p: { ...o.p } })); let n = 0;
     if (!locked) ui.act(g => { n = fillIn(g, g.pos[g.player], plan).length; });
     ui.turnTo('seal');
-    ui.say(n ? `The council gave ${n} ${n === 1 ? 'order' : 'orders'}.` : 'The council has nothing to add.', n ? () => ui.act(g => { g.pos[g.player].orders = before; }) : undefined);
+    ui.say(n ? `${role.They} gave ${n} ${n === 1 ? 'order' : 'orders'}.` : `There was nothing for ${role.they} to add.`, n ? () => ui.act(g => { g.pos[g.player].orders = before; }) : undefined);
   };
 
   useEffect(() => { if (scene.k === 'city') firstSeen.mark('city'); if (scene.k === 'army' || focus != null) firstSeen.mark('army'); }, [scene.k, focus]);
@@ -264,7 +265,6 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
               <RecapScene />
               {showSheet && chapter === 'course' && !table.plans.length && <CourseSheet onClose={() => setSheet(false)} />}
               {showSheet && chapter === 'seal' && <SealSheet auto={auto} setAuto={setAuto} onSeal={seal} onClose={() => setSheet(false)} ends={ends} />}
-              {voice && !ways && <Voice {...voice} onGone={() => setVoice(null)} />}
               {draft && draft.code && !playing && !recap && <InHand float><Counsel /><Foresight /></InHand>}
               {toast && (
                 <div class="toast noprint" role="status" key={toast.n}>
@@ -286,7 +286,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
                 </aside>
               )}
             </div>
-            <Hand />
+            <Hand voice={ways ? null : voice} onGone={() => setVoice(null)} />
             <Agenda onWays={() => setWays('change')} />
           </div>
         </main>

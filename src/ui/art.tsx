@@ -82,6 +82,11 @@ export function Shield(p: { name: string; faction: number; size?: number; title?
   );
 }
 
+/** The charge of a house's arms by itself, as a seal presses it into wax. */
+export function Charge(p: { name: string; faction: number }) {
+  return <svg class="charge" viewBox="0.16 0.14 0.68 0.68" aria-hidden="true"><path d={CHARGES[armsOf(p.name, p.faction).charge] || CHARGES[1]} /></svg>;
+}
+
 const paths = new Map<string, Path2D>();
 const path = (d: string) => { let p = paths.get(d); if (!p) { p = new Path2D(d); paths.set(d, p); } return p; };
 /** The same arms on a canvas, in a box of `size` with its top left at x, y. A ring is a roundel of silver stain behind your own. */

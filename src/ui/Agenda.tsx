@@ -1,30 +1,32 @@
 import { useState } from 'preact/hooks';
 import { dateStr, ownForces } from '../engine';
-import { CHAPTERS, WAYS, type Chapter, type Way } from '../net/table';
+import { stopsFor, type Role } from '../net/roles';
+import { WAYS, type Chapter, type Way } from '../net/table';
 import { Btn, useUI } from './ctx';
 import { Icon } from './Act';
 import { standing } from './matters';
 import { courseOf } from './advisors';
 import { useRecap } from './Recap';
 
-// The order of the month along the foot of the screen: six stops from the outside in, with what is still open at each.
+// The order of the month along the beam at the foot of the table: six coins on a brass track, from the outside in, with
+// what is still open at each. Each kind of house has its own names for them.
 
 /** The stops of the way the player chose: a player short of time is shown the news, the one question, and the seal. */
-export const chaptersFor = (way: Way | '') => (way === 'brief' ? CHAPTERS.filter(c => c.id === 'past' || c.id === 'course' || c.id === 'seal') : CHAPTERS);
+export const chaptersFor = (way: Way | '', role: Role, landed: boolean) => stopsFor(role, landed).filter(c => way !== 'brief' || c.id === 'past' || c.id === 'course' || c.id === 'seal');
 
 export function Agenda(p: { onWays: () => void }) {
   const ui = useUI(), { g, P, link } = ui, rec = useRecap(), way = link.strategy.way;
   if (g.over || (ui.net && !P.alive)) return null;
-  const list = chaptersFor(way), chapter = ui.recap ? 'past' : ui.chapter, at = list.findIndex(c => c.id === chapter), next = list[at + 1], free = way === 'free';
+  const holds = ownForces(g, P.id).filter(f => f.type === 'location'), list = chaptersFor(way, ui.role, holds.length > 0), chapter = ui.recap ? 'past' : ui.chapter, at = list.findIndex(c => c.id === chapter), next = list[at + 1], free = way === 'free';
   // within a stop that has several places, the way on leads through them first
-  const holds = ownForces(g, P.id).filter(f => f.type === 'location'), here = ui.scene.k === 'city' ? holds.findIndex(f => f.id === (ui.scene as { id: number }).id) : -1;
+  const here = ui.scene.k === 'city' ? holds.findIndex(f => f.id === (ui.scene as { id: number }).id) : -1;
   const dots = ui.recap ? rec.slides.map((s, k) => ({ key: s.key, title: s.title, tone: s.tone === 'bad' ? 'bad' : k < rec.i ? 'done' : '', on: k === rec.i, go: () => ui.tour(rec.rep, k) }))
     : ui.chapter === 'land' && holds.length > 1 ? holds.map((f, k) => ({ key: `h${f.id}`, title: f.name, tone: ui.ms.some(m => m.unit === f.id && !m.settled && m.options[0]?.score >= 5) ? 'todo' : 'done', on: k === here, go: () => ui.open({ k: 'city', id: f.id }) })) : [];
   const k = dots.findIndex(d => d.on), on = dots[k + 1];
   const forward = ui.recap && on ? { label: on.title, go: on.go } : ui.recap && !rec.latest ? { label: 'Back', go: () => { ui.tour(null); ui.setTab('report'); } } : ui.chapter === 'land' && k >= 0 && on ? { label: on.title, go: on.go } : next ? { label: next.name, go: () => ui.turnTo(next.id) } : null;
   const w = WAYS.find(x => x.id === way);
   return (
-    <nav class="agenda noprint" aria-label="The month in order">
+    <nav class="agenda beam noprint" aria-label="The month in order">
       <button type="button" class="ag-way" title={w ? `${w.name}. Click to play the month another way.` : 'Choose how to play this month'} onClick={p.onWays}><Icon name={w?.icon || 'road'} flat size={17} /></button>
       <ol class="ag-stops">
         {list.map((c, i) => {
@@ -32,7 +34,7 @@ export function Agenda(p: { onWays: () => void }) {
           return (
             <li key={c.id}>
               <button type="button" class={`ag-stop ${cur ? 'at' : ''} ${i < at ? 'past' : ''}`} aria-current={cur ? 'step' : undefined} title={c.ask} onClick={() => ui.turnTo(c.id)}>
-                <span class="ag-ico"><Icon name={c.icon} size={26} tone={cur ? 'gold' : st.open ? '' : 'off'} />{st.open > 0 && <i class="ag-n">{st.open}</i>}</span><b>{c.name}</b>
+                <span class={`ag-ico ${st.open ? 'todo' : ''}`}><Icon name={c.icon} flat size={17} />{st.open > 0 && <i class="ag-n">{st.open}</i>}</span><b>{c.name}</b>
               </button>
             </li>
           );
