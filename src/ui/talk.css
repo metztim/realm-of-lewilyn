@@ -1,0 +1,133 @@
+/* Whoever sits beside the player, and what may be said back: the answers under a line, the people of the house standing
+   before the one who leads it, a table that fills up as it is explained, and the card a new month comes in with. */
+
+/* ---------- something may be answered ---------- */
+.talk.asks { flex-wrap: wrap; padding-bottom: 3px; }
+.answers { flex: 1 0 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 9px 10px; margin: 5px 0 2px; counter-reset: a; }
+.answer { counter-increment: a; display: inline-flex; align-items: center; gap: 10px; min-height: 40px; padding: 6px 17px 6px 7px; border: 1px solid #1a0d04; border-radius: 20px 4px 4px 20px; background: linear-gradient(180deg, rgba(255,226,170,.14), rgba(20,8,0,.24)), linear-gradient(#5f4023, #3a2412); box-shadow: inset 0 0 0 1px rgba(255,214,140,.24), 0 2px 5px rgba(20,8,0,.38); color: #fbecca; font: 600 16.5px/1.15 var(--serif); text-align: left; cursor: pointer; transition: transform .12s; }
+.answer::before { content: counter(a); width: 27px; height: 27px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #fdf0c0, #d5a03d 52%, #8a5a18); box-shadow: 0 0 0 1.2px #2a1607, 0 1px 3px rgba(20,8,0,.5); color: #3a1f08; font: 600 17px/1 var(--display); text-box: trim-both cap alphabetic; }
+.answer:hover:not(:disabled), .answer:focus-visible { color: #ffdf93; transform: translateX(3px); outline: none; box-shadow: inset 0 0 0 1px rgba(255,214,140,.5), 0 3px 8px rgba(20,8,0,.45); }
+.answer.quiet { min-height: 34px; margin-left: auto; padding: 6px 6px; border: 0; background: none; box-shadow: none; color: var(--soft); font: 400 15px/1.2 var(--serif); font-style: italic; }
+.answer.quiet::before { display: none; }
+.answer.quiet:hover, .answer.quiet:focus-visible { color: var(--hi); transform: none; box-shadow: none; text-decoration: underline; text-underline-offset: 3px; }
+.own { flex: 1 1 230px; display: flex; gap: 7px; min-width: 0; }
+.own input { flex: 1; min-width: 0; height: 40px; padding: 0 13px; border: 1.5px solid var(--came2); border-radius: 4px; background: var(--well); color: var(--bright); font: 400 16.5px/1 var(--serif); }
+.own input::placeholder { color: var(--soft); font-style: italic; opacity: 1; }
+.own .answer { min-height: 40px; width: 44px; justify-content: center; padding: 0; border-radius: 4px; }
+.own .answer::before { display: none; }
+.own .answer .chev { width: 13px; height: 13px; background: currentColor; }
+.own .answer:disabled { opacity: .45; cursor: default; }
+
+/* what the player said, and whoever is thinking about it */
+.talk p.mine { font-style: italic; color: var(--hi); text-align: right; padding-right: 6px; }
+.thinking { display: inline-flex; gap: 6px; padding: 7px 10px; }
+.thinking i { width: 9px; height: 9px; border-radius: 50%; background: var(--came2); animation: think 1.3s ease-in-out 32; }
+.thinking i:nth-child(2) { animation-delay: .18s; } .thinking i:nth-child(3) { animation-delay: .36s; }
+@keyframes think { 0%, 60%, 100% { opacity: .35; transform: none; } 28% { opacity: 1; transform: translateY(-5px); } }
+.unheard { font: italic 400 15px/1.3 var(--serif); color: var(--soft); }
+
+/* somebody waits in another place: their face on a tab, lit by the fire they sit at */
+.hand-tab .face { margin: -3px 0 -3px -4px; }
+.hand-tab.wait { right: auto; left: 14px; color: #ffe2a0; box-shadow: inset 0 1px 0 rgba(255,214,140,.4), 0 -3px 10px rgba(10,4,0,.35), 0 0 16px 2px rgba(255,205,96,.4); }
+.hand:not(.down) .hand-tab.wait { bottom: calc(100% + 6px); border-bottom: 1px solid #1a0d04; border-radius: 4px; }
+.hand.down .hand-tab.wait ~ .hand-tab { max-width: calc(50% - 20px); }
+
+/* the picture and the sheets leave room for what is said, so that nothing it speaks of is under it */
+.app:has(.hand.led.aside) { --hand: 168px; }
+.app:has(.hand.led.up .answers) { --hand: 330px; }
+.app[data-veiled~="agenda"] .journal-line { display: none; }
+
+/* ---------- a painted place with the people of the house in it ---------- */
+.scene.stage-scene, .app:has(.hand.up) .scene.stage-scene { bottom: 0; }
+.stage-scene .scene-stage { position: absolute; inset: 0; }
+.stage-scene .room.far { background: 50% 40% / cover no-repeat; }
+.stage-scene .scrim { z-index: 0; background: linear-gradient(0deg, rgba(14,8,4,.9), rgba(14,8,4,.4) 18%, rgba(14,8,4,0) 40%), radial-gradient(ellipse at 50% 40%, rgba(14,8,4,0) 52%, rgba(14,8,4,.46)); }
+.gathered.cast { --h: min(76cqh, 104cqw); --up: 118px; --rise: 21cqh; --less: 6cqh; left: var(--in-l); right: 0; bottom: var(--in-b); }
+.gathered.cast.n1 { --h: min(92cqh, 124cqw); --up: 0px; }
+.gathered.cast.n2 { --h: min(80cqh, 92cqw); }
+.gathered.cast:is(.n4, .n5) { --h: min(62cqh, 78cqw); }
+.gathered.cast:is(.n6, .n7) { --h: min(56cqh, 66cqw); --less: 5cqh; }
+.cast.n1 .stands { animation: comes-up .5s ease-out; }
+.cast.told .stands { filter: brightness(.68) saturate(.86); }
+.cast.told .stands.over { filter: brightness(.95); }
+.cast.told .stands.speaks { filter: none; }
+.cast.told .stands.speaks:not(.behind) { z-index: 45 !important; }
+/* below the chest they stand in the dark */
+.footlights { position: absolute; z-index: 50; left: -90px; right: 0; bottom: 0; height: calc(var(--up) + 25cqh); background: linear-gradient(0deg, #120904 calc(var(--up) - 6px), rgba(18,9,4,.72) calc(var(--up) + 7cqh), rgba(18,9,4,0)); pointer-events: none; }
+.cast.n1 .footlights { height: 30cqh; }
+.cast .zone:disabled { cursor: default; }
+.cast .zone b { display: grid; justify-items: center; gap: 1px; opacity: 1; }
+.cast .zone.behind b { bottom: 96%; translate: -50% 0; }
+.cast.n1 .zone b { display: none; }
+.cast .zone.speaks b { background: linear-gradient(180deg, #f6dfa2, #c4913f); color: #2a1507; box-shadow: 0 0 0 1px #3a210a, 0 2px 6px rgba(10,4,0,.5); }
+.cast .zone b i { font: 400 11.5px/1.15 var(--sans); font-style: normal; color: #cbb083; }
+.cast .zone.speaks b i { color: #5a3a12; }
+.unasked { position: absolute; left: 50%; top: 0; translate: -50% -50%; display: flex; gap: 4px; padding: 7px 9px; border-radius: 12px 12px 12px 3px; background: rgba(247,238,216,.94); box-shadow: 0 0 0 1px #7a5a33, 0 3px 8px rgba(10,4,0,.5); }
+.zone.behind .unasked { top: -44px; }
+.unasked i { width: 5px; height: 5px; border-radius: 50%; background: #7a5a33; }
+.zone:hover .unasked { background: #ffe9ae; }
+@keyframes comes-up { from { opacity: 0; transform: translateY(18px) scale(.985); } }
+
+/* ---------- the table fills up as it is explained ---------- */
+.app[data-veiled~="lands"][data-veiled~="door"] { --in-l: 0px; }
+.app[data-veiled~="lands"][data-veiled~="door"] .rail,
+.app[data-veiled~="lands"] :is(.r-land, .r-chart, .rail-rule),
+.app[data-veiled~="folk"] :is(.soul, .r-all, .r-land ~ .rail-rule),
+.app[data-veiled~="door"] .r-door, .app[data-veiled~="word"] .r-word,
+.app[data-veiled~="tools"] :is(.map-tools, .map-hover, .prov), .app[data-veiled~="lands"] .cmdbar,
+.app[data-veiled~="seal"] :is(.waxseal, .due), .app[data-veiled~="purse"] .purse, .app[data-veiled~="seat"] .seatchip, .app[data-veiled~="books"] .t-books,
+.app[data-veiled~="agenda"] .agenda > * { display: none; }
+.app[data-veiled~="agenda"] { --in-b: 12px; }
+.agenda { transition: height .5s ease-out; }
+.app[data-veiled] .rail-item { animation: from-left .45s ease-out backwards; }
+.app[data-veiled] .rail-item:nth-of-type(2n) { animation-delay: .07s; } .app[data-veiled] .rail-item:nth-of-type(3n) { animation-delay: .14s; }
+.app[data-veiled] .top > :is(.purse, .waxseal, .seatchip, .t-books, .due) { animation: from-top .45s ease-out backwards; }
+@keyframes from-left { from { opacity: 0; transform: translateX(-34px); } }
+@keyframes from-top { from { opacity: 0; transform: translateY(-24px); } }
+
+/* ---------- what is being talked about has a light on it: it flares three times, and then stays ---------- */
+@keyframes flare { from, to { box-shadow: 0 0 0 1.2px #3a210a, 0 0 0 3.5px #ffdf8e, 0 0 16px 3px rgba(255,205,96,.6); } 50% { box-shadow: 0 0 0 1.2px #3a210a, 0 0 0 6px #fff0bd, 0 0 34px 13px rgba(255,205,96,.85); } }
+.app[data-point="home"] .r-home .medal, .app[data-point="door"] .r-door .medal, .app[data-point="press"] .bigseal .wax, .app[data-point="seal"] .waxseal .wax, .app[data-point="seat"] .seatchip, .app[data-point="books"] .t-books,
+.app[data-point="next"] .agenda > .btn, .app[data-point="flames"] .aslot.open .ring, .app[data-point="ask"] .wc-ask button {
+  animation: flare 1.15s ease-in-out 3 both; }
+
+/* ---------- a new month ---------- */
+.monthcard { position: absolute; z-index: 18; inset: 0; display: flex; align-items: center; justify-content: center; padding: 0; border: 0; background: #1a0f07; cursor: pointer; overflow: hidden; animation: month-in 2.3s ease-in-out both; }
+.monthcard > i { position: absolute; inset: 0; background: 50% 50% / cover no-repeat; animation: month-land 2.6s ease-out both; }
+.monthcard::after { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(20,9,2,.5), rgba(20,9,2,.18) 42%, rgba(20,9,2,.84)); }
+:root[data-theme="dark"] .monthcard > i { filter: brightness(.6) saturate(.8) hue-rotate(12deg); }
+.monthcard span { position: relative; z-index: 1; display: grid; justify-items: center; gap: 12px; color: #fff3d6; text-shadow: 0 2px 5px rgba(20,6,0,.9), 0 0 34px rgba(20,6,0,.8); }
+.monthcard b { font: 600 clamp(74px, 13vw, 150px)/.95 var(--display); letter-spacing: .01em; }
+.monthcard em { padding: 9px 26px 10px; font: italic 400 21px/1.1 var(--serif); background: linear-gradient(90deg, transparent, rgba(24,10,2,.6) 22% 78%, transparent); }
+@keyframes month-in { from { opacity: 0; } 16%, 76% { opacity: 1; } to { opacity: 0; pointer-events: none; } }
+@keyframes month-land { from { transform: scale(1.09); } to { transform: scale(1); } }
+
+/* ---------- the invitation for whoever sits beside the player ---------- */
+.dialog.invite { width: min(760px, calc(100% - 24px)); display: grid; grid-template-columns: 218px minmax(0, 1fr); gap: 0 26px; }
+.iv-who { position: relative; margin: -4px 0 -4px -4px; min-height: 400px; border: 4px solid transparent; border-radius: 7px; background: var(--brass) border-box; box-shadow: 0 0 0 1.2px #3a210a, 0 6px 16px rgba(20,8,0,.45); overflow: hidden; isolation: isolate; }
+.iv-who .likeness { position: absolute; left: 50%; bottom: 0; height: 84%; translate: -50% 0; }
+.iv-in h2 { padding-right: 30px; }
+.iv-steps { display: grid; gap: 13px; margin: 18px 0; padding: 0; list-style: none; }
+.iv-steps li { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 3px 14px; min-height: 58px; }
+.iv-pic { grid-row: 1 / span 3; width: 58px; height: 58px; border: 3.5px solid transparent; border-radius: 50%; background: 50% 50% / cover no-repeat padding-box, var(--brass) border-box; box-shadow: 0 0 0 1.2px #3a210a, 0 4px 9px rgba(20,8,0,.4); }
+.iv-steps li > b { grid-column: 2; font: 600 18.5px/1.2 var(--serif); color: var(--bright); }
+.iv-steps li > :is(span, q, input) { grid-column: 2; min-width: 0; font: 400 15px/1.35 var(--sans); color: var(--body2); }
+.iv-steps li > q { font: italic 400 17px/1.3 var(--serif); color: var(--text); }
+.iv-steps li > input { width: 100%; height: 32px; padding: 0 9px; border: 1.5px solid var(--came2); border-radius: 3px; background: var(--well); color: var(--text); font: 400 13.5px/1 ui-monospace, monospace; }
+.iv-steps li > .btn { grid-column: 3; grid-row: 1 / span 2; align-self: center; }
+.iv-news { display: flex; align-items: center; gap: 11px; margin: 0 0 12px; font: italic 400 16.5px/1.3 var(--serif); color: var(--soft); }
+.iv-news.came { color: var(--good); font-weight: 600; }
+.aslink { padding: 0; border: 0; background: none; color: var(--hi); font: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 640px) {
+  .answers { gap: 7px; }
+  .answer { min-height: 42px; font-size: 16px; }
+  .answers > .answer:not(.quiet) { flex: 1 1 100%; }
+  .gathered.cast { --up: 150px; --rise: 17cqh; --less: 3cqh; }
+  .gathered.cast.n1 { --h: min(72cqh, 170cqw); --up: 90px; }
+  .gathered.cast:is(.n4, .n5, .n6, .n7) { --h: min(42cqh, 96cqw); }
+  .dialog.invite { grid-template-columns: minmax(0, 1fr); }
+  .iv-who { min-height: 0; height: 190px; margin-bottom: 16px; } .iv-who .likeness { height: 116%; bottom: -30%; }
+  .iv-steps li { grid-template-columns: 48px minmax(0, 1fr) auto; } .iv-pic { width: 48px; height: 48px; }
+}
+@media (prefers-reduced-motion: reduce) { .thinking i, .monthcard, .monthcard > i, .cast.n1 .stands, .app[data-veiled] .rail-item, .app[data-veiled] .top > *, .app[data-point] * { animation: none !important; } .agenda { transition: none; } }

@@ -26,17 +26,17 @@ export function Rail() {
   const first = (s: string) => s.replace(/^The /, '').split(' ')[0], pic = (u: string) => <span class="medal" style={`--pic:url(${u})`} />;
   return (
     <nav class="rail noprint" aria-label="Your house">
-      <button type="button" class={`rail-item ${scene.k === 'map' && !ui.recap ? 'on' : ''}`} onClick={go(() => { ui.setFocus(null); ui.open({ k: 'map' }); })} title="The chart of the realm">{pic(ART['still-survey'])}<b>Chart</b></button>
-      <button type="button" class={`rail-item ${scene.k === 'people' ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'people' }))} title="Everyone, and what they do this month">{pic(roomUrl(ui.role.room))}<b>Everyone</b></button>
-      {word && <button type="button" class={`rail-item ${ui.word != null ? 'on' : ''}`} onClick={go(() => ui.hear(word.id))} title="What travellers have told of far places">{pic(sightUrl(word) || '')}<b>Word</b>{fresh > 0 && <span class="mark idle" />}</button>}
-      {D && <button type="button" class={`rail-item ${scene.k === 'door' && !ui.recap ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'door' }))} title={D.title}>{pic(doorArt(D))}<b>{D.at === 'hall' ? 'Door' : 'Road'}</b>{!answered && !ui.locked && <span class="mark bad" />}</button>}
+      <button type="button" class={`rail-item r-chart ${scene.k === 'map' && !ui.recap && ui.focus == null && ui.word == null ? 'on' : ''}`} onClick={go(() => { ui.setFocus(null); ui.open({ k: 'map' }); })} title="The chart of the realm">{pic(ART['still-survey'])}<b>Chart</b></button>
+      <button type="button" class={`rail-item r-all ${scene.k === 'people' || scene.k === 'stage' ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'people' }))} title="Everyone, and what they do this month">{pic(roomUrl(ui.role.room))}<b>Everyone</b></button>
+      {word && <button type="button" class={`rail-item r-word ${ui.word != null ? 'on' : ''}`} onClick={go(() => ui.hear(word.id))} title="What travellers have told of far places">{pic(sightUrl(word) || '')}<b>Word</b>{fresh > 0 && <span class="mark idle" />}</button>}
+      {D && <button type="button" class={`rail-item r-door ${scene.k === 'door' && !ui.recap ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'door' }))} title={D.title}>{pic(doorArt(D))}<b>{D.at === 'hall' ? 'Door' : 'Road'}</b>{!answered && !ui.locked && <span class="mark bad" />}</button>}
       <span class="rail-rule" />
       {locs.map(f => (
-        <button type="button" key={f.id} class={`rail-item ${at('city', f.id) ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'city', id: f.id }))} title={bad.get(f.id) || `${f.name}, ${fmt(f.loc!.pop)} people`}>
+        <button type="button" key={f.id} class={`rail-item r-land ${f.id === P.home ? 'r-home' : ''} ${at('city', f.id) ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'city', id: f.id }))} title={bad.get(f.id) || `${f.name}, ${fmt(f.loc!.pop)} people`}>
           <Medal g={g} f={f} /><b>{first(f.name)}</b>{bad.has(f.id) && <span class="mark bad" />}
         </button>))}
       {fields.map(f => { const busy = !!marchOf(P, f.id) || !!milOf(P, f.id); return (
-        <button type="button" key={f.id} class={`rail-item ${at('army', f.id) || (scene.k === 'map' && ui.focus === f.id) ? 'on' : ''}`} onClick={go(() => goForce(f.id))} title={bad.get(f.id) || `${f.name}${soldiers(f) ? `, ${fmt(soldiers(f))} soldiers` : ''}${busy ? ', ordered' : ''}`}>
+        <button type="button" key={f.id} class={`rail-item r-land ${at('army', f.id) || (scene.k === 'map' && ui.focus === f.id) ? 'on' : ''}`} onClick={go(() => goForce(f.id))} title={bad.get(f.id) || `${f.name}${soldiers(f) ? `, ${fmt(soldiers(f))} soldiers` : ''}${busy ? ', ordered' : ''}`}>
           <Medal g={g} f={f} /><b>{first(f.name)}</b>{bad.has(f.id) ? <span class="mark bad" /> : !busy && !ui.locked ? <span class="mark idle" /> : null}
         </button>); })}
       <span class="rail-rule" />

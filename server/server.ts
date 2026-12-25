@@ -6,7 +6,7 @@ import zlib from 'node:zlib';
 import { ARCHETYPES, SPECS, adopt, createWorld, dateStr, giveUp, initialReport, mendLead, newGame, processTurn, settle, takeOver, viewFor, welcome, type Game, type Lead, type Order } from '../src/engine/index';
 import { BLANK } from '../src/engine/view';
 import { PROTOCOL, courierAfter, type AideInfo, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status, type Suggestion, type JoinWorld, WORLD_DESKS } from '../src/net/protocol';
-import { freshTable, isChapter, journalled, mendStrategy, NO_STRATEGY, type Strategy, type Table, type TableNews, type Told } from '../src/net/table';
+import { freshTable, isChapter, journalled, line, mendStrategy, NO_STRATEGY, type Strategy, type Table, type TableNews, type Told } from '../src/net/table';
 import { createMcp, type Aide } from './mcp';
 import type { Sight } from './clerk';
 
@@ -160,9 +160,20 @@ export function createServer(opts: ServerOpts) {
     else if (b.taken && t.plans.some(p => p.key === b.taken!.key)) { t.taken = { key: b.taken.key, uids: (Array.isArray(b.taken.uids) ? b.taken.uids : []).slice(0, 100).map(u => Math.floor(+u) || 0), by: 'desk' }; kept = true; }
     if (b.strategy && typeof b.strategy === 'object') { s.strategy = mendStrategy(s.strategy, b.strategy); kept = true; }
     if (typeof b.journal === 'string' && r.game) { s.strategy = journalled(s.strategy || NO_STRATEGY, r.game.turn, dateStr(r.game), b.journal); kept = true; }
-    if (kept) saveMeta(r);
+    if (b.said !== undefined) { const text = line(b.said, 300); if (text) { t.said = { n: (t.said?.n || 0) + 1, of: t.say?.n || 0, text }; kept = true; } }
+    if (kept) { saveMeta(r); stir(s); }
     return news(r, s);
   }
+  // An assistant that listens waits here until the player does something at the screen.
+  const ears = new Map<Seat, Set<() => void>>(), quiet = new WeakMap<Seat, number>();
+  function stir(s: Seat) { const w = ears.get(s); quiet.set(s, 0); if (!w) return; ears.delete(s); for (const fn of w) fn(); }
+  const hark = (r: Room, s: Seat, ms: number) => new Promise<{ heard: boolean; quiet: number }>(ok => {
+    const mine = ears.get(s) || new Set<() => void>(); ears.set(s, mine);
+    if (mine.size >= WAITERS) { const old = mine.values().next().value!; mine.delete(old); old(); }
+    const done = (heard: boolean) => { clearTimeout(id); mine.delete(fn); lay(r, s, { ear: 0 }); const n = heard ? 0 : (quiet.get(s) || 0) + 1; quiet.set(s, n); ok({ heard, quiet: n }); };
+    // what they did may come in two halves, the card and then its orders
+    const fn = () => { setTimeout(() => done(true), 500); }, id = setTimeout(() => done(false), ms); mine.add(fn); lay(r, s, { ear: now() + ms });
+  });
 
   // ------------------------------------------------------------ the courier
   const desks = (r: Room) => r.meta.seats.filter(s => s.pos && r.game!.pos[s.pos].kind === 'player' && r.game!.pos[s.pos].alive);
@@ -191,7 +202,7 @@ export function createServer(opts: ServerOpts) {
     if (g.over) m.status = 'over';
     m.stamp++;
     saveGame(r); saveMeta(r);
-    for (const s of m.seats) wake(s);
+    for (const s of m.seats) { wake(s); stir(s); }
     log('courier', m.id, `turn ${g.turn - 1}`, why, g.over ? 'CLOSED' : '');
   }
   function due(r: Room): string {
@@ -306,6 +317,8 @@ export function createServer(opts: ServerOpts) {
         const b = q.body as JoinRunning, g = r.game!, P = g.pos[Math.floor(+b.pos)];
         if (!P || P.kind !== 'ai' || !P.alive || P.faction < 1 || P.faction > 4) refuse(409, 'That house is not free to take.');
         takeOver(g, P.id, seat.player);
+        // whoever takes over a house that stood here before is new to it all the same
+        seat.strategy = mendStrategy(undefined, { first: `new@${Math.max(0, g.pos[P.id].reports.length - 1)}` });
         seat.pos = P.id; seat.house = P.name.replace(/^House /, ''); seat.faction = P.faction; seat.arch = P.arch;
         saveGame(r);
         log('took over', m.id, P.name, seat.player);
@@ -349,8 +362,10 @@ export function createServer(opts: ServerOpts) {
       if (!g || m.status !== 'running') refuse(409, 'The chronicle is not open for orders.');
       const b = q.body as Partial<Desk>;
       if (b.turn !== g!.turn) refuse(409, 'The courier has already ridden. Read the new report first.');
+      const was = JSON.stringify([s.orders, s.sealed]);
       if (b.orders !== undefined) s.orders = cleanOrders(b.orders);
       if (b.sealed !== undefined) s.sealed = !!b.sealed;
+      if (JSON.stringify([s.orders, s.sealed]) !== was) stir(s);
       if (b.regent !== undefined) s.regent = !!b.regent;
       if (b.budgetMin !== undefined) s.budgetMin = Math.min(600, Math.max(0, Math.floor(+b.budgetMin) || 0));
       if (b.spent && typeof b.spent === 'object') { const n = Math.floor(+(b.spent as any)[g!.turn]) || 0; if (n > 0 && n < 1e7) s.spent = { ...s.spent, [g!.turn]: Math.max(s.spent[g!.turn] || 0, n) }; }
@@ -482,10 +497,12 @@ export function createServer(opts: ServerOpts) {
     resolve: v => { s.strategy = v; saveMeta(r); return v; },
     eye: () => { const e = eyes.get(s); return e && (waiting.get(s)?.size || now() - e.at < 60000) ? { what: e.what, id: e.id } : null; },
     last: () => sights.get(s) || null,
-    looked: () => { const t = tableOf(r, s), e = eyes.get(s); sights.set(s, { turn: t.turn, orders: JSON.parse(JSON.stringify(s.orders)), eye: e ? { what: e.what, id: e.id } : null, taken: t.taken ? `${t.taken.key}:${t.taken.uids.join()}` : '', chapter: t.chapter, way: s.strategy?.way || '', course: s.strategy?.course || '' }); },
+    hark: ms => hark(r, s, ms),
+    looked: () => { const t = tableOf(r, s), e = eyes.get(s); sights.set(s, { turn: t.turn, orders: JSON.parse(JSON.stringify(s.orders)), eye: e ? { what: e.what, id: e.id } : null, taken: t.taken ? `${t.taken.key}:${t.taken.uids.join()}` : '', chapter: t.chapter, way: s.strategy?.way || '', course: s.strategy?.course || '', sealed: s.sealed, said: t.said?.n || 0, first: s.strategy?.first || '' }); },
   });
   const mcp = createMcp({ build });
-  function aideDoor(parts: string[], bearer: string, body: unknown): { code: number; data?: unknown } {
+  type Answered = { code: number; data?: unknown };
+  function aideDoor(parts: string[], bearer: string, body: unknown): Answered | Promise<Answered> {
     const m = /^([A-Za-z0-9]{6})(?:\.([A-Za-z0-9_-]{10,}))?$/.exec(parts[1] || '');
     const r = m && rooms.get(m[1].toUpperCase()), key = (m && m[2]) || bearer;
     const s = r && key ? r.meta.seats.find(x => x.aide && x.aide === sha(key)) : undefined;
@@ -535,9 +552,12 @@ export function createServer(opts: ServerOpts) {
         tick();
         if (door) {
           // The assistant's key may travel in the address, so the address is never written to the log, and no page in a browser is let in.
-          const a = aideDoor(parts, token, body);
-          if (a.data === undefined) { res.writeHead(a.code, { 'cache-control': 'no-store' }); res.end(); }
-          else send(req, res, a.code, 'application/json; charset=utf-8', JSON.stringify(a.data), { 'cache-control': 'no-store' });
+          const a = aideDoor(parts, token, body), tell = (a: Answered) => {
+            if (res.writableEnded || res.destroyed) return;
+            if (a.data === undefined) { res.writeHead(a.code, { 'cache-control': 'no-store' }); res.end(); }
+            else send(req, res, a.code, 'application/json; charset=utf-8', JSON.stringify(a.data), { 'cache-control': 'no-store' });
+          };
+          if (a instanceof Promise) a.then(tell, e => { log('ERROR', method, '/mcp', e?.stack || e); tell({ code: 500, data: { error: 'The server stumbled. Nothing was changed.' } }); }); else tell(a);
           return;
         }
         if (method === 'GET' && waitForNews(parts, url, token, res, d => { if (!res.writableEnded && !res.destroyed) reply(200, d); })) return;
@@ -553,6 +573,6 @@ export function createServer(opts: ServerOpts) {
   return {
     server, tick, rooms,
     listen: (port: number, host: string) => new Promise<number>(ok => server.listen(port, host, () => ok((server.address() as any).port))),
-    close: () => new Promise<void>(ok => { clearInterval(timer); for (const s of [...waiting.keys()]) wake(s); server.close(() => ok()); }),
+    close: () => new Promise<void>(ok => { clearInterval(timer); for (const s of [...waiting.keys()]) wake(s); for (const s of [...ears.keys()]) stir(s); server.close(() => ok()); }),
   };
 }

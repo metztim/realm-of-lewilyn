@@ -3,7 +3,7 @@
    in front. Nothing here is a page with a picture in it. */
 
 /* ---------- the table itself, and how much of it is covered ---------- */
-.app { position: relative; height: 100%; overflow: hidden; background: #22140a var(--oak) 50% 50% / 900px;
+.app { position: relative; height: 100%; overflow: hidden; overflow: clip; background: #22140a var(--oak) 50% 50% / 900px;
   --beam: 52px; --in-t: 52px; --in-b: 58px; --in-l: 82px; --hand: 0px; --low: calc(var(--in-b) + var(--hand)); }
 .app:has(.hand.up) { --hand: 250px; }
 .main, .board, .board-in, .desk-map, .stage { position: absolute; inset: 0; }

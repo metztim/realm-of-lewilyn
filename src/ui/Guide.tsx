@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { GameInfo } from '../net/protocol';
-import { Btn } from './ctx';
+import { Btn, useUI } from './ctx';
+import { Icon } from './Act';
+import { Likeness, Room, StrangerLikeness } from './paint';
+import { ART } from './pictures';
 import { api, assistantLink, saved, seatLink, type SeatRef } from './remote';
 import { fmtDur, fmtWhen } from './store';
 
-// What a newcomer needs before the first turn: the way back to the seat, how a turn goes, and how much each kind of house asks.
+// What stands beside the game itself: the way back to the seat, the assistant's place at the table, when the courier
+// rides, and how much each kind of house asks. How the game goes is shown at the table; see First.tsx.
 
 /** How much each kind of house asks of its player, on a scale of four. */
 export const LOAD: Record<string, { run: number; time: number; sitting: string; first?: boolean }> = {
@@ -13,16 +17,6 @@ export const LOAD: Record<string, { run: number; time: number; sitting: string; 
   company: { run: 3, time: 3, sitting: 'A fuller sitting' },
   warden: { run: 4, time: 4, sitting: 'A long sitting' },
 };
-
-export function Meter(p: { label: string; n: number; note?: string }) {
-  return (
-    <span class="meter" role="img" aria-label={`${p.label}: ${p.n} of 4`}>
-      <span class="meter-l">{p.label}</span>
-      <span class="pips">{[1, 2, 3, 4].map(i => <i key={i} class={i <= p.n ? 'on' : ''} />)}</span>
-      {p.note && <span class="meter-n">{p.note}</span>}
-    </span>
-  );
-}
 
 /** The link that is the seat, with the two easy ways to put it somewhere safe. */
 export function ReturnLink(p: { seat: SeatRef; onErr?: (m: string) => void }) {
@@ -39,48 +33,49 @@ export function ReturnLink(p: { seat: SeatRef; onErr?: (m: string) => void }) {
   );
 }
 
+/** One thing to copy, with a sign that it was. */
+function Copy(p: { text: string; l?: string; onErr: (m: string) => void }) {
+  const [done, setDone] = useState(false);
+  return <Btn small onClick={async () => { try { await navigator.clipboard.writeText(p.text); setDone(true); setTimeout(() => setDone(false), 2000); } catch { p.onErr('Select it and copy it by hand.'); } }}>{done ? 'Copied' : p.l || 'Copy'}</Btn>;
+}
 /**
- * Bringing an assistant to the desk. The player makes a key for it here; the key opens the server's /mcp door for this
- * house alone, and is shown once. The assistant sees what the desk sees, writes orders and letters as the player, and
- * can do nothing else: the seat itself, the host's keys, and the rules stay out of its reach.
+ * Bringing an assistant to the table, in three steps. The player makes a key for it here; the key opens the server's
+ * /mcp door for this house alone, and is shown once. The assistant sees what the desk sees, writes orders and letters as
+ * the player, and can do nothing else: the seat itself, the host's keys, and the rules stay out of its reach. It takes
+ * the part of whoever sits beside the player, whose face is on the card.
  */
-export function AssistantLink(p: { seat: SeatRef; onErr?: (m: string) => void }) {
-  const [has, setHas] = useState<boolean | null>(null);
-  const [usedAt, setUsedAt] = useState(0);
-  const [link, setLink] = useState('');
-  const [copied, setCopied] = useState(false);
-  const [busy, setBusy] = useState(false);
-  useEffect(() => { let live = true; api.assistant(p.seat).then(a => { if (live) { setHas(a.has); setUsedAt(a.usedAt); } }).catch(() => { if (live) setHas(false); }); return () => { live = false; }; }, [p.seat.server, p.seat.id, p.seat.token]);
+export function Invite(p: { seat: SeatRef; onClose: () => void }) {
+  const ui = useUI(), { g, P, link, role, mate } = ui, c = g.chars[mate.who];
+  const [has, setHas] = useState<boolean | null>(null), [addr, setAddr] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('');
+  useEffect(() => { let live = true; api.assistant(p.seat).then(a => { if (live) setHas(a.has); }).catch(() => { if (live) setHas(false); }); return () => { live = false; }; }, [p.seat.server, p.seat.id, p.seat.token]);
   const run = async (action: 'issue' | 'revoke') => {
-    if (busy) return; setBusy(true);
-    try { const a = await api.assistant(p.seat, action); setHas(a.has); setUsedAt(a.usedAt); setLink(a.token ? assistantLink(p.seat, a.token) : ''); }
-    catch (e: any) { p.onErr?.(e?.message || 'That could not be done.'); }
+    if (busy) return; setBusy(true); setErr('');
+    try { const a = await api.assistant(p.seat, action); setHas(a.has); setAddr(a.token ? assistantLink(p.seat, a.token) : ''); } catch (e: any) { setErr(e?.message || 'That could not be done.'); }
     setBusy(false);
   };
+  const whom = role.id === 'council' ? 'the council' : role.id === 'fellowship' ? 'your fellows' : mate.name, came = !!link.heard && Date.now() - link.heard < 20 * 60000, pic = (k: string) => <i class="iv-pic" style={`background-image:url(${ART[k] || ''})`} />;
   return (
-    <>
-      <h3>An assistant at your desk</h3>
-      <p class="muted">Put Claude or another assistant beside this window and play the month together. It talks, this screen shows, and either of you can carry out what you decide. It sees what your desk sees and no more, so every house that brings one plays on the same footing.</p>
-      {link ? (
-        <div class="note">
-          <p>This is your assistant’s address. In Claude, open Settings, then Connectors, add a custom connector, and paste it. Then say to it: “Let’s play the month.” The address is shown this once; if you lose it, make a new one.</p>
-          <div class="row">
-            <input type="text" readOnly value={link} onFocus={e => (e.target as HTMLInputElement).select()} />
-            <Btn small onClick={async () => { try { await navigator.clipboard.writeText(link); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { p.onErr?.('Select the address and copy it by hand.'); } }}>{copied ? 'Copied' : 'Copy'}</Btn>
-            <Btn small kind="quiet" onClick={() => setLink('')}>Done</Btn>
-          </div>
-          <p class="muted small">Whoever has this address can write your orders and letters, so give it to your own assistant only. It cannot open your seat, leave the chronicle, or use the host’s keys.</p>
+    <div class="veil noprint" onClick={p.onClose}>
+      <div class="dialog invite" role="dialog" aria-label={`Bring ${whom} into your chat`} onClick={e => e.stopPropagation()}>
+        <button type="button" class="x dialog-x" aria-label="Close" onClick={p.onClose}><Icon name="cross" flat size={13} /></button>
+        <div class="iv-who"><Room kind={role.room} faction={P.faction} />{c ? <Likeness c={c} g={g} /> : mate.guest ? <StrangerLikeness {...mate.guest} /> : null}</div>
+        <div class="iv-in">
+          <h2>Bring {whom} into your chat</h2>
+          <p>{role.line}</p>
+          <ol class="iv-steps">
+            <li>{pic('still-keys')}<b>Make a key</b>{addr ? <><input type="text" readOnly aria-label="The address for your assistant" value={addr} onFocus={e => (e.target as HTMLInputElement).select()} /><Copy text={addr} onErr={setErr} /></> : <Btn small kind={has ? undefined : 'seal'} disabled={busy || has === null} onClick={() => run('issue')}>{has ? 'Make a new one' : 'Make it'}</Btn>}{has && !addr && <span>The old one stops working.</span>}{addr && <span>It is shown this once.</span>}</li>
+            <li>{pic('still-letter')}<b>Give it to Claude</b><span>Settings, Connectors, Add custom connector. Paste it there.</span></li>
+            <li>{pic('still-hearth')}<b>Say the word</b><q>{role.call}</q><Copy text={role.call} onErr={setErr} /></li>
+          </ol>
+          {(has || link.seated) && <p class={`iv-news ${came ? 'came' : ''}`}><span class="flames"><i class={came ? '' : 'spent'} /></span>{came ? `${upper(whom)} ${role.id === 'fellowship' ? 'have' : 'has'} come to the table.` : 'Nobody has knocked yet.'}</p>}
+          {err && <p class="warn">{err}</p>}
+          <p class="small muted">Whoever has the key can write your orders and letters, and sees what you see. It does not open your seat. {(has || link.seated) && <button type="button" class="aslink" disabled={busy} onClick={() => run('revoke')}>Take the key back</button>}</p>
         </div>
-      ) : (
-        <div class="actions wrap">
-          <Btn small kind={has ? 'quiet' : undefined} disabled={busy || has === null} onClick={() => run('issue')}>{has ? 'Make a new address (the old one stops working)' : 'Make an address for my assistant'}</Btn>
-          {has && <Btn small kind="quiet" disabled={busy} onClick={() => run('revoke')}>Send the assistant away</Btn>}
-          {has && <span class="muted small">{usedAt ? `An assistant has a key to this desk. It last asked ${new Date(usedAt).toLocaleString()}.` : 'An assistant has a key to this desk and has not used it yet.'}</span>}
-        </div>
-      )}
-    </>
+      </div>
+    </div>
   );
 }
+const upper = (s: string) => s.slice(0, 1).toUpperCase() + s.slice(1);
 
 // ---------------------------------------------------------------- the deadline, in the player's own calendar
 const stampOf = (t: number) => new Date(t).toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -148,40 +143,22 @@ export function SaveLink(p: { seat: SeatRef; onDone: () => void }) {
   );
 }
 
-/** The turn, explained once: what you do, when it is due, and what happens if you miss it. */
-export function HowTo(p: { shared: boolean; timed: boolean; nextAt: number; early?: boolean; info?: GameInfo; server?: string; onClose: () => void }) {
+/** When the courier rides, and what happens to a desk that was late. */
+export function CourierCard(p: { shared: boolean; timed: boolean; nextAt: number; early?: boolean; info?: GameInfo; server?: string; onClose: () => void }) {
   const left = p.nextAt - Date.now();
   return (
     <div class="veil noprint" onClick={p.onClose}>
       <div class="dialog wide" onClick={e => e.stopPropagation()}>
-        <h2>How a turn works</h2>
-        <ol class="steps">
-          <li><b>Look</b><span>The month opens on what the last one brought, in pictures.</span></li>
-          <li><b>Decide</b><span>The strip below the picture leads through the month: the course of the house, the host, the people, the land. Take a card, leave the rest to the council, or click anything and change it yourself.</span></li>
-          <li><b>Seal</b><span>The courier carries every house’s orders off at the same moment.</span></li>
-        </ol>
-        <p>It plays best with an assistant such as Claude open beside it: press Assistant at the top. The assistant talks the month through with you and turns this screen to whatever you are talking about.</p>
-        {p.timed ? (
-          <>
-            <div class="duebox"><span class="duebox-l">{p.shared ? 'Your orders are due' : 'The next courier'}</span><b>{fmtWhen(p.nextAt)}</b>{left > 0 && <span class="duebox-n">{fmtDur(left)} from now</span>}</div>
-            {p.shared
-              ? <p>Think of chess by post. Nobody waits at the board for you: until the deadline you can take all the time you like, come back as often as you like, and change anything, even after sealing. At the deadline the month turns for everyone at once. The top bar always shows when that is.</p>
-              : <p>Think of chess by post: there is no clock running while you sit here. Give your orders when it suits you. Alone, the courier waits for your seal if you are late.</p>}
-          </>
-        ) : <p>{p.shared ? 'This chronicle has no clock. The month turns as soon as every desk has sealed.' : 'This chronicle has no clock. The month turns as soon as you seal.'}</p>}
-        {p.shared && p.timed && (
-          <>
-            <h3>If you miss a turn</h3>
-            <p>Nothing is taken from you. Your holdings keep working as they were set, your forces hold their ground, and the month turns without new orders from you. After three empty months in a row your steward writes the orders until you return. Under Letters, Your seat, you can ask the steward to cover every month you leave empty.</p>
-            <p class="muted">Sealing is a courtesy, not a requirement: whatever lies on your desk at the deadline is carried out.{p.early ? ' In this chronicle the courier leaves early once every desk has sealed.' : ''}</p>
-            {p.info && p.server && <CalendarAsk info={p.info} server={p.server} />}
-          </>
-        )}
-        <div class="actions"><Btn kind="primary" onClick={p.onClose}>To my desk</Btn></div>
+        <h2>The courier</h2>
+        {p.timed ? <div class="duebox"><span class="duebox-l">{p.shared ? 'Your orders are due' : 'The next ride'}</span><b>{fmtWhen(p.nextAt)}</b>{left > 0 && <span class="duebox-n">{fmtDur(left)} from now</span>}</div> : <p>{p.shared ? 'The courier rides as soon as every desk has sealed.' : 'The courier rides as soon as you seal.'}</p>}
+        {p.shared && p.timed ? <>
+          <p>It goes like chess by post. Until the courier rides you can come back as often as you like and change anything, even after sealing. Then the month turns for everyone at once.</p>
+          <h3>If you are late</h3>
+          <p>Nothing is taken from you. Whatever lies on your desk is carried out, your holdings work on as they were set, and your forces hold their ground. After three empty months in a row your steward writes the orders until you are back.{p.early ? ' In this chronicle the courier leaves early once every desk has sealed.' : ''}</p>
+          {p.info && p.server && <CalendarAsk info={p.info} server={p.server} />}
+        </> : p.timed ? <p>There is no hurry. Alone, the courier waits for your seal if you are late.</p> : null}
+        <div class="actions"><Btn kind="primary" onClick={p.onClose}>Good</Btn></div>
       </div>
     </div>
   );
 }
-
-const SEEN = 'lewilyn-howto';
-export const howToSeen = { get: () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return true; } }, set: () => { try { localStorage.setItem(SEEN, '1'); } catch { /* no storage */ } } };

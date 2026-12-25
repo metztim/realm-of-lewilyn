@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import { LOOKS, type Character, type Game, type Race } from '../engine';
+import type { Guest } from '../net/table';
 import { glyphFor } from './art';
 
 // The painted people of the game, and the rooms they stand in. Every picture is made ahead of time
@@ -45,7 +46,7 @@ const TRADES: [RegExp, string][] = [
   [/soldier|guard|watch|sentry|sergeant|knight/, 'sword'], [/friar|pilgrim|priest/, 'sun'], [/singer|minstrel|envoy|mapmaker|clerk|messenger|physician|pedlar|boy/, 'quill'], [/mage|fortunes|hermit/, 'staff'],
   [/mason|cooper|smith|miller|tinker|farmer|burner|groom|carter/, 'hammer'], [/shepherd|drover|hunter/, 'bow'], [/ferryman|gravedigger|rope|sailor|thief|midwife|girl|woman/, 'dagger'], [/trader|dealer|buyer|merchant/, 'coin'],
 ];
-export interface Stranger { name: string; race: Race; trade: string; /** A likeness of their own, and the house whose cloth they wear. */ look?: string; faction?: number }
+export type Stranger = Guest;
 /** Children and the very old have faces of their own; so do a squire and a bard. */
 const AGES: [RegExp, string][] = [[/\b(boy)\b/, 'child-m0'], [/\b(girl|child)\b/, 'child-f0'], [/\bold woman\b/, 'elder-f0'], [/\bold man\b|gravedigger|hermit/, 'elder-m0']];
 const strange = (p: Stranger): { key: string; flip: boolean } => {

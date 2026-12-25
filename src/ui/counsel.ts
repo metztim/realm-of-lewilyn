@@ -216,7 +216,7 @@ export const councilAuto = {
   get: () => { try { return localStorage.getItem(AUTO) !== '0'; } catch { return true; } },
   set: (v: boolean) => { try { localStorage.setItem(AUTO, v ? '1' : '0'); } catch { /* no storage here */ } },
 };
-/** What the player has already looked at, so the first month's list can tick it off. Kept for this browser. */
+/** What has been explained once and need not be said again. Kept for this browser. */
 const SEEN = 'lewilyn-first';
 export const firstSeen = {
   get: (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(SEEN) || '{}') || {}; } catch { return {}; } },

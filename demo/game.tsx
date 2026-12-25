@@ -4,7 +4,6 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { createMcp } from '../server/mcp';
 import { GameScreen } from '../src/ui/Game';
 import type { TableLink } from '../src/ui/ctx';
-import { howToSeen } from '../src/ui/Guide';
 import { applyMode } from '../src/ui/theme';
 import '../src/ui/fonts/fonts.css';
 import '../src/ui/style.css';
@@ -19,7 +18,6 @@ const open = (): Room => {
   try { const k = JSON.parse(localStorage.getItem(KEEP) || 'null') as Kept | null; if (k?.game?.pos) return new Room(k); } catch { /* a new one, then */ }
   return new Room({ game: openPractice({ seed: 412, arch: 'captain', house: 'Brackwater', months: 2 }) });
 };
-howToSeen.set();
 const room = open(), mcp = createMcp();
 let saving: ReturnType<typeof setTimeout> | undefined;
 const save = () => { clearTimeout(saving); saving = setTimeout(() => { try { localStorage.setItem(KEEP, JSON.stringify(room.keep())); } catch { /* it lasts as long as the page is open */ } }, 800); };
@@ -37,7 +35,7 @@ addEventListener('message', e => {
   if (m.method === 'practice/theme') { applyMode(m.mode === 'dark' ? 'dark' : 'light'); return; }
   if (m.method === 'practice/fresh') { clearTimeout(saving); try { localStorage.clear(); } catch { /* nothing was kept */ } location.reload(); return; }
   if (m.jsonrpc !== '2.0') return;
-  const { data } = mcp.answer(room.aide, m); if (data) parent.postMessage(data, '*');
+  void Promise.resolve(mcp.answer(room.aide, m)).then(({ data }) => { if (data) parent.postMessage(data, '*'); });
 });
 
 render(<Table />, document.getElementById('app')!);

@@ -5,6 +5,7 @@ import type { GameInfo, Letter } from '../net/protocol';
 import type { Role } from '../net/roles';
 import type { Chapter, Strategy, Table, Told } from '../net/table';
 import type { SeatRef } from './remote';
+import type { Mate, Where } from '../net/firsts';
 import type { Stranger } from './paint';
 import type { Matter, Plan, Seat } from './advisors';
 import type { Ahead } from './ahead';
@@ -20,6 +21,8 @@ export type Scene =
   | { k: 'house' }
   /** Whoever waits for an answer this month: at the gate, on the road, or past the firelight. */
   | { k: 'door' }
+  /** A painted place with people of the house standing in it, while something is told. */
+  | { k: 'stage'; cast?: number[]; art?: string }
   | { k: 'battle'; rep: number; i: number };
 
 /** The line to the game server, when the chronicle is shared. */
@@ -52,11 +55,19 @@ export interface UI {
   g: Game; P: Position; ver: number;
   /** Who sits beside the player, in what room, and what everything is called there: it follows from the kind of the house. */
   role: Role;
+  /** The one beside the player, who also speaks where nobody else does, and who is speaking just now. */
+  mate: Mate; talking: number;
+  /** Where the first scene that is on is played, while the player is being shown round. */
+  led: Where | '';
+  /** Asks for the assistant’s key, or how the courier rides. */
+  ask: (what: 'assistant' | 'courier') => void;
   /** Changes the game and saves it. */
   act: (fn: (g: Game) => void) => void;
   sel: [number, number] | null;
   select: (x: number, y: number, center?: boolean) => void;
-  center: { x: number; y: number; n: number } | null;
+  center: { x: number; y: number; n: number; s?: number } | null;
+  /** The eye stands high above the whole chart. */
+  eye: 'far' | null;
   /** Which of the things told of far places is being looked at on the chart. */
   word: number | null; hear: (id: number | null) => void;
   /** The page the books of the house are open at, or null while they are shut. */

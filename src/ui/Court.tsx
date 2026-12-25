@@ -81,24 +81,27 @@ export function CharScene(p: { id: number }) {
 }
 
 // ---------- the house itself ----------
-/** How many can stand side by side in what the sheet leaves free. */
-function useAbreast(): number {
-  const count = () => { const w = window.innerWidth; return w <= 640 ? 3 : Math.max(3, Math.min(7, Math.floor((w - 82 - 440) / 118))); }, [n, setN] = useState(count);
-  useEffect(() => { const f = () => setN(count()); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, []);
+/** How many can stand side by side in what is left free: beside a sheet of the given width, or on the whole stage. */
+function useAbreast(sheet: number): number {
+  const count = () => { const w = window.innerWidth; return w <= 640 ? 3 : Math.max(3, Math.min(7, Math.floor((w - 82 - sheet) / (sheet ? 118 : 150)))); }, [n, setN] = useState(count);
+  useEffect(() => { const f = () => setN(count()); f(); window.addEventListener('resize', f); return () => window.removeEventListener('resize', f); }, [sheet]);
   return n;
 }
-/** Everyone who is there, as they would stand for a painter: the head of the house in front, the others beside and behind. */
-function Gathered() {
-  const ui = useUI(), { g, P } = ui, abreast = useAbreast(), all = ownChars(g, P.id).filter(c => c.state === 'ok'), head = all.find(c => c.main) || all[0];
+/** Everyone who is there, as they would stand for a painter: the head of the house in front, the others beside and behind. On a stage they can be asked who they are, and the one who speaks stands in the light. The figures overlap, so each has a place of their own to be touched at, from the chest to over the head. */
+export function Gathered(p: { cast?: Character[]; onPick?: (c: Character) => void; asked?: number[] }) {
+  const ui = useUI(), { g, P } = ui, abreast = useAbreast(p.cast ? 0 : 440), all = p.cast || ownChars(g, P.id).filter(c => c.state === 'ok'), head = all.find(c => c.main) || all[0], speaks = p.cast && all.length > 1 && all.some(c => c.id === ui.talking) ? ui.talking : 0, [over, setOver] = useState(0);
   if (!head) return null;
-  const list = [head, ...all.filter(c => c !== head)], rows: Character[][] = []; for (let i = 0; i < list.length; i += rows.length % 2 ? abreast - 1 : abreast) rows.push(list.slice(i, i + (rows.length % 2 ? abreast - 1 : abreast)));
+  const rows: Character[][] = []; for (let rest = [head, ...all.filter(c => c !== head)]; rest.length;) { const n = rows.length % 2 ? abreast - 1 : abreast; rows.push(rest.slice(0, n)); rest = rest.slice(n); }
+  // the head stands in the middle, and each row spreads out from there. Those behind look out between those in front
+  const step = Math.min(100 / abreast, 24), odd = rows[0].length % 2, placed = rows.flatMap((row, r) => row.map((c, i) => { const d = Math.ceil(i / 2) * (i % 2 ? -1 : 1), shift = row.length % 2 ? 0 : 0.5, between = r % 2 && row.length % 2 === odd ? 0.5 : 0; return { c, r, d, left: 50 + (d + shift + between) * step }; }));
   return (
-    <div class="gathered">
-      {rows.map((row, r) => row.map((c, i) => {
-        // the head stands in the middle, and each row spreads out from there
-        const d = Math.ceil(i / 2) * (i % 2 ? -1 : 1), step = Math.min(100 / abreast, 24), left = 50 + (row.length % 2 ? d : d + 0.5) * step;
-        return <button type="button" key={c.id} class="stands" style={`left:${left}%;--row:${r};z-index:${30 - r * 10 - Math.abs(d)}`} onClick={() => ui.open({ k: 'char', id: c.id })} title={`${c.name}, ${c.role}`} aria-label={`${c.name}, ${c.role}`}><Likeness c={c} g={g} /><b>{first(c)}</b></button>;
-      }))}
+    <div class={`gathered ${p.cast ? `cast n${Math.min(all.length, 7)}` : ''} ${speaks ? 'told' : ''}`}>
+      {placed.map(({ c, r, d, left }) => <span key={c.id} class={`stands ${r ? 'behind' : ''} ${speaks === c.id ? 'speaks' : ''} ${over === c.id ? 'over' : ''}`} style={`left:${left}%;--row:${r};z-index:${30 - r * 10 - Math.abs(d)}`}><Likeness c={c} g={g} /></span>)}
+      {p.cast && <div class="footlights" />}
+      {placed.map(({ c, r, left }) => (
+        <button type="button" key={c.id} class={`zone ${r ? 'behind' : ''} ${speaks === c.id ? 'speaks' : ''}`} disabled={!!p.cast && !p.onPick} style={`left:${left}%;width:${step}%;--row:${r}`} title={`${c.name}, ${c.role}`} aria-label={`${c.name}, ${c.role}`} onPointerEnter={() => setOver(c.id)} onPointerLeave={() => setOver(0)} onClick={() => (p.cast ? p.onPick?.(c) : ui.open({ k: 'char', id: c.id }))}>
+          {p.onPick && !p.asked?.includes(c.id) && <span class="unasked"><i /><i /><i /></span>}<b>{first(c)}{p.cast && <i>{c.role}</i>}</b>
+        </button>))}
     </div>
   );
 }

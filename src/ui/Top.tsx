@@ -2,8 +2,8 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { dateStr, fmt, month } from '../engine';
 import { Btn, useUI } from './ctx';
 import { Charge, Shield } from './art';
+import { Face, StrangerFace } from './paint';
 import { Icon } from './Act';
-import { AssistantLink } from './Guide';
 import { useGist } from './Outlook';
 import { fmtDur, fmtWhen, turnLine } from './store';
 import { ModeSwitch } from './theme';
@@ -52,21 +52,18 @@ function Courier(p: { now: number }) {
   );
 }
 
-/** The place beside the player: a council, a squire, the fellows, or a bard. It is empty until an assistant has taken it. */
+/** The place beside the player: a council, a squire, the fellows, or a bard. An assistant can take it, and then speaks in the chat. */
 function Seat() {
-  const ui = useUI(), { net, link, role } = ui, [open, setOpen] = useState(false), [err, setErr] = useState('');
+  const ui = useUI(), { g, net, link, role, mate } = ui, c = g.chars[mate.who];
   if (!net) return null;
-  const lively = link.heard && Date.now() - link.heard < 20 * 60000;
+  const lively = link.heard && Date.now() - link.heard < 20 * 60000, hears = (link.table.ear || 0) > Date.now();
   return (
-    <>
-      <button type="button" class={`seatchip ${link.seated ? 'taken' : ''} ${lively ? 'lively' : ''}`} onClick={() => setOpen(true)} title={link.seated ? (lively ? `Your assistant is at the table. ${role.line}` : `Your assistant has a key. Say “${role.call}” to it.`) : `Play with an assistant such as Claude beside the game. ${role.line}`}><Icon name="bell" flat size={16} /><span>{role.bell}</span></button>
-      {open && <div class="veil over noprint" onClick={() => setOpen(false)}><div class="dialog wide" onClick={e => e.stopPropagation()}><AssistantLink seat={net.seat} onErr={setErr} />{err && <p class="warn">{err}</p>}<div class="actions"><Btn kind="primary" onClick={() => setOpen(false)}>Back to the game</Btn></div></div></div>}
-    </>
+      <button type="button" class={`seatchip ${link.seated ? 'taken' : ''} ${lively ? 'lively' : ''} ${hears ? 'hears' : ''}`} onClick={() => ui.ask('assistant')} title={link.seated ? (lively ? `Your assistant is at the table. ${role.line}` : `Your assistant has a key. Say “${role.call}” to it.`) : `Play with an assistant such as Claude beside the game. ${role.line}`}>{c ? <Face c={c} g={g} size={28} /> : mate.guest ? <StrangerFace {...mate.guest} size={28} /> : <Icon name="bell" flat size={16} />}<span>{role.bell}</span></button>
   );
 }
 
-function More(p: { onGuide: () => void; onClose: () => void; minutes: number }) {
-  const { g, P } = useUI(), [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null);
+function More(p: { onRound: () => void; shown: boolean; timed: boolean; onClose: () => void; minutes: number }) {
+  const { g, P, ask } = useUI(), [open, setOpen] = useState(false), ref = useRef<HTMLDivElement>(null);
   useEffect(() => { if (!open) return; const off = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); }; window.addEventListener('pointerdown', off); return () => window.removeEventListener('pointerdown', off); }, [open]);
   return (
     <div class="more" ref={ref}>
@@ -75,7 +72,8 @@ function More(p: { onGuide: () => void; onClose: () => void; minutes: number }) 
         <div class="menu3">
           <span class="menu3-t">{turnLine(g.turn, g.maxTurns)} · renown {P.renown} · {p.minutes} min at the desk</span>
           <ModeSwitch />
-          <button type="button" onClick={() => { setOpen(false); p.onGuide(); }}>How a turn works</button>
+          <button type="button" onClick={() => { setOpen(false); p.onRound(); }}>{p.shown ? 'Show me round' : 'I know my way about'}</button>
+          {p.timed && <button type="button" onClick={() => { setOpen(false); ask('courier'); }}>When the courier rides</button>}
           <button type="button" onClick={p.onClose}>All chronicles</button>
         </div>
       )}
@@ -83,7 +81,7 @@ function More(p: { onGuide: () => void; onClose: () => void; minutes: number }) 
   );
 }
 
-export function TopBar(p: { now: number; onGuide: () => void; onClose: () => void }) {
+export function TopBar(p: { now: number; timed: boolean; /** They have been shown round already. */ shown: boolean; onRound: () => void; onClose: () => void }) {
   const ui = useUI(), { g, P, net } = ui, news = net?.unread || 0, [name, year] = dateStr(g).split(', ');
   return (
     <header class="top beam noprint">
@@ -93,8 +91,8 @@ export function TopBar(p: { now: number; onGuide: () => void; onClose: () => voi
       <span class="grow" />
       <Courier now={p.now} />
       <Seat />
-      <button type="button" class={`iconbtn ${ui.tab ? 'on' : ''}`} aria-label="The books of the house" title="The books: council in full, reports, orders, the realm, heralds, letters, almanac" onClick={() => ui.setTab(ui.tab ? null : 'report')}><Icon name="book" flat size={19} />{news > 0 && <i class="ag-n">{news}</i>}</button>
-      <More onGuide={p.onGuide} onClose={p.onClose} minutes={Math.floor((g.spent[g.turn] || 0) / 60)} />
+      <button type="button" class={`iconbtn t-books ${ui.tab ? 'on' : ''}`} aria-label="The books of the house" title="The books: council in full, reports, orders, the realm, heralds, letters, almanac" onClick={() => ui.setTab(ui.tab ? null : 'report')}><Icon name="book" flat size={19} />{news > 0 && <i class="ag-n">{news}</i>}</button>
+      <More onRound={p.onRound} shown={p.shown} timed={p.timed} onClose={p.onClose} minutes={Math.floor((g.spent[g.turn] || 0) / 60)} />
       {!g.over && (!net || P.alive) && <button type="button" class={`waxseal ${g.sealed ? 'pressed' : ''}`} title={g.sealed ? 'The month is sealed' : 'Look over the month and seal it'} onClick={() => ui.turnTo('seal')}><i class="wax"><Charge name={P.name} faction={P.faction} /></i><b>{g.sealed ? 'Sealed' : 'Seal'}</b></button>}
     </header>
   );

@@ -1,8 +1,7 @@
-import { useMemo, useState } from 'preact/hooks';
-import { dateStr, ownChars, ownForces } from '../engine';
+import { useMemo } from 'preact/hooks';
+import { dateStr } from '../engine';
 import { Btn, useUI } from './ctx';
-import { Icon } from './Act';
-import { alarms, firstSeen, idle, plannedActs } from './counsel';
+import { alarms, idle } from './counsel';
 import { advised, takeAll, wouldAdd } from './advisors';
 import { CourseCard, MatterCards, OptionCard, useGo } from './Seats';
 import { OutlookCard } from './Outlook';
@@ -10,36 +9,8 @@ import { OutlookCard } from './Outlook';
 // The council: the course of the house, what needs the player's eye, the choices in every decision of the month,
 // and who still waits for orders. Nothing here has to be read. A player can take all of it, some of it, or none.
 
-function First(p: { onSeal: () => void; onHide: () => void }) {
-  const ui = useUI(), { g, P } = ui, go = useGo(), seen = firstSeen.get();
-  const home = g.forces[P.home] && g.forces[P.home].pos === P.id ? g.forces[P.home] : ownForces(g, P.id).find(f => f.type === 'location');
-  const band = ownForces(g, P.id).find(f => f.type === 'field'), head = ownChars(g, P.id).find(c => c.main && c.state === 'ok') || ownChars(g, P.id).find(c => c.state === 'ok');
-  const steps: { done: boolean; title: string; text: string; btn?: string; run?: () => void }[] = [];
-  if (home) steps.push({ done: !!seen.city, title: `Walk through ${home.name}`, text: 'Your seat, drawn as a place. Click the fields, the smithy, the walls, or the hall to see what is done there and change it.', btn: `Enter ${home.name}`, run: () => go(home.id) });
-  if (band) steps.push({ done: !!seen.army, title: `Take command of ${band.name}`, text: 'Click its banner on the map, then click a province to march there.', btn: 'Show it on the map', run: () => go(band.id) });
-  if (head) steps.push({ done: plannedActs(P, head) > 0, title: `Give ${head.name} something to do`, text: `${head.main ? 'The head of your house has three actions a month' : 'A character has two actions a month'}: study, muster soldiers, pray, parley, spy.`, btn: `Open ${head.name.split(' ')[0]}`, run: () => go(head.id) });
-  steps.push({ done: P.orders.length > 0, title: 'Hear the council', text: 'Set a course below, and your own people offer choices for every decision. Take all of it, some of it, or none.' });
-  steps.push({ done: g.sealed, title: 'End the month', text: 'The courier carries the orders off. What you left open, the council can fill in.', btn: 'End the month', run: p.onSeal });
-  const at = steps.findIndex(s => !s.done);
-  return (
-    <div class="first">
-      <div class="first-head"><h3>Your first month</h3><button type="button" class="linkish" onClick={p.onHide}>Hide this</button></div>
-      <p class="muted">Five things, in any order. None of them can go badly wrong: the council keeps the house running whatever you leave out.</p>
-      <ol>
-        {steps.map((s, i) => (
-          <li key={s.title} class={`${s.done ? 'done' : ''} ${i === at ? 'next' : ''}`}>
-            <span class="tick">{s.done ? <Icon name="check" flat size={13} /> : <b>{i + 1}</b>}</span>
-            <div><b>{s.title}</b><span>{s.text}</span></div>
-            {s.btn && !s.done && <Btn small kind={i === at ? 'seal' : undefined} disabled={ui.locked && s.run === p.onSeal} onClick={s.run}>{s.btn}</Btn>}
-          </li>))}
-      </ol>
-    </div>
-  );
-}
-
 export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; onSeal: () => void }) {
   const ui = useUI(), { g, P } = ui, go = useGo();
-  const [hidden, setHidden] = useState(() => !!firstSeen.get().hide);
   const open = ui.ms.filter(m => !m.settled && m.options.length), peace = useMemo(() => (ui.locked ? [] : wouldAdd(g, P, ui.plan)), [ui.ms, ui.plan, ui.locked]), ventures = open.flatMap(m => m.options.filter(o => o.bold && advised(o)));
   const warn = alarms(g, P), wait = ui.locked ? [] : idle(g, P);
   const all = () => {
@@ -49,7 +20,6 @@ export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; on
   };
   return (
     <div class="tabbody council">
-      {g.turn <= 3 && !hidden && !g.over && <First onSeal={p.onSeal} onHide={() => { firstSeen.mark('hide'); setHidden(true); }} />}
       {ui.locked && <div class="note">{g.over ? 'The chronicle is closed.' : ui.net && !P.alive ? 'Your house has fallen.' : 'Your orders are sealed and wait for the courier.'}</div>}
 
       {!g.over && <CourseCard />}

@@ -547,7 +547,7 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) { cam.current = end; clampView(); return; }
     flight.current = { from: { ...c }, to: end, t0: performance.now(), ms }; dirty.current = true;
   };
-  const centerOn = (x: number, y: number) => fly(facing(x + 0.5, y + 0.5, Math.max(cam.current.s, 20)));
+  const centerOn = (x: number, y: number, s?: number) => fly(facing(x + 0.5, y + 0.5, s ?? Math.max(cam.current.s, 20)));
   // zooming keeps the ground under the pointer where it is
   const zoom = (f: number, mx?: number, my?: number) => {
     const R = relief.current, el = glc.current, c = cam.current; if (!R || !el) return;
@@ -622,16 +622,25 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     return () => { gone = true; };
   }, [names, g.name]);
   // a chronicle opens on the whole chart, and the eye comes down from there to the house's own door
+  const mine = `${g.name}|${P.id}`, atHome = (): Camera | null => {
+    const home = g.forces[P.home] || ownForces(g, P.id)[0], b = live.current.world.box, [ow, oh] = open(); if (!home || !ow) return null;
+    return facing(home.x + 0.5, home.y + 0.5, clampN(30, 48, Math.min(ow / (b[2] - b[0] + 6), oh / (b[3] - b[1] + 5))), 0);
+  }, whole = () => facing(g.w / 2, g.h / 2, farthest(), 0);
   useEffect(() => {
-    const home = g.forces[P.home] || ownForces(g, P.id)[0], el = glc.current, b = live.current.world.box; if (!el || !home) return;
-    const [ow, oh] = open(), near = clampN(30, 48, Math.min(ow / (b[2] - b[0] + 6), oh / (b[3] - b[1] + 5))), to = facing(home.x + 0.5, home.y + 0.5, near, 0), key = `${g.name}|${P.id}`;
-    cam.current = { ...cam.current, ...to }; clampView(); if (unrolled.has(key)) return;
-    cam.current = facing(g.w / 2, g.h / 2, farthest(), 0); clampView(); const from = { ...cam.current };
-    // it waits until the map is in sight and the sheet is inked
-    const id = setInterval(() => { const u = live.current.ui; if (u.scene.k !== 'map' || u.recap || !inked.current || document.querySelector('.veil')) return; clearInterval(id); unrolled.add(key); if (cam.current.s === from.s && cam.current.x === from.x) fly(facing(home.x + 0.5, home.y + 0.5, near, 0), 2600); }, 200);
+    const to = atHome(); if (!to) return;
+    cam.current = { ...cam.current, ...to }; clampView(); if (unrolled.has(mine)) return;
+    cam.current = whole(); clampView(); const from = { ...cam.current };
+    // it waits until the map is in sight, the sheet is inked, and nobody is telling of the whole of it
+    const id = setInterval(() => { const u = live.current.ui; if (u.scene.k !== 'map' || u.recap || u.eye || !inked.current || document.querySelector('.veil, .monthcard')) return; clearInterval(id); if (unrolled.has(mine)) return; unrolled.add(mine); const home = atHome(); if (home && cam.current.s === from.s && cam.current.x === from.x) fly(home, 2600); }, 200);
     return () => clearInterval(id);
   }, [g.name]);
-  useEffect(() => { if (ui.center) centerOn(ui.center.x, ui.center.y); }, [ui.center?.n]);
+  // while somebody tells of the whole of it the eye stands high above the chart, and then comes home
+  const far = useRef(false);
+  useEffect(() => {
+    if (ui.eye) { far.current = true; if (unrolled.has(mine)) fly(whole(), 1700); else { cam.current = whole(); clampView(); } return; }
+    if (!far.current) return; far.current = false; unrolled.add(mine); const home = atHome(); if (home) fly(home, 2400);
+  }, [ui.eye]);
+  useEffect(() => { if (ui.center) centerOn(ui.center.x, ui.center.y, ui.center.s); }, [ui.center?.n]);
 
   // the playback: frame the month, then let it run
   useEffect(() => {

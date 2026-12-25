@@ -38,10 +38,10 @@ function Lines(p: { lines: Line[] }) {
 function Caption(p: { icon: string; tone?: string; title: string; children?: ComponentChildren }) {
   return <aside class="caption"><header><Icon name={p.icon} size={34} tone={p.tone} /><h3>{p.title}</h3></header>{p.children}</aside>;
 }
-/** Whoever of the house brings the news of a stop says it as the stop opens. With an assistant at the table, the assistant does the telling. */
+/** Whoever of the house brings the news of a stop says it as the stop opens. With an assistant at the table, the assistant does the telling, and on the very first page it is whoever shows the player round. */
 function useTold(text: string, c?: Character, seat?: Seat) {
   const ui = useUI(), who = c || (seat ? ui.seats[seat] : undefined);
-  useEffect(() => { if (!(ui.link.seated && ui.link.heard)) ui.speak(who?.id || 0, text); }, []);
+  useEffect(() => { if (ui.led !== 'tale' && !(ui.link.seated && ui.link.heard)) ui.speak(who?.id || 0, text); }, []);
 }
 /** A stop that is told on the chart itself: the marches are walked there, and what happened is marked where it was. */
 function OnChart(p: { evs: Ev[]; at: number[][] }) {

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { dateStr, type Game, type Position } from '../engine';
-import { NO_STRATEGY, freshTable, journalled, mendStrategy, type Strategy, type Table, type TableNews, type Told } from '../net/table';
+import { NO_STRATEGY, freshTable, journalled, line, mendStrategy, type Strategy, type Table, type TableNews, type Told } from '../net/table';
 import type { TableLink } from './ctx';
 import { Refused, api, type SeatRef } from './remote';
 import { planStore } from './store';
@@ -21,6 +21,7 @@ export function toldTo(t: Table, b: Told): Table {
   if (b.chapter && b.chapter !== t.chapter) out = { ...out, chapter: b.chapter };
   if (b.clear) out = { ...out, plans: [], question: '', taken: null };
   if (b.taken !== undefined) out = { ...out, taken: b.taken ? { ...b.taken, by: 'desk' } : null };
+  if (b.said !== undefined) { const text = line(b.said, 300); if (text) out = { ...out, said: { n: (t.said?.n || 0) + 1, of: t.say?.n || 0, text } }; }
   return out;
 }
 

@@ -131,7 +131,8 @@ export function SharedGame(p: { seat: SeatRef; onClose: () => void }) {
       <div class="actions"><Btn kind="quiet" onClick={p.onClose}>Back</Btn></div>
     </div></div>
   );
-  const keep = nudge && <SaveLink seat={{ ...seat, name: full.info.name }} onDone={() => setNudge(false)} />;
+  // the way back is offered once there is something to come back to: in the lobby, and in the game after the first seal
+  const played = !full.view || full.view.sealed || full.view.pos[you].reports.length > 1, keep = nudge && played && <SaveLink seat={{ ...seat, name: full.info.name }} onDone={() => setNudge(false)} />;
   if (!full.view) return <><Lobby net={net} seat={full.seat} onClose={p.onClose} />{keep}</>;
   return <><GameScreen key={seat.id} g={full.view} net={net} table={table} onClose={p.onClose} hold={!!keep} />{keep}</>;
 }
@@ -169,7 +170,7 @@ function Lobby(p: { net: Net; seat: number; onClose: () => void }) {
       </section>
       <section>
         <h2>Bring the others in</h2>
-        <p>Give them the server’s address and the chronicle’s code{info.locked ? ', and tell them the word' : ''}. They open the address in a browser, or type it into The Realm of Lewilyn under “Join a shared chronicle”.</p>
+        <p>Give them the server’s address and the chronicle’s code{info.locked ? ', and tell them the word' : ''}. They open the address in a browser, or type it into The Realm of Lewilyn under “With others”.</p>
         <div class="form">
           <div class="row"><span class="lbl">Server</span><input type="text" readOnly value={net.seat.server} onFocus={e => (e.target as HTMLInputElement).select()} /></div>
           <div class="row"><span class="lbl">Chronicle code</span><input type="text" readOnly value={info.id} onFocus={e => (e.target as HTMLInputElement).select()} /></div>

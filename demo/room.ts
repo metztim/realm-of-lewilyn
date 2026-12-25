@@ -14,6 +14,7 @@ export class Room {
   game: Game; table: Table; strategy: Strategy; heard = 0;
   private eye: { what: string; id: number } | null = null;
   private sight: Sight | null = null;
+  private ears = new Set<() => void>(); private quiet = 0;
   /** Called after every change, so the screen can be drawn again. */
   changed: () => void = () => {};
   constructor(k: { game: Game } & Partial<Kept>) { this.game = k.game; this.table = k.table || freshTable(k.game.turn); this.strategy = k.strategy || NO_STRATEGY; }
@@ -27,8 +28,10 @@ export class Room {
     this.table = toldTo(this.at(), b);
     if (b.strategy) this.strategy = mendStrategy(this.strategy, b.strategy);
     if (b.journal !== undefined) this.strategy = journalled(this.strategy, this.game.turn, dateStr(this.game), b.journal);
-    if (Object.keys(b).some(k => k !== 'eye')) this.changed();
+    if (Object.keys(b).some(k => k !== 'eye')) { this.stir(); this.changed(); }
   }
+  /** The player did something: an assistant that waits for it hears of it. */
+  stir() { this.quiet = 0; for (const fn of [...this.ears]) fn(); this.ears.clear(); }
 
   aide: Aide = {
     game: 'TABLE', player: 'You', host: false,
@@ -56,9 +59,13 @@ export class Room {
     resolve: s => { this.strategy = s; return s; },
     eye: () => this.eye,
     last: () => this.sight,
+    hark: ms => new Promise(ok => {
+      const done = (heard: boolean) => { clearTimeout(id); this.ears.delete(fn); this.quiet = heard ? 0 : this.quiet + 1; this.aide.lay({ ear: 0 }); ok({ heard, quiet: this.quiet }); };
+      const fn = () => { setTimeout(() => done(true), 400); }, id = setTimeout(() => done(false), ms); this.ears.add(fn); this.aide.lay({ ear: Date.now() + ms });
+    }),
     looked: () => {
       const t = this.at();
-      this.sight = { turn: t.turn, orders: copy(this.game.pos[this.game.player].orders), eye: this.eye, taken: t.taken ? `${t.taken.key}:${t.taken.uids.join()}` : '', chapter: t.chapter, way: this.strategy.way, course: this.strategy.course };
+      this.sight = { turn: t.turn, orders: copy(this.game.pos[this.game.player].orders), eye: this.eye, taken: t.taken ? `${t.taken.key}:${t.taken.uids.join()}` : '', chapter: t.chapter, way: this.strategy.way, course: this.strategy.course, sealed: this.game.sealed, said: t.said?.n || 0, first: this.strategy.first || '' };
     },
   };
 }

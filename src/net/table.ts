@@ -1,4 +1,4 @@
-import type { Order } from '../engine/types';
+import type { Order, Race } from '../engine/types';
 
 // The table a player and their assistant share. The assistant speaks in a chat; the game shows. What is on the table is
 // what one of them wants the other to see: the chapter of the month they are at, the place the screen is turned to, a
@@ -33,14 +33,18 @@ export interface Strategy {
   way: Way | '';
   /** The house journal: a line or two for each month, so that a new conversation knows the story so far. */
   journal: { turn: number; date: string; text: string }[];
+  /** How far whoever sits beside the player has shown them round: the last thing they were told, or 'done'. See firsts.ts. */
+  first?: string;
 }
 export const NO_STRATEGY: Strategy = { course: '', goals: [], note: '', way: '', journal: [] };
 
-export type Place = 'map' | 'past' | 'holding' | 'force' | 'character' | 'people' | 'house' | 'battle';
-/** Where the screen is turned to. `n` rises with every turn of it, so a desk acts on each one once. */
-export interface Show { n: number; what: Place; id?: number; x?: number; y?: number; stop?: number; part?: string }
-/** A line spoken at the table by a character of the house, or by nobody in particular (0). */
-export interface Say { n: number; who: number; text: string }
+export type Place = 'map' | 'past' | 'holding' | 'force' | 'character' | 'people' | 'house' | 'battle' | 'door' | 'word' | 'stage';
+/** Where the screen is turned to. `n` rises with every turn of it, so a desk acts on each one once. A stage is a painted place with people of the house standing in it, for a scene that is told. */
+export interface Show { n: number; what: Place; id?: number; x?: number; y?: number; stop?: number; part?: string; art?: string; cast?: number[] }
+/** Somebody of no house: a traveller with news, a stranger at the door, or whoever sits beside the player. */
+export interface Guest { name: string; race: Race; trade: string; /** A likeness of their own, and the house whose cloth they wear. */ look?: string; faction?: number }
+/** A line spoken at the table by a character of the house, by somebody of no house, or by whoever sits beside the player (0). */
+export interface Say { n: number; who: number; text: string; guest?: Guest; /** What the player might answer. They may also type something else. */ talk?: string[] }
 /** One thing a plan changes, small enough for a sign and a number. */
 export interface Mark { icon: string; text: string; tone: 'good' | 'bad' | 'info'; title: string }
 export interface TablePlan { key: string; name: string; line: string; who: number; orders: Order[]; marks: Mark[] }
@@ -53,6 +57,10 @@ export interface Table {
   question: string; plans: TablePlan[];
   /** The plan that was taken, and the orders it put on the desk. */
   taken: { key: string; uids: number[]; by: 'desk' | 'assistant' } | null;
+  /** What the player answered at the screen, and which line it was said to. */
+  said?: { n: number; of: number; text: string } | null;
+  /** Until when the assistant is waiting to hear something from the screen. */
+  ear?: number;
 }
 export const freshTable = (turn: number, rev = 0): Table => ({ turn, rev, chapter: 'past', show: null, say: null, question: '', plans: [], taken: null });
 
@@ -63,12 +71,14 @@ export interface Told {
   strategy?: Partial<Strategy>;
   /** A line for this month in the journal of the house. */
   journal?: string;
+  /** What the player says to whoever sits beside them, picked or typed at the screen. */
+  said?: string;
 }
 /** What a waiting desk hears. `aide` rises when the assistant wrote on the desk itself. */
 export interface TableNews { table: Table; strategy: Strategy; aide: number }
 
 // ---------------------------------------------------------------- what may be written down
-const line = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max);
+export const line = (s: unknown, max: number) => String(s ?? '').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max);
 const word = (s: unknown) => line(s, 24).replace(/[^a-z0-9]/gi, '');
 export const JOURNAL = 60;
 export const isChapter = (s: unknown): s is Chapter => CHAPTERS.some(c => c.id === s);
@@ -81,6 +91,7 @@ export function mendStrategy(old: Strategy | undefined, b: Partial<Strategy>): S
   if (Array.isArray(b.goals)) out.goals = [...new Set(b.goals.map(word).filter(Boolean))].slice(0, 12);
   if (b.note !== undefined) out.note = line(b.note, 600);
   if (b.way !== undefined) out.way = isWay(b.way) ? b.way : '';
+  if (b.first !== undefined) out.first = line(b.first, 32).replace(/[^a-z0-9@-]/g, '');
   return out;
 }
 /** Adds a line to the journal. A second line for the same month replaces the first. */

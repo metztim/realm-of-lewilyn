@@ -30,9 +30,11 @@ export interface Aide {
   eye(): { what: string; id: number } | null;
   /** The orders and the eye as they were when the assistant last looked, and a way to note that it has looked. */
   last(): Sight | null; looked(): void;
+  /** Waits until the player does something at the table, or for this long. Says whether they did, and how many times in a row they did not. */
+  hark(ms: number): Promise<{ heard: boolean; quiet: number }>;
 }
 /** What the assistant last saw at the desk, to tell what the player has done since. */
-export interface Sight { turn: number; orders: Order[]; eye: { what: string; id: number } | null; taken: string; chapter: string; way: string; course: string }
+export interface Sight { turn: number; orders: Order[]; eye: { what: string; id: number } | null; taken: string; chapter: string; way: string; course: string; sealed: boolean; said: number; first: string }
 
 // ---------------------------------------------------------------- small helpers
 export class Bad extends Error {}
@@ -180,10 +182,12 @@ export function brief(g: Game, o: Order): string {
   return `${s.sponsor === 'pos' ? 'the house' : sponsorName(g, o)}: ${s.name.toLowerCase()}${d ? ` (${d})` : ''}`;
 }
 /** What changed at the desk since the assistant last looked, in words. Empty when nothing did. */
-export function meanwhile(a: Aide): string[] {
+/** Without the last word on where they are looking, for whoever waits until they do something. */
+export function meanwhile(a: Aide, eyes = true): string[] {
   const was = a.last(), g = a.view(), out: string[] = []; if (!was || !g) return out;
   if (was.turn !== g.turn) return ['The courier has ridden since you last looked: this is a new month. Begin with sit_down.'];
   const now = g.pos[g.player].orders, t = a.table();
+  if (t.said && t.said.n !== was.said) out.push(`They answered at the screen: “${t.said.text}”.`);
   if (t.taken && t.taken.by === 'desk' && was.taken !== `${t.taken.key}:${t.taken.uids.join()}`) { const p = t.plans.find(x => x.key === t.taken!.key); out.push(`The player took plan ${t.taken.key}${p ? `, ${p.name}` : ''}, on the screen. Its orders are on the desk.`); }
   const mine = new Set(t.taken?.by === 'desk' ? t.taken.uids : []);
   for (const o of now) { const old = was.orders.find(x => x.uid === o.uid); if (mine.has(o.uid)) continue; if (!old) out.push(`By their own hand: ${brief(g, o)}.`); else if (!same(old, o)) out.push(`Changed by their own hand: ${brief(g, o)}.`); }
@@ -192,11 +196,13 @@ export function meanwhile(a: Aide): string[] {
   const s = a.strategy(), way = WAYS.find(w => w.id === s.way);
   if (s.way !== was.way && way) out.push(`They chose how to play on the screen: "${way.name}" (${way.id}). Call sit_down if you have not begun, and follow that way.`);
   if (s.course !== was.course) out.push(`They set the course of the house to "${s.course || 'none'}" on the screen.`);
-  const e = a.eye(); if (e && (e.what !== was.eye?.what || e.id !== was.eye?.id)) out.push(`They are looking at ${eyeName(g, e)}.`);
+  if ((s.first || '') !== was.first) out.push('They went on by themselves while they are shown round. show_round gives the scene that is on now.');
+  if (g.sealed !== was.sealed) out.push(g.sealed ? 'They sealed the month.' : 'They broke the seal: the month is open again.');
+  const e = eyes ? a.eye() : null; if (e && (e.what !== was.eye?.what || e.id !== was.eye?.id)) out.push(`They are looking at ${eyeName(g, e)}.`);
   return out.slice(0, 14);
 }
 export function eyeName(g: Game, e: { what: string; id: number } | null): string {
   if (!e) return 'nothing: their desk is not open';
   const c = g.chars[e.id], f = g.forces[e.id];
-  return e.what === 'character' && c ? `${c.name} (C${c.id})` : (e.what === 'holding' || e.what === 'force') && f ? `${f.name} (F${f.id})` : e.what === 'people' ? 'the people of the house' : e.what === 'house' ? 'the house itself' : e.what === 'past' ? 'last month in pictures' : e.what === 'battle' ? 'a battle' : 'the map';
+  return e.what === 'character' && c ? `${c.name} (C${c.id})` : (e.what === 'holding' || e.what === 'force') && f ? `${f.name} (F${f.id})` : e.what === 'people' ? 'the people of the house' : e.what === 'house' ? 'the house itself' : e.what === 'past' ? 'last month in pictures' : e.what === 'battle' ? 'a battle' : e.what === 'door' ? 'whoever is waiting for an answer' : e.what === 'stage' ? 'the scene you played' : 'the map';
 }

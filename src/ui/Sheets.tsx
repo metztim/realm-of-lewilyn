@@ -81,12 +81,12 @@ export function SealSheet(p: { auto: boolean; setAuto: (v: boolean) => void; onS
       </div>
       {!g.sealed && <label class="check"><input type="checkbox" checked={p.auto} onChange={e => { p.setAuto((e.target as HTMLInputElement).checked); }} /><span>Let {role.they} fill in what I left open</span></label>}
       {bad.map(w => <button type="button" class="omen" key={w.key} onClick={() => go(w.unit ?? 0)}><Icon name="skull" size={24} tone="ruby" /><span>{w.text}</span></button>)}
+      {!g.sealed && <input type="text" class="journal-line" maxLength={300} placeholder="A line for the journal" aria-label="A line for the journal of the house" value={line ?? written} onInput={e => setLine((e.target as HTMLInputElement).value)} />}
       <footer class="sealing">
         {m ? <span class="sum" title="Crowns when the month ends"><Icon name="coin" size={30} tone="gold" /><b>{fmt(m.crowns)}</b>{diff(m.crowns - P.crowns)}</span> : <span />}
         <button type="button" class={`bigseal ${g.sealed ? 'pressed' : ''}`} onClick={g.sealed ? () => ui.act(g => { g.sealed = false; }) : seal}><i class="wax"><Charge name={P.name} faction={P.faction} /></i><b>{g.sealed ? 'Break the seal' : p.ends ? 'End the month' : 'Press the seal'}</b></button>
         {m && food(m) + larder > 0 ? <span class="sum" title="Food in your holdings when the month ends"><Icon name="wheat" size={30} tone="emerald" /><b>{fmt(food(m))}</b>{diff(food(m) - larder)}</span> : <span />}
       </footer>
-      {!g.sealed && <input type="text" class="journal-line" maxLength={300} placeholder="A line for the journal" aria-label="A line for the journal of the house" value={line ?? written} onInput={e => setLine((e.target as HTMLInputElement).value)} />}
       {!p.ends && <p class="courier-note">{net && !g.cadenceH ? 'The courier rides when every desk has sealed.' : `The courier rides ${fmtWhen(g.nextAt)}.`}</p>}
     </aside>
   );

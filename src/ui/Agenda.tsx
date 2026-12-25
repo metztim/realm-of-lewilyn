@@ -1,5 +1,5 @@
 import { useState } from 'preact/hooks';
-import { dateStr, ownForces } from '../engine';
+import { ownForces } from '../engine';
 import { stopsFor, type Role } from '../net/roles';
 import { WAYS, type Chapter, type Way } from '../net/table';
 import { Btn, useUI } from './ctx';
@@ -13,7 +13,7 @@ import { doorName, waiting } from './Afar';
 // what is still open at each. Each kind of house has its own names for them.
 
 /** The stops of the way the player chose: a player short of time is shown the news, the one question, and the seal. */
-export const chaptersFor = (way: Way | '', role: Role, landed: boolean) => stopsFor(role, landed).filter(c => way !== 'brief' || c.id === 'past' || c.id === 'course' || c.id === 'seal');
+export const chaptersFor = (way: Way | '', role: Role, landed: boolean) => stopsFor(role, landed).filter(c => (way !== 'brief' && way !== 'steward') || c.id === 'past' || c.id === 'seal' || (way === 'brief' && c.id === 'course'));
 
 export function Agenda(p: { onWays: () => void }) {
   const ui = useUI(), { g, P, link } = ui, rec = useRecap(), way = link.strategy.way;
@@ -28,7 +28,7 @@ export function Agenda(p: { onWays: () => void }) {
   const w = WAYS.find(x => x.id === way);
   return (
     <nav class="agenda beam noprint" aria-label="The month in order">
-      <button type="button" class="ag-way" title={w ? `${w.name}. Click to play the month another way.` : 'Choose how to play this month'} onClick={p.onWays}><Icon name={w?.icon || 'road'} flat size={17} /></button>
+      <button type="button" class="ag-way" title={w ? `${w.name}. Click to play the months another way.` : 'Choose how to play the months'} onClick={p.onWays}><Icon name={w?.icon || 'road'} flat size={17} /></button>
       <ol class="ag-stops">
         {list.map((c, i) => {
           const st = ui.locked ? { open: 0, done: 0 } : c.id === 'course' ? { open: courseOf(P, ui.plan) ? 0 : 1, done: 1 } : standing(g, P, ui.ms, c.id), cur = c.id === chapter;
@@ -47,14 +47,14 @@ export function Agenda(p: { onWays: () => void }) {
   );
 }
 
-/** How to play this month: asked when the courier is back, and whenever the player wants to change it. */
-export function Ways(p: { fresh: boolean; onPick: (w: Way) => void; onClose: () => void }) {
-  const ui = useUI(), { g, link } = ui, [copied, setCopied] = useState(false), now = link.strategy.way || 'brief';
-  const words = 'Let’s play the month.';
+/** How the player likes a month to go. It holds until they change it. */
+export function Ways(p: { onPick: (w: Way) => void; onClose: () => void }) {
+  const ui = useUI(), { link, role } = ui, [copied, setCopied] = useState(false), now = link.strategy.way || 'guided';
+  const words = role.call;
   return (
     <div class="veil noprint" onClick={p.onClose}>
       <div class="dialog ways-dialog" role="dialog" aria-label="How to play this month" onClick={e => e.stopPropagation()}>
-        <h2>{p.fresh ? `${dateStr(g).split(',')[0]} begins` : 'How shall we play?'}</h2>
+        <h2>How shall we play?</h2>
         <div class="waygrid">
           {WAYS.map(w => <button type="button" key={w.id} class={`waycard ${w.id === now ? 'on' : ''}`} onClick={() => p.onPick(w.id)}><Icon name={w.icon} size={44} tone={w.id === now ? 'gold' : ''} /><b>{w.name}</b><span>{w.line}</span></button>)}
         </div>

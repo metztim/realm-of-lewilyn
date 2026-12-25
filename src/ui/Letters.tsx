@@ -4,7 +4,7 @@ import type { Letter, SeatInfo } from '../net/protocol';
 import { glassOf } from './art';
 import { Btn, Pill, useUI } from './ctx';
 import { api, seatLink } from './remote';
-import { AssistantLink, CalendarAsk, ReturnLink } from './Guide';
+import { CalendarAsk, ReturnLink } from './Guide';
 import { fmtWhen } from './store';
 
 /** How a desk stands this month, as the other houses see it. */
@@ -116,7 +116,9 @@ export function LettersTab() {
         <Twice label="Leave this chronicle" sure="Leave for good: stewards take the house" onDo={run(net.leave)} />
       </div>
 
-      <AssistantLink seat={net.seat} onErr={setErr} />
+      <h3>Your assistant</h3>
+      <p>{ui.role.line}</p>
+      <div class="actions"><Btn small onClick={() => ui.ask('assistant')}>{ui.link.seated ? 'The key to this desk' : 'Bring an assistant to the table'}</Btn></div>
 
       {mine?.host && (
         <>

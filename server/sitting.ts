@@ -5,13 +5,18 @@ import { agendaOf, choiceId, chapterOf, fillIn, findChoice, marksFor, openIn, ma
 import { AHEAD, aheadOf, warningsOf, whenOf, withOrders } from '../src/ui/ahead';
 import { SEATS, SEAT_LIST, actsOf, idle, plannedActs, seatsOf, voiceOf } from '../src/ui/counsel';
 import { plain, slidesOf } from '../src/ui/stops';
+import { DONE, FIRSTS, ANEW, beatNow, hereOf, markOf, type Beat, type Here } from '../src/net/firsts';
+import { ROLES, roleOf } from '../src/net/roles';
 import { ORDER_SCHEMA, bad, brief, checkOrder, eyeName, int, meanwhile, need, obj, orderOf, r0, type Aide, type Tool } from './clerk';
+import { partOf } from './parts';
 
 // The sitting: the tools by which an assistant and a player go through a month together. The assistant talks in its own
 // chat and turns the player's screen to what it is talking about; the player answers in the chat or with a click, and
 // each sees what the other did. A plan laid on the table is drawn on the screen and writes nothing until it is taken.
 
-const PLACES = ['map', 'past', 'holding', 'force', 'character', 'people', 'house'];
+const PLACES = ['map', 'past', 'holding', 'force', 'character', 'people', 'house', 'door', 'word'];
+/** Where a scene can be played: the room the house gathers in, the cell, the camp, or a far place as somebody saw it. */
+const ROOMS = ['room', 'hall', 'tent', 'fire', 'way', 'camp', 'cell'], SIGHTS = ['ash', 'barrow', 'burning', 'city', 'drake', 'fair', 'field', 'host', 'hunger', 'inn', 'pyre', 'range', 'relic', 'rider', 'road', 'ruin', 'ships', 'siege', 'wolves'];
 /** What can be opened inside a holding: each trade, and the places where orders are given. */
 const PARTS = [...JOBLIST, 'keep', 'walls', 'market', 'barracks', 'plot'];
 
@@ -127,7 +132,7 @@ const next = (a: Aide) => a.table().rev + 1;
 function sayOf(a: Aide, g: Game, P: Position, x: any) {
   const t = String(x.say ?? '').trim(); if (!t) return {};
   const who = int(x.speaker, 0), c = g.chars[who];
-  if (who && (!c || c.pos !== P.id)) bad(`speaker must be the id of a character of this house. ${who} is not.`);
+  if (who && (!c || c.pos !== P.id)) bad(`speaker must be the id of a character of this house. ${who} is not. Leave it out to speak as yourself.`);
   return { say: { n: next(a), who, text: t.slice(0, 160) } };
 }
 const heard = (a: Aide) => (a.eye() ? undefined : 'Their desk is not open just now, so nobody sees this yet. It is there when they open it.');
@@ -143,26 +148,46 @@ export function planCard(g: Game, P: Position, question: string, plans: TablePla
   };
 }
 
+/** What the player might answer, or what stands on the screen for them to pick. */
+const saidIn = (b: Beat, x: Here) => (b.talk?.(x) || []).filter(z => z.deed !== 'skip').map(z => z.l);
+/** The scene in which the player is being shown round, for the assistant to lead. */
+function roundOf(a: Aide, g: Game, P: Position) {
+  const role = roleOf(P.arch), info = a.info(), mine = info.seats.find(s => s.pos === P.id), due = info.cadenceH > 0 ? `at ${new Date(info.nextAt).toISOString()} (UTC)` : info.seats.filter(s => s.alive).length > 1 ? 'when every desk has sealed' : '';
+  const x = hereOf(g, P, role, a.strategy(), { shared: true, seated: !!mine?.aide || true, due }), b = beatNow(x); if (!b) return { x, scene: null };
+  const list = ANEW.includes(b) ? ANEW : FIRSTS[role.id].filter(z => z.month === b.month && !z.aside), answers = saidIn(b, x);
+  return { x, scene: {
+    scene: b.id, of: list === ANEW ? 'a short look about for a house that was here before' : `month ${b.month} of the first four, scene ${Math.max(1, list.indexOf(b) + 1)} of ${list.length}`,
+    what_they_should_come_away_with: b.teach, the_screen_says: b.say(x), ...(answers.length ? { answers_on_the_screen: answers } : {}),
+    it_is_over_when: b.until ? 'they have done it, by a click or by your hand. The next scene then begins by itself.' : 'they have answered. If they click an answer the next scene begins by itself; if they answer you, call show_round with next.',
+  } };
+}
+
 export const SITTING: Tool[] = [
   { name: 'sit_down', title: 'Sit down to the month', write: true, inputSchema: obj({ way: { type: 'string', enum: WAYS.map(w => w.id), description: 'How the player wants to play this month: guided (step by step), brief (one big question, the council does the rest), steward (do it all for me), free (just talk). Leave out if they have not said: the answer gives the way they last chose.' } }),
-    description: 'Start here whenever you and the player sit down to a month. One call gives you the strategy and the journal of the house, what happened last month, who sits on the council and how each speaks, the question of the month with its choices, what is open, and how to run the way of playing they chose. It also turns the player\'s screen to last month.',
+    description: 'Start here whenever you and the player sit down to a month. One call gives you the part you play in this house, the strategy and the journal, what happened last month, who advises and how each speaks, the question of the month with its choices, what is open, and how to run the way of playing they chose. It also turns the player\'s screen to last month. For a player in their first months it gives the scene they are being shown round in, for you to lead.',
     run(a, x) {
       const info = a.info(); if (!a.view()) return { chronicle: info.name, status: info.status, note: 'The chronicle has not opened yet.' };
       const { g, P } = need(a);
       if (x.way !== undefined) { if (!isWay(x.way)) bad(`way is one of ${WAYS.map(w => w.id).join(', ')}.`); a.resolve(mendStrategy(a.strategy(), { way: x.way })); }
       const s = a.strategy(), way: Way = s.way || 'brief', plan = planOf(a), ms = agendaOf(g, P, plan), base = forecast(g, P.id, P.orders, AHEAD), q = questionOf(g, P, ms, base), seats = seatsOf(g, P), head = ownChars(g, P.id).find(c => c.main);
-      a.lay({ chapter: 'past', show: { n: next(a), what: way === 'free' ? 'map' : 'past', stop: 0 } });
+      // while they are shown round, the screen turns itself to each scene
+      const round = roundOf(a, g, P).scene;
+      a.lay(round ? { chapter: 'past' } : { chapter: 'past', show: { n: next(a), what: way === 'free' ? 'map' : 'past', stop: 0 } });
       const manners = new Set<string>();
       return {
+        your_part: partOf(g, P),
+        ...(round ? { showing_round: { ...round, how: 'They are new to this. Before anything else, lead them through these scenes, one at a time, in your part and in your own words: say it better than the screen does, answer what they ask, and never give them the rules in a lump. The screen turns to each place, points at what you speak of, and hides what nobody has explained yet. When they would rather find their own way, call show_round with stop. The rest of this answer can wait until they are through.' } } : {}),
         chronicle: info.name, date: dateStr(g), turn: g.turn, courier: info.paused ? 'the clock is stopped' : info.cadenceH > 0 ? `rides at ${new Date(info.nextAt).toISOString()} (UTC)` : 'rides when every desk has sealed', sealed: a.desk().sealed, orders_on_the_desk: P.orders.length, ...(a.desk().sealed ? { already_sealed: 'This month is sealed and waits for the courier. Say so first. They can still look back, talk strategy, or break the seal to change something.' } : {}),
         way: { id: way, name: WAYS.find(w => w.id === way)!.name, chosen: !!s.way, ...(s.way ? {} : { ask: 'They have not said how they like to play. Unless their words already tell you, name the four ways in one line, say you would begin with this one, and pass their answer to sit_down.' }), how: HOW[way], others: s.way ? undefined : WAYS.map(w => `${w.id}: ${w.name}. ${w.line}`) },
         strategy: strategyOf(a, g, P),
         house: { name: P.name, head: head?.name, crowns: r0(P.crowns), when_the_month_ends: r0(base.months[0]?.crowns ?? P.crowns), renown: P.renown, holdings: ownLocs(g, P.id).map(L => `${L.name} (F${L.id})`), forces: ownForces(g, P.id).filter(f => f.type === 'field').map(f => `${f.name} (F${f.id}), ${soldiers(f)} soldiers${forcesAt(g, f.x, f.y).some(z => z.type === 'location') ? ` at ${locAt(g, f.x, f.y)?.name}` : ''}`), people: ownChars(g, P.id).length },
-        council: SEAT_LIST.map(k => ({ seat: k, cares_for: SEATS[k].cares, id: seats[k]?.id, voice: seats[k] ? voiceOf(seats[k]!, manners) : 'empty' })),
+        advisers: SEAT_LIST.map(k => ({ seat: k, cares_for: SEATS[k].cares, id: seats[k]?.id, voice: seats[k] ? voiceOf(seats[k]!, manners) : 'empty' })),
         last_month: chapterFacts(a, 'past'), trouble_ahead: troubles(base),
         question_of_the_month: q ? { ask: q.ask, why: q.why, choices: choicesOf(g, P, base, { ...q.m, options: q.options }) } : 'Nothing presses this month.',
         still_open: Object.fromEntries((['host', 'people', 'land'] as Chapter[]).map(c => [c, openIn(ms, c).map(m => m.unitName)])),
-        screen: heard(a) || 'Their desk is open and has turned to last month.',
+        waiting_for_an_answer: doorOf(g, P),
+        word_from_afar: (P.rumours || []).filter(r => !r.state).slice(-4).map(r => wordOf(g, P, r)),
+        screen: heard(a) || (round ? 'Their desk is open, and the scene is on it.' : 'Their desk is open and has turned to last month.'),
       };
     } },
 
@@ -177,7 +202,7 @@ export const SITTING: Tool[] = [
       return { chapter: ch, asks: c.ask, ...chapterFacts(a, ch), next_chapter: nx ? nx.id : 'none: this is the last', screen: heard(a) };
     } },
 
-  { name: 'show', title: 'Show something on the player\'s screen', write: true, inputSchema: obj({ what: { type: 'string', enum: PLACES, description: 'map takes x and y, or the id of a force or holding to centre on. past takes stop, from the past chapter. holding may take part, to open one trade or place there with its settings beside the picture.' }, id: { type: 'integer', description: 'The holding, force, or character.' }, part: { type: 'string', enum: PARTS }, x: { type: 'integer' }, y: { type: 'integer' }, stop: { type: 'integer' }, say: SAY, speaker: SPEAKER }, ['what']),
+  { name: 'show', title: 'Show something on the player\'s screen', write: true, inputSchema: obj({ what: { type: 'string', enum: PLACES, description: 'map takes x and y, or the id of a force or holding to centre on. past takes stop, from the past chapter. holding may take part, to open one trade or place there with its settings beside the picture. door is whoever waits for an answer this month. word is a thing told of a far place, by its rumour id: the chart turns to where it is said to be.' }, id: { type: 'integer', description: 'The holding, force, character, or rumour.' }, part: { type: 'string', enum: PARTS }, x: { type: 'integer' }, y: { type: 'integer' }, stop: { type: 'integer' }, say: SAY, speaker: SPEAKER }, ['what']),
     description: 'Turns the player\'s screen to a place, a force, a holding, a character, or a moment of last month, with a line spoken by someone of the house if you give one. Do this whenever you begin to talk about something, so they see it while you say what it means. It changes nothing in the game.',
     run(a, x) {
       const { g, P } = need(a), what = String(x.what) as Place, id = int(x.id, 0), f = g.forces[id], c = g.chars[id], part = what === 'holding' && PARTS.includes(String(x.part)) ? String(x.part) : '';
@@ -185,10 +210,49 @@ export const SITTING: Tool[] = [
       if (what === 'holding' && !(f && f.pos === P.id && f.type === 'location')) bad('id must be one of your holdings. For a place that is not yours, show the map there.');
       if (what === 'force' && !(f && f.pos === P.id && f.type === 'field')) bad('id must be one of your field forces.');
       if (what === 'character' && !(c && c.pos === P.id)) bad('id must be one of your characters.');
+      if (what === 'door' && !atTheDoor(g, P)) bad('Nobody is waiting for an answer this month.');
+      if (what === 'word' && !P.rumours?.some(r => r.id === id)) bad('id must be a rumour this house has heard. sit_down lists the latest.');
       let at: { x?: number; y?: number } = {};
       if (what === 'map') { if (f && f.x >= 0) at = { x: f.x, y: f.y }; else if (x.x !== undefined && x.y !== undefined) at = { x: int(x.x, 0), y: int(x.y, 0) }; if (at.x !== undefined && !(at.x >= 0 && at.x < g.w && at.y! >= 0 && at.y! < g.h)) bad(`${at.x},${at.y} is off the map.`); }
       a.lay({ show: { n: next(a), what, ...(id ? { id } : {}), ...(part ? { part } : {}), ...at, ...(what === 'past' ? { stop: Math.max(0, int(x.stop, 0)) } : {}) }, ...sayOf(a, g, P, x) });
       return { shown: what, screen: heard(a) || 'They see it now.' };
+    } },
+
+  { name: 'tell', title: 'Play a scene on the player\'s screen', write: true, inputSchema: obj({
+    text: { type: 'string', maxLength: 320, description: 'What is said, in the voice of whoever says it: one to three sentences, as they would be spoken. Nothing the picture shows, and no numbers beyond one.' },
+    speaker: SPEAKER, as: { type: 'string', enum: ['door', 'teller'], description: 'Instead of a character of the house: door is the one who waits for an answer this month, teller is whoever told a rumour (give rumour).' }, rumour: { type: 'integer' },
+    place: { type: 'string', enum: ['here', ...ROOMS, ...SIGHTS], description: 'Where it is played. room is the place this house gathers in; the later ones are far places as somebody saw them, for a vision, a memory, or a story. Leave out, or here, to leave the screen where it is.' },
+    cast: { type: 'array', items: { type: 'integer' }, maxItems: 7, description: 'Characters of the house who stand there. The one who speaks is lit. Leave out for the speaker alone.' },
+    answers: { type: 'array', items: { type: 'string', maxLength: 60 }, maxItems: 3, description: 'Up to three things the player might say to it, short and in their mouth. They can always say something else. Leave out where nothing is asked.' } }, ['text']),
+    description: 'Plays a short scene on the player\'s screen: a painted place, whoever stands in it, one of them speaking, and what the player may answer with a click or in words of their own. This is how you make the month feel lived: a councillor asks for a word, a companion wants something, a far place is seen in the smoke. It changes nothing in the game. When you have asked something, follow it with listen.',
+    run(a, x) {
+      const { g, P } = need(a), text = String(x.text ?? '').trim().slice(0, 320); if (!text) bad('text is what is said.');
+      const who = int(x.speaker, 0), c = g.chars[who]; if (who && (!c || c.pos !== P.id)) bad(`speaker must be the id of a character of this house. ${who} is not. Leave it out to speak as yourself.`);
+      const D = x.as === 'door' ? atTheDoor(g, P) ?? bad('Nobody is waiting for an answer this month.') : null, r = x.as === 'teller' ? P.rumours?.find(z => z.id === int(x.rumour, 0)) ?? bad('rumour must be one this house has heard. sit_down lists the latest.') : null;
+      const guest = D ? { name: D.name, race: D.race, trade: D.folk } : r ? { name: '', race: r.race, trade: r.by } : undefined, place = String(x.place || 'here'); if (place !== 'here' && !ROOMS.includes(place) && !SIGHTS.includes(place)) bad(`place is one of: here, ${ROOMS.join(', ')}, ${SIGHTS.join(', ')}.`);
+      const cast = (Array.isArray(x.cast) ? x.cast.map((n: unknown) => int(n, 0)) : who ? [who] : []).filter((n: number) => g.chars[n]?.pos === P.id && g.chars[n].state === 'ok').slice(0, 7), talk = (Array.isArray(x.answers) ? x.answers : []).map((t: unknown) => String(t).trim().slice(0, 60)).filter(Boolean).slice(0, 3), n = next(a);
+      a.lay({ ...(place === 'here' ? {} : { show: { n, what: 'stage' as const, ...(place === 'room' ? {} : { art: place }), ...(cast.length ? { cast } : {}) } }), say: { n, who: guest ? 0 : who, text, ...(guest ? { guest } : {}), ...(talk.length ? { talk } : {}) } });
+      return { told: true, ...(talk.length ? { then: 'Call listen, to hear what they answer at the screen. If they are quiet, ask in the chat.' } : {}), screen: heard(a) || 'They see and hear it now.' };
+    } },
+
+  { name: 'listen', title: 'Wait for the player at the screen', inputSchema: obj({ seconds: { type: 'integer', minimum: 5, maximum: 50, description: '30 if left out.' } }),
+    description: 'Waits until the player answers, takes a card, gives an order, turns a page, or seals at the screen, and tells you what it was. Use it after tell, propose, or show_round while their desk is open, so that the two of you can go on at the screen without a word typed in the chat. After two quiet rounds, stop: say in the chat what you are waiting for, and end your turn.',
+    async run(a, x) {
+      need(a); const soon = meanwhile(a, false); if (soon.length) return { heard: soon };
+      if (!a.eye()) return { heard: [], note: 'Their desk is not open just now, so there is nobody to hear. Go on in the chat.' };
+      const h = await a.hark(Math.min(50, Math.max(5, int(x.seconds, 30))) * 1000), what = h.heard ? meanwhile(a, false) : [];
+      return what.length ? { heard: what, ...(roundOf(a, need(a).g, need(a).P).scene ? { showing_round: roundOf(a, need(a).g, need(a).P).scene } : {}) } : { heard: [], quiet_rounds: h.quiet, note: h.quiet >= 2 ? 'They are quiet. Say in the chat what you are waiting for, and end your turn.' : 'Nothing yet. They may be reading.' };
+    } },
+
+  { name: 'show_round', title: 'Show a newcomer round', write: true, inputSchema: obj({ next: { type: 'boolean', description: 'true when the scene has been played and the next should begin.' }, stop: { type: 'boolean', description: 'true when they would rather find their own way. Everything is then on their table at once.' }, again: { type: 'boolean', description: 'true to be shown the new table again from the start, briefly.' } }),
+    description: 'The first months of a new house are shown in short scenes, and the screen fills up as things are explained. This gives you the scene that is on: what the player should come away with, what the screen says, and what they may answer. Say it in your own words and in your part, answer their questions, then go on with next.',
+    run(a, x) {
+      const { g, P } = need(a), was = roundOf(a, g, P), keep = (first: string) => { a.resolve(mendStrategy(a.strategy(), { first })); a.lay({}); };
+      if (x.stop) { keep(markOf(DONE, was.x)); return { done: true, note: 'They find their own way from here. Everything is on their table.' }; }
+      if (x.again) { keep('anew@0'); return { ...roundOf(a, g, P).scene, screen: heard(a) }; }
+      if (x.next && was.scene) keep(markOf(was.scene.scene, was.x));
+      const on = x.next ? roundOf(a, g, P).scene : was.scene;
+      return on ? { ...on, screen: heard(a) || 'The screen has turned to it.' } : { done: true, note: P.reports.length > 5 ? 'They know their way about.' : 'That was all for this month. Go on with the month itself, or let them seal it.' };
     } },
 
   { name: 'propose', title: 'Lay plans on the table', write: true, inputSchema: obj({
