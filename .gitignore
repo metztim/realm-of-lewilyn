@@ -5,3 +5,4 @@ dist-demo
 release
 data
 .DS_Store
+__pycache__
