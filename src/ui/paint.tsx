@@ -63,7 +63,7 @@ export function Likeness(p: { c: Character; g: Game }) {
 /** What a stranger's trade looks like: which of the painted trades of the game it comes nearest to. */
 const TRADES: [RegExp, string][] = [
   [/soldier|guard|watch|sentry|sergeant|knight/, 'sword'], [/friar|pilgrim|priest/, 'sun'], [/singer|minstrel|envoy|mapmaker|clerk|messenger|physician|pedlar|boy/, 'quill'], [/mage|fortunes|hermit/, 'staff'],
-  [/mason|cooper|smith|miller|tinker|farmer|burner|groom|carter/, 'hammer'], [/shepherd|drover|hunter/, 'bow'], [/ferryman|gravedigger|rope|sailor|thief|midwife|girl|woman/, 'dagger'], [/trader|dealer|buyer|merchant/, 'coin'],
+  [/mason|cooper|smith|miller|tinker|farmer|burner|groom|carter/, 'hammer'], [/shepherd|drover|hunter/, 'bow'], [/ferry|gravedigger|rope|sailor|thief|midwife|girl|woman/, 'dagger'], [/trader|dealer|buyer|merchant/, 'coin'],
 ];
 export type Stranger = Guest;
 /** Children and the very old have faces of their own; so do a squire and a bard. */

@@ -153,7 +153,7 @@ const WORDS: Record<TaleKind, [((c: Say) => string)[], ((c: Say) => string)[], (
     [() => `Nothing grows past the last well. The ground is warm, and it comes up grey on your boots.`]],
 };
 const TELLERS: Record<1 | 2 | 3, string[]> = {
-  3: ['a soldier going home', 'a carter', 'a ferryman', 'a shepherd', 'a stonemason out of work', 'a pedlar', 'a midwife', 'a charcoal burner', 'a groom with no horse'],
+  3: ['a soldier going home', 'a carter', 'a ferry keeper', 'a shepherd', 'a stonemason out of work', 'a pedlar', 'a midwife', 'a charcoal burner', 'a groom with no horse'],
   2: ['a salt trader', 'a begging friar', 'a wool buyer', 'a drover', 'a horse dealer', 'a messenger between masters', 'a tinker', 'a pilgrim'],
   1: ['a minstrel', 'an old sergeant in his cups', 'a girl at the well', 'an old woman at her spinning', 'a sailor far from the sea', 'a teller of fortunes', 'a boy who heard it in the stables'],
 };

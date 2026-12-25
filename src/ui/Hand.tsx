@@ -140,9 +140,10 @@ export function Hand(p: { voice: Said | null; onGone: () => void; /** Says somet
   // what waits under a tab at the foot of the table: a scene in another place, one that was put away, or cards that were
   const back = p.wait || (p.talk && !talk ? { l: `${mate.name} is waiting`, go: () => setHushed('') } : null), tab = back && <button type="button" class="hand-tab wait" onClick={back.go}>{mate.guest ? <StrangerFace {...mate.guest} size={26} /> : <Face who={mate.who} size={26} />}<span>{back.l}</span></button>;
   if (!up && !v && !talk) return on || tab ? <div class="hand down noprint">{tab}{on && <button type="button" class="hand-tab" onClick={() => setPut({ ...put, [key]: true })}><Icon name="talk" flat size={15} /><span>{d!.ask}</span></button>}</div> : null;
-  // who speaks: a line that was said, the one beside the player, or whoever puts the question. Where it is nobody in particular, it is the one beside the player
-  const by = v || tells, stranger = by ? by.guest : d!.door && doorGuest(d!.door), whose = by ? by.who : stranger ? 0 : askerOf(ui, d!), nobody = !whose && !stranger, who = nobody ? mate.who : whose, guest = nobody ? mate.guest : stranger;
-  const c = g.chars[who], name = c ? c.name : guest ? guest.name || guest.trade[0].toUpperCase() + guest.trade.slice(1) : '', own = !by && !d!.theirs && !!c && d!.m?.unit === c.id && d!.m.key.startsWith('do'), text = by ? by.text : own ? 'What would you have me do this month?' : d!.ask;
+  // who speaks: a line that was said, the one beside the player, or whoever puts the question. Where it is nobody in particular, or the player's own person, it is the one beside the player
+  const by = v || tells, stranger = by ? by.guest : d!.door && doorGuest(d!.door), asks = by ? by.who : stranger ? 0 : askerOf(ui, d!), self = !by && !d!.theirs && !!g.chars[asks]?.main && d!.m?.unit === asks && d!.m.key.startsWith('do');
+  const whose = self ? 0 : asks, nobody = !whose && !stranger, who = nobody ? mate.who : whose, guest = nobody ? mate.guest : stranger;
+  const c = g.chars[who], name = c ? c.name : guest ? guest.name || guest.trade[0].toUpperCase() + guest.trade.slice(1) : '', own = !by && !d!.theirs && !!c && d!.m?.unit === c.id && d!.m.key.startsWith('do'), text = by ? by.text : self ? `And you${role.address ? `, ${role.address}` : ''}? What do you do yourself this month?` : own ? 'What would you have me do this month?' : d!.ask;
   // whoever fills the stage is not drawn a second time beside the cards
   const there = (ui.scene.k === 'char' && ui.scene.id === who) || (ui.scene.k === 'door' && !ui.recap && !!guest && !!d?.door && !v) || (ui.scene.k === 'stage' && !ui.recap && !!who && !!ui.scene.cast?.includes(who));
   return (

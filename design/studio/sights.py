@@ -139,9 +139,12 @@ def rain(im, n, seed, k=.25, L=.05, lean=.18, col=(.7, .76, .85)):
     return mx(im, C(*col), (o * k)[..., None])
 def rays(im, x, y, a0, a1, col, k, seed=3, n=11):
     H, W = im.shape[:2]; yy, xx = np.mgrid[:H, :W].astype(np.float32); a = np.degrees(np.arctan2(yy - y * H, xx - x * W)); d = np.hypot(xx - x * W, yy - y * H) / H; r = np.random.default_rng(seed); q = np.interp(a, np.linspace(a0, a1, n), np.r_[0, .45 + .55 * r.random(n - 2), 0], left=0, right=0).astype(np.float32); return im + C(*col) * (brush.sm(q, 5) * np.exp(-d * 1.1) * k)[..., None]
+def golden(x):
+    """Clean yellow turns to gold, so that a flame is still fire when the picture is dimmed behind somebody. White stays white."""
+    b, g, r = x[..., 0], x[..., 1], x[..., 2]; o = x.copy(); o[..., 1] = g - np.maximum(0, g - r * (.8 + .2 * b / np.maximum(r, 1e-3))) * st(.72, .92, r); return o
 def grade(im, g=.8, sat=1.15, con=.25, tint=None, vig=.35):
     x = np.clip(im, 0, 1) ** g; l = (x @ C(.11, .59, .3))[..., None]; x = np.clip(l + (x - l) * sat, 0, 1); x += (x * x * (3 - 2 * x) - x) * con; H, W = x.shape[:2]; yy, xx = np.mgrid[:H, :W].astype(np.float32); d = np.hypot((xx / W - .5) * 1.1, yy / H - .5); x *= (1 - vig * st(.35, .85, d))[..., None]
-    return np.clip(x if tint is None else x * C(*tint), 0, 1)
+    return golden(np.clip(x if tint is None else x * C(*tint), 0, 1))
 bgr = lambda c: tuple(c[::-1])
 
 # ---------------------------------------------------------------- the sights
