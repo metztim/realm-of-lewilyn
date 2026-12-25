@@ -183,7 +183,9 @@ function section(r: Report, id: string): Section {
 export const humans = (g: Game) => g.pos.filter(p => p.kind === 'player');
 export function sayE(g: Game, pos: number, sec: string, e: Entry) {
   const r = g.cur?.[pos]; if (!r) return;
-  section(r, sec).entries.push(e);
+  const n = section(r, sec).entries.push(e);
+  // what is told of somebody right after they have thrown is what came of the throw
+  const thrown = sec === 'chars' && e.k === 'p' && e.ref ? r.rolls?.[r.rolls.length - 1] : undefined; if (thrown && thrown.line === undefined && e.k === 'p' && e.ref === `C${thrown.ref}`) thrown.line = n - 1;
 }
 export function say(g: Game, pos: number, sec: string, t: string, tone?: 'good' | 'bad' | 'info', ref?: string) {
   sayE(g, pos, sec, { k: 'p', t, tone, ref });

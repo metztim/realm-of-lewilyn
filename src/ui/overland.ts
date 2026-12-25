@@ -100,7 +100,7 @@ export function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: 
   }
   c.font = font;
 
-  const playing = playT !== null && ui.playing ? ui.playing.evs : null;
+  const tale = ui.onChart, run = ui.playing || tale, playing = playT !== null && run ? run.evs : null, walked = new Set((playing || []).filter(e => e.k === 'march').map(e => (e as Extract<Ev, { k: 'march' }>).name));
   if (!playing) {
     // the force under command: how far it can go this month, a ring about it, and the route being dragged out
     const af = aim ? g.forces[aim.fid] : undefined;
@@ -151,12 +151,12 @@ export function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: 
   // beasts in their lairs, and hosts in the field, each on its base; the near ones stand before the far ones
   interface Standing { id: number; x: number; y: number; m: Mini; n: number; stale: boolean; own: boolean }
   const standing: Standing[] = sites.filter(h => h.lair && h.beast && !/^(drake|wyvern)$/.test(h.beast)).map(h => ({ id: -1, x: h.x, y: h.y, m: { n: h.beast!, count: h.beast === 'giant' ? 1 : Math.min(3, Math.max(1, h.size || 1)), cloth: '#4a3b33', side: 'foe' }, n: 0, stale: h.stale, own: false }));
-  if (!playing) {
-    for (const [id, sn] of Object.entries(P.seen) as [string, Seen][]) if (sn.type === 'field') {
+  if (!playing || tale) {
+    for (const [id, sn] of Object.entries(P.seen) as [string, Seen][]) if (sn.type === 'field' && !walked.has(sn.name)) {
       const F = g.pos[sn.pos], n = sn.size || 0, side = hostile(g, P.id, sn.pos) ? 'foe' : friendly(g, P.id, sn.pos) ? 'ally' : 'free';
       standing.push({ id: +id, x: sn.x, y: sn.y, m: { n: F?.faction === 5 ? 'raiders' : sn.kind === 'Party' ? 'swordsmen' : 'spearmen', count: sn.kind === 'Party' ? 1 : manyOf(n), cloth: facColor(g, sn.pos), side, flag: n > 0 }, n, stale: sn.turn < g.turn - 1, own: false });
     }
-    for (const f of ownForces(g, P.id)) if (f.type === 'field') { const n = soldiers(f); standing.push({ id: f.id, x: f.x, y: f.y, m: { n: figureFor(g, f), count: manyOf(n), cloth: facColor(g, P.id), side: 'own', flag: true }, n, stale: false, own: true }); }
+    for (const f of ownForces(g, P.id)) if (f.type === 'field' && !walked.has(f.name)) { const n = soldiers(f); standing.push({ id: f.id, x: f.x, y: f.y, m: { n: figureFor(g, f), count: manyOf(n), cloth: facColor(g, P.id), side: 'own', flag: true }, n, stale: false, own: true }); }
   }
   // hosts in one province share it: they draw up side by side below the place, and stand smaller the more of them there are
   const minis: (Standing & { q: number[]; r: number })[] = [], share = new Map<number, Standing[]>(), towns = new Set(sites.filter(h => !h.lair).map(h => h.y * g.w + h.x));
@@ -218,7 +218,7 @@ export function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: 
     const q = at(p.x, p.y, 0.03); if (q[2] <= 0) continue;
     const F = m.own ? mine.find(x => x.name === m.name) : undefined, r = clampN(11, 26, R.unit(q[2]) * 0.46), hop = f < 1 ? Math.abs(Math.sin(playT! / 120)) * r * 0.12 : 0;
     if (!setMini(c, { n: F ? figureFor(g, F) : 'spearmen', count: F ? manyOf(soldiers(F)) : 3, cloth: m.own ? facColor(g, P.id) : '#6b5a48', side: m.own ? 'own' : 'free', flag: true }, q[0], q[1] - hop, r, dpr)) { c.beginPath(); c.fillStyle = SKIN; c.arc(q[0], q[1] - 6, 6, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); }
-    if (s >= 20 && f < 1) { // the marcher's name, unless another name already stands there
+    if (s >= 20 && (f < 1 || tale)) { // the marcher's name, unless another name already stands there
       c.font = font; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
       const ty = q[1] - r * 2.7, tw = c.measureText(m.name).width / 2 + 4, b = [q[0] - tw, ty - fs, q[0] + tw, ty + 4];
       if (room(b)) { taken.push(b); c.lineWidth = 3.5; c.strokeStyle = halo; c.strokeText(m.name, q[0], ty); c.fillStyle = plain; c.fillText(m.name, q[0], ty); }

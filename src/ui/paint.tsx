@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import type { Character, Game } from '../engine';
+import type { Character, Game, Race } from '../engine';
 import { glyphFor } from './art';
 
 // The painted people of the game, and the rooms they stand in. Every picture is made ahead of time
@@ -19,8 +19,10 @@ export const clothOf = (faction: number) => CLOTH[faction] || CLOTH[0];
 const HERS: Record<string, RegExp> = { marchfolk: /(wyn|da|lin|ne|ra|ys)$/, durn: /(da|la|ka)$/, sylren: /(el|wen|ith|ien|ah)$/, tidekin: /(ra|le|ta)$/, orrok: /(th|g)$/ };
 function sum(s: string): number { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
 /** Which portrait is this person's, and whether they look the other way. */
-function likeness(c: Character): { key: string; flip: boolean } {
-  const race = HERS[c.race] ? c.race : 'marchfolk', h = sum(c.name + c.id), kind = glyphFor(c), sex = HERS[race].test(c.name.split(' ')[0].toLowerCase()) ? 'f' : 'm';
+const likeness = (c: Character) => portrait(c.race, glyphFor(c), c.name, c.name + c.id);
+function portrait(of: Race, kind: string, name: string, salt: string): { key: string; flip: boolean } {
+  // whoever gives no name is one or the other by the throw of the same dice
+  const race = HERS[of] ? of : 'marchfolk', h = sum(salt), sex = (name ? HERS[race].test(name.split(' ')[0].toLowerCase()) : /girl|midwife|woman/.test(salt) || (!/ man|boy|friar|sergeant|groom/.test(salt) && (h >>> 7) % 2)) ? 'f' : 'm';
   const key = [`${race}-${kind}-${sex}${h % 2}`, `${race}-${kind}-${sex}0`, `marchfolk-${kind}-${sex}${h % 2}`, `marchfolk-${kind}-${sex}0`].find(k => PEOPLE[k]) || 'marchfolk-sword-m0';
   return { key, flip: (h >>> 4) % 2 === 1 };
 }
@@ -32,6 +34,18 @@ const dyed = (src: string, mask: string, alt: string) => <><img src={src} alt={a
 export function Likeness(p: { c: Character; g: Game }) {
   const { c, g } = p, { key, flip } = likeness(c);
   return <span class={`likeness ${flip ? 'flip' : ''} ${c.state !== 'ok' ? 'captive' : ''}`} style={`--cloth:${clothOf(g.pos[c.pos]?.faction ?? 0)}`}>{dyed(PEOPLE[key], PEOPLE[key + '-m'], `${c.name}, ${c.role}`)}</span>;
+}
+
+/** What a stranger's trade looks like: which of the painted trades of the game it comes nearest to. */
+const TRADES: [RegExp, string][] = [
+  [/soldier|guard|watch|sentry|sergeant|knight/, 'sword'], [/friar|pilgrim|priest/, 'sun'], [/singer|minstrel|envoy|mapmaker|clerk|messenger|physician|pedlar|boy/, 'quill'], [/mage|fortunes|hermit/, 'staff'],
+  [/mason|cooper|smith|miller|tinker|farmer|burner|groom|carter/, 'hammer'], [/shepherd|drover|hunter/, 'bow'], [/ferryman|gravedigger|rope|sailor|thief|midwife|girl|woman/, 'dagger'], [/trader|dealer|buyer|merchant/, 'coin'],
+];
+export interface Stranger { name: string; race: Race; trade: string }
+/** Somebody of no house, painted to the waist in undyed cloth: a traveller with news, or whoever is at the door. */
+export function StrangerLikeness(p: Stranger) {
+  const { key, flip } = portrait(p.race, TRADES.find(([re]) => re.test(p.trade))?.[1] || 'coin', p.name, p.name + p.trade);
+  return <span class={`likeness ${flip ? 'flip' : ''}`} style={`--cloth:${CLOTH[0]}`}>{dyed(PEOPLE[key], PEOPLE[key + '-m'], p.trade)}</span>;
 }
 
 /** A face in a round frame, for wherever a person is named. */

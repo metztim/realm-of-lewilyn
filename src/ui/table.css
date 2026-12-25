@@ -227,14 +227,10 @@
 .made .made-item { gap: 5px; color: var(--soft); }
 .made .made-item b { display: block; text-box: trim-both cap alphabetic; font: 700 14px/1 var(--sans); color: var(--good); }
 .ledger-story { margin: 0; font: 400 16.5px/1.5 var(--serif); color: var(--body2); }
-.cries h2 { font: 600 34px/1.05 var(--display); color: var(--bright); }
 .scene > .backdrop { position: absolute; inset: 0; }
 .scene > .backdrop::after { content: ''; position: absolute; inset: 0; background: rgba(14, 11, 9, .34); }
 .recap-scene > .backdrop ~ .scene-stage { background: none; }
-.recap .ledger-in { padding: 18px 20px; }
 .recap .ledger-in > .flow { padding: 0; background: none; border: 0; box-shadow: none; }
-.recap .cries h2 { color: #fff; text-shadow: 0 2px 10px rgba(0, 0, 0, .7); }
-.recap .cries > .signs { justify-self: start; padding: 12px 14px; }
 .folk-also { grid-column: 1 / -1; padding: 14px 16px; }
 
 /* ---------- everyone, and what they do ---------- */
@@ -372,9 +368,8 @@ aside.seal-sheet { left: 50%; top: calc(var(--in-t) + 20px); max-height: calc(10
 
 /* ---------- a battle in half a window ---------- */
 .scene.battle .scene-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.scene.battle .scene-bar { max-width: calc(100% - var(--in-l) - 190px); }
 .ticker-text span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* ---------- vellum: whatever is written on lies on the table as a leaf with an inked edge ---------- */
-.plaque, .caption, aside.sheet, .cmdbar, .inhand, .dialog, .prov, .play, .ticker, .folkcard, .folk-card, .recap .ledger-in, .recap .cries > .signs, .folk-also, .cry, .toast, .panel.books { border: 1px solid var(--came2); background: var(--vellum); box-shadow: var(--float-shadow); }
+.plaque, .caption, aside.sheet, .cmdbar, .inhand, .dialog, .prov, .play, .ticker, .folkcard, .recap .ledger-in, .cries-foot .signs, .folk-also, .toast, .panel.books { border: 1px solid var(--came2); background: var(--vellum); box-shadow: var(--float-shadow); }
 .plaque, .caption, aside.sheet, .inhand, .dialog, .recap .ledger-in { border: 14px solid transparent; border-image: var(--inked) 20 / 14px; }

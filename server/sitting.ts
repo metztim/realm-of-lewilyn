@@ -1,4 +1,4 @@
-import { dateStr, defStr, forceStr, forecast, forcesAt, hostile, locAt, ownChars, ownForces, ownLocs, soldiers, stockWeight, capacity, JOBLIST, STATNAME, stat, type Game, type Order, type Outlook, type Position } from '../src/engine/index';
+import { atTheDoor, bearing, dateStr, defStr, dist, needOf, TALES, forceStr, forecast, forcesAt, hostile, locAt, ownChars, ownForces, ownLocs, soldiers, stockWeight, capacity, JOBLIST, STATNAME, stat, type Game, type Order, type Outlook, type Position, type Rumour } from '../src/engine/index';
 import { CHAPTERS, WAYS, isChapter, isWay, journalled, mendStrategy, type Chapter, type Place, type TablePlan, type Way } from '../src/net/table';
 import { COURSES, courseOf, coursesFor, goalsOf, wouldAdd, type Matter, type Plan } from '../src/ui/advisors';
 import { agendaOf, choiceId, chapterOf, fillIn, findChoice, marksFor, openIn, mattersIn, questionOf, takePlan } from '../src/ui/matters';
@@ -46,6 +46,18 @@ function strategyOf(a: Aide, g: Game, P: Position) {
 const tidy = (row: Record<string, string | number>) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, typeof v === 'string' ? plain(v) : v]));
 const troubles = (o: Outlook) => warningsOf(o).map(w => w.text);
 
+const SURE = ['', 'talk of the road, from nobody who was there', 'second hand', 'from one who was there'];
+/** Word of a far place, as it was told. It may be old, misplaced, or untrue, and nothing here says which. */
+export const wordOf = (g: Game, P: Position, r: Rumour) => { const h = g.forces[P.home]; return { rumour: r.id, about: TALES[r.k].title, words: r.t, told_by: r.by, how_sure: SURE[r.trust], months_old: r.ago, lies: h ? `${bearing(g, P, r.x, r.y)}, about ${dist(h.x, h.y, r.x, r.y)} provinces` : 'far off', somewhere_within: `${r.r} provinces of ${r.x},${r.y}`, ...(r.voices > 1 ? { heard_from: `${r.voices} people` } : {}), ...(r.state ? { settled: r.state === 'true' ? 'it proved true' : 'it was never so' } : {}) }; };
+/** Whoever is waiting for an answer this month, and what each answer asks of the die or the purse. */
+export function doorOf(g: Game, P: Position) {
+  const D = atTheDoor(g, P); if (!D) return undefined; const given = P.orders.find(o => o.code === 'B21');
+  return {
+    title: D.title, who: `${D.name}, ${D.folk}`, where: D.at === 'hall' ? 'at the door' : 'on the road', scene: D.t,
+    answers: D.answers.map(a => ({ answer: a.i, say: a.l, ...(a.who ? { done_by: `${a.who.name} (C${a.who.id})` } : {}), ...(a.odds != null ? { needs: `${needOf(a.odds)} or better on a d20`, chance: `${a.odds}%` } : { needs: 'nothing: it simply happens' }), ...(a.cost ? { costs: a.cost } : {}), ...(a.dear ? { cannot_afford: true } : {}) })),
+    given: given ? D.answers[Number(given.p.answer)]?.l : 'no answer yet', to_answer: 'Order B21 with who 0 and p {answer: n}, by decide. Tell the scene as a scene, and never say what an answer would bring: nobody knows.',
+  };
+}
 /** Where last month's change in the chest came from. */
 const purse = (s: { income: number | null; pay: number; made: { name: string; n: number }[] }) => {
   const other = s.income == null ? 0 : s.income - s.made.reduce((n, x) => n + x.n, 0) + s.pay;
@@ -64,10 +76,13 @@ function chapterFacts(a: Aide, ch: Chapter): Record<string, unknown> {
         ...(s.k === 'battle' ? { sides: s.fight.names, began: s.fight.n0, left: s.fight.left, end: s.fight.end } : {}),
         ...('row' in s ? { now: tidy(s.row), before: s.prev && tidy(Object.fromEntries(Object.entries(s.prev).filter(([k, v]) => s.row[k] !== v))) } : {}),
         ...(s.k === 'people' ? { folk: s.folk.filter(f => f.lines.length).map(f => f.lines.map(l => l.t).join(' ')) } : {}),
+        ...(s.k === 'word' ? { word: P.rumours?.filter(x => x.id === s.id).map(x => wordOf(g, P, x))[0] } : {}),
+        ...(s.k === 'people' && r.rolls?.length ? { dice: r.rolls.map(x => `${x.who}, to ${x.what}: needed ${x.need}, threw ${x.d}`) } : {}),
         ...(s.k === 'news' ? { cries: s.cries.slice(0, 8).map(l => l.t) } : {}),
         ...(s.k === 'watch' ? { seen: s.rows.map(tidy) } : {}),
         ...('lines' in s && s.lines.length ? { lines: s.lines.slice(0, 6).map(l => `${l.tone === 'bad' ? '(bad) ' : l.tone === 'good' ? '(good) ' : ''}${l.t}`) } : {}),
       })),
+      waiting_for_an_answer: doorOf(g, P),
       to_show_one: 'show {what: "past", stop: n}. The screen draws the numbers; you say what they mean.',
     };
   }

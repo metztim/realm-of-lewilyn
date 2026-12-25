@@ -7,6 +7,7 @@ import { Icon } from './Act';
 import { standing } from './matters';
 import { courseOf } from './advisors';
 import { useRecap } from './Recap';
+import { doorName, waiting } from './Afar';
 
 // The order of the month along the beam at the foot of the table: six coins on a brass track, from the outside in, with
 // what is still open at each. Each kind of house has its own names for them.
@@ -20,10 +21,10 @@ export function Agenda(p: { onWays: () => void }) {
   const holds = ownForces(g, P.id).filter(f => f.type === 'location'), list = chaptersFor(way, ui.role, holds.length > 0), chapter = ui.recap ? 'past' : ui.chapter, at = list.findIndex(c => c.id === chapter), next = list[at + 1], free = way === 'free';
   // within a stop that has several places, the way on leads through them first
   const here = ui.scene.k === 'city' ? holds.findIndex(f => f.id === (ui.scene as { id: number }).id) : -1;
-  const dots = ui.recap ? rec.slides.map((s, k) => ({ key: s.key, title: s.title, tone: s.tone === 'bad' ? 'bad' : k < rec.i ? 'done' : '', on: k === rec.i, go: () => ui.tour(rec.rep, k) }))
+  const D = ui.recap && rec.latest ? waiting(ui) : null, dots = ui.recap ? rec.slides.map((s, k) => ({ key: s.key, title: s.title, tone: s.tone === 'bad' ? 'bad' : k < rec.i ? 'done' : '', on: k === rec.i, go: () => ui.tour(rec.rep, k) }))
     : ui.chapter === 'land' && holds.length > 1 ? holds.map((f, k) => ({ key: `h${f.id}`, title: f.name, tone: ui.ms.some(m => m.unit === f.id && !m.settled && m.options[0]?.score >= 5) ? 'todo' : 'done', on: k === here, go: () => ui.open({ k: 'city', id: f.id }) })) : [];
   const k = dots.findIndex(d => d.on), on = dots[k + 1];
-  const forward = ui.recap && on ? { label: on.title, go: on.go } : ui.recap && !rec.latest ? { label: 'Back', go: () => { ui.tour(null); ui.setTab('report'); } } : ui.chapter === 'land' && k >= 0 && on ? { label: on.title, go: on.go } : next ? { label: next.name, go: () => ui.turnTo(next.id) } : null;
+  const forward = ui.recap && on ? { label: on.title, go: on.go } : D ? { label: doorName(D), go: () => ui.open({ k: 'door' }) } : ui.recap && !rec.latest ? { label: 'Back', go: () => { ui.tour(null); ui.setTab('report'); } } : ui.chapter === 'land' && k >= 0 && on ? { label: on.title, go: on.go } : next ? { label: next.name, go: () => ui.turnTo(next.id) } : null;
   const w = WAYS.find(x => x.id === way);
   return (
     <nav class="agenda beam noprint" aria-label="The month in order">

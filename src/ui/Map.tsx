@@ -272,7 +272,7 @@ function draw(c: CanvasRenderingContext2D, W: number, H: number, v: View, ui: UI
     c.font = `${l.bold ? '600 ' : ''}${Math.round(Math.min(13, s * 0.36))}px "Texturina", Georgia, serif`;
     c.lineWidth = 3; c.strokeStyle = 'rgba(252,253,253,0.9)'; c.strokeText(l.t, l.x, l.y - 2); c.fillStyle = INK; c.fillText(l.t, l.x, l.y - 2);
   }
-  if (playT !== null && ui.playing) { drawPlay(c, v, ui, ui.playing.evs, playT); return; }
+  const run = ui.playing || ui.onChart; if (playT !== null && run) { drawPlay(c, v, ui, run.evs, playT); return; }
   // the force under command: how far it can go this month, and the route being dragged out
   const af = aim ? g.forces[aim.fid] : undefined;
   if (aim && af) {
@@ -393,9 +393,10 @@ function FlatMap(p: MapProps) {
 
   // the playback: frame the month, then let it run
   useEffect(() => {
-    const pl = ui.playing; if (!pl) { playT.current = null; setCaption(''); return; }
+    const pl = ui.playing || ui.onChart, stays = !ui.playing; if (!pl) { playT.current = null; setCaption(''); return; }
     const xs: number[] = [], ys: number[] = [];
     for (const e of pl.evs) { if (e.k === 'march') for (const q of e.pts) { xs.push(q[0]); ys.push(q[1]); } else { xs.push(e.x); ys.push(e.y); } }
+    if (stays) for (const q of ui.onChart!.at) { xs.push(q[0]); ys.push(q[1]); }
     if (xs.length) {
       const v = view.current, { w, h } = size.current, ax = Math.min(...xs) - 2, bx = Math.max(...xs) + 3, ay = Math.min(...ys) - 2, by = Math.max(...ys) + 3;
       v.s = Math.max(14, Math.min(44, Math.min(w / (bx - ax), h / (by - ay))));
@@ -409,13 +410,13 @@ function FlatMap(p: MapProps) {
       if (cap !== last) { last = cap; setCaption(cap); }
       paint();
       const bar = wrap.current?.querySelector('.play-bar span') as HTMLElement | null; if (bar) bar.style.width = `${Math.min(100, (t / len) * 100)}%`;
-      if (t < len) raf = requestAnimationFrame(step); else ui.stopPlay();
+      if (t < len) raf = requestAnimationFrame(step); else if (!stays) ui.stopPlay();
     };
     raf = requestAnimationFrame(step);
     // a hidden window gets no frames: finish quietly instead of hanging
-    const bail = setTimeout(() => ui.stopPlay(), len + 4000);
+    const bail = stays ? 0 : setTimeout(() => ui.stopPlay(), len + 4000);
     return () => { cancelAnimationFrame(raf); clearTimeout(bail); playT.current = null; };
-  }, [ui.playing?.n]);
+  }, [ui.playing?.n, ui.onChart?.n]);
 
   const cellAt = (e: { clientX: number; clientY: number }): [number, number] | null => {
     const r = canvas.current!.getBoundingClientRect(), v = view.current;
@@ -518,7 +519,7 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
   const relief = useRef<Relief | null>(null), cam = useRef<Camera>({ x: g.w / 2, z: g.h / 2, s: 34, yaw: 0 }), hits = useRef<Hit[]>([]);
   /** A flight of the eye from one view to another, and whether the sheet has been inked yet. */
   const flight = useRef<{ from: Camera; to: Camera; t0: number; ms: number } | null>(null), inked = useRef('');
-  const dirty = useRef(true), playT = useRef<number | null>(null);
+  const dirty = useRef(true), playT = useRef<number | null>(null), rolling = useRef(false);
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [caption, setCaption] = useState('');
   const [turned, setTurned] = useState(false);
@@ -573,7 +574,7 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     let breath = -1e9;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      const goal = isDark() ? 1 : 0, fl = flight.current, moved = dirty.current || night !== goal || playT.current !== null || !!fl;
+      const goal = isDark() ? 1 : 0, fl = flight.current, moved = dirty.current || night !== goal || rolling.current || !!fl;
       if (moved) stir = now;
       // anything the player does is drawn at once; the sea and the clouds move at an easy pace while the player is
       // at the map, and slow to a few frames a second once it has been left alone, so an open tab does not keep the
@@ -581,9 +582,9 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
       const awake = now - stir < AWAKE_MS, ground = moved || (!still.matches && now - last >= (awake ? 40 : 250)), stirs = ground || (!still.matches && now - breath >= (now - stir < 60000 ? 90 : 250));
       if (!stirs) return;
       const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
-      // a city, a host, a person or the month's tour covers the map, which is only hidden beneath it: draw nothing
+      // a city, a host, a person or the month's tale covers the map, which is only hidden beneath it: draw nothing
       const { ui: u, hover: hv, world: wd, aim: am, season: sn } = live.current;
-      if (u.scene.k !== 'map' || u.recap) return;
+      if ((u.scene.k !== 'map' || u.recap) && !u.onChart) return;
       if (fl) { const t = Math.min(1, Math.max(0, (now - fl.t0) / fl.ms)), e = t * t * t * (t * (t * 6 - 15) + 10), c = cam.current, k = Math.exp(Math.log(fl.from.s) + (Math.log(fl.to.s) - Math.log(fl.from.s)) * e), m = fl.from.s === fl.to.s ? e : (1 / fl.from.s - 1 / k) / (1 / fl.from.s - 1 / fl.to.s); c.s = k; c.x = fl.from.x + (fl.to.x - fl.from.x) * m; c.z = fl.from.z + (fl.to.z - fl.from.z) * m; if (t >= 1) flight.current = null; }
       // the lettering is drawn sharp; the relief, whose every pixel is costly, a little softer on a fine screen
       const dpr = Math.min(2, window.devicePixelRatio || 1), gdpr = Math.min(GL_DPR, dpr); let sized = false;
@@ -634,9 +635,10 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
 
   // the playback: frame the month, then let it run
   useEffect(() => {
-    const pl = ui.playing; if (!pl) { playT.current = null; setCaption(''); return; }
+    const pl = ui.playing || ui.onChart, stays = !ui.playing; if (!pl) { playT.current = null; setCaption(''); dirty.current = true; return; }
     const xs: number[] = [], ys: number[] = [];
     for (const e of pl.evs) { if (e.k === 'march') for (const q of e.pts) { xs.push(q[0]); ys.push(q[1]); } else { xs.push(e.x); ys.push(e.y); } }
+    if (stays) for (const q of ui.onChart!.at) { xs.push(q[0]); ys.push(q[1]); }
     if (xs.length && glc.current) {
       const [w, h] = open(), ax = Math.min(...xs) - 2, bx = Math.max(...xs) + 3, ay = Math.min(...ys) - 2, by = Math.max(...ys) + 3;
       fly(facing((ax + bx) / 2, (ay + by) / 2, clampN(14, 44, Math.min(w / (bx - ax), h / (by - ay)))), 600);
@@ -648,13 +650,14 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
       const i = Math.floor((t - lead) / BEAT_MS), cap = t < lead ? 'The march' : bs[Math.min(i, bs.length - 1)]?.t || '';
       if (cap !== last) { last = cap; setCaption(cap); }
       const bar = wrap.current?.querySelector('.play-bar span') as HTMLElement | null; if (bar) bar.style.width = `${Math.min(100, (t / len) * 100)}%`;
-      if (t < len) raf = requestAnimationFrame(step); else ui.stopPlay();
+      rolling.current = t < len; dirty.current = true;
+      if (t < len) raf = requestAnimationFrame(step); else if (!stays) ui.stopPlay();
     };
     raf = requestAnimationFrame(step);
     // a hidden window gets no frames: finish quietly instead of hanging
-    const bail = setTimeout(() => ui.stopPlay(), len + 4000);
-    return () => { cancelAnimationFrame(raf); clearTimeout(bail); playT.current = null; dirty.current = true; };
-  }, [ui.playing?.n]);
+    const bail = stays ? 0 : setTimeout(() => ui.stopPlay(), len + 4000);
+    return () => { cancelAnimationFrame(raf); clearTimeout(bail); playT.current = null; rolling.current = false; dirty.current = true; };
+  }, [ui.playing?.n, ui.onChart?.n]);
 
   const spotOf = (e: { clientX: number; clientY: number }): [number, number] => { const r = glc.current!.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const cellAt = (e: { clientX: number; clientY: number }): [number, number] | null => {

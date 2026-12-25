@@ -1,11 +1,11 @@
-import type { Entry, Ev, Game, Position, Report } from '../engine';
+import type { Entry, Ev, Game, Position, Report, Roll } from '../engine';
 import { fightsIn, type Fight } from './fights';
 
 // A month's report, sorted into stops for the tour: the purse, each battle, each force, each holding, the people,
-// what the watchers saw, and the tidings. Every number and line here is read from the report itself, so the tour
+// what the watchers saw, what travellers told of far places, and the tidings. Every number and line here is read from the report itself, so the tour
 // of an old month tells that month, not the present one.
 
-export interface Line { t: string; tone?: 'good' | 'bad' | 'info' }
+export interface Line { t: string; tone?: 'good' | 'bad' | 'info'; /** The throw of the die that decided it. */ roll?: Roll }
 export type Row = Record<string, string | number>;
 interface Base { key: string; title: string; kicker: string; tone?: 'good' | 'bad' | 'info' }
 export type Slide = Base & (
@@ -15,7 +15,8 @@ export type Slide = Base & (
   | { k: 'force'; id: number; row: Row; prev?: Row; lines: Line[]; march: number[][] | null; at: [number, number] | null; marks: Ev[]; fights: number[] }
   | { k: 'holding'; id: number; row: Row; prev?: Row; lines: Line[]; made: { what: string; n: number }[]; eaten: number; grew: number; work: { what: string; pct: number } | null; labour: number; at: [number, number] | null }
   | { k: 'people'; folk: { id: number; row: Row; lines: Line[] }[]; lines: Line[] }
-  | { k: 'watch'; rows: Row[]; marches: number[][][]; marks: Ev[] }
+  | { k: 'watch'; rows: Row[]; marches: Ev[]; marks: Ev[] }
+  | { k: 'word'; id: number }
   | { k: 'news'; cries: Line[]; standing: Row[] });
 
 /** A report's words without the clerks' marks: no "(F12)" after a name, no unseen mark before a province. */
@@ -46,6 +47,8 @@ function together(cries: Line[]): Line[] {
   return out;
 }
 
+/** How many travellers are heard out in one month. */
+const SHOWN = 3;
 /** The stops of the tour through one report. `prev` is the report before it, for what changed. */
 export function slidesOf(g: Game, P: Position, r: Report, prev?: Report): Slide[] {
   const out: Slide[] = [], ov = sec(r, 'overview'), ovPrev = sec(prev, 'overview');
@@ -93,19 +96,25 @@ export function slidesOf(g: Game, P: Position, r: Report, prev?: Report): Slide[
   }
   const strayHold = holdLines.filter(e => !used.has(e)).map(line);
 
-  // ---- the people of the house
+  // ---- the people of the house, and what the die had to say about it
+  const book = sec(r, 'chars'), thrown = new Map<Entry, Roll>(); for (const x of r.rolls || []) if (x.line !== undefined && book[x.line]) thrown.set(book[x.line], x);
+  const told = (e: Extract<Entry, { k: 'p' }>): Line => ({ ...line(e), roll: thrown.get(e) });
   const crows = table(ov, 'Character'), deedLines = paras(sec(r, 'deeds')).filter(e => e.tone);
-  const folk = crows.map(row => { const id = idIn(row.Character, 'C'), mine = [...charLines, ...deedLines].filter(e => e.ref === `C${id}` || e.t.includes(`(C${id})`)); mine.forEach(e => used.add(e)); return { id, row, lines: mine.map(line) }; });
+  const folk = crows.map(row => { const id = idIn(row.Character, 'C'), mine = [...charLines, ...deedLines].filter(e => e.ref === `C${id}` || e.t.includes(`(C${id})`)); mine.forEach(e => used.add(e)); return { id, row, lines: mine.map(told) }; });
   const strayChar = [...charLines, ...deedLines].filter(e => !used.has(e)).map(line);
   const peopleLines = [...strayChar, ...strayForce, ...strayHold];
   if (folk.some(x => x.lines.length) || peopleLines.length) out.push({ k: 'people', key: 'people', folk, lines: peopleLines, title: 'Your people', kicker: `What each of them did in ${month}`, tone: worst([...folk.flatMap(x => x.lines), ...peopleLines]) });
 
   // ---- what the watchers saw
   const seen = table(sec(r, 'sightings'), 'Force'), foreign = evs.filter(e => e.k === 'march' && !e.own) as Extract<Ev, { k: 'march' }>[];
-  if (seen.length || foreign.length) out.push({ k: 'watch', key: 'watch', rows: seen, marches: foreign.map(e => e.pts), marks: evs.filter(e => e.k !== 'march'), title: 'What the watchers saw', kicker: `${seen.length} foreign ${seen.length === 1 ? 'force' : 'forces'} in the field`, tone: seen.some(x => x.Standing === 'Hostile') ? 'bad' : 'info' });
+  if (seen.length || foreign.length) out.push({ k: 'watch', key: 'watch', rows: seen, marches: foreign, marks: evs.filter(e => e.k !== 'march'), title: 'What the watchers saw', kicker: `${seen.length} foreign ${seen.length === 1 ? 'force' : 'forces'} in the field`, tone: seen.some(x => x.Standing === 'Hostile') ? 'bad' : 'info' });
+
+  // ---- word from afar: the best of what was told this month stands on the stage, one tale at a time
+  const words = (P.rumours || []).filter(x => x.heard === (r.turn || 1)).sort((a, b) => b.trust - a.trust || b.id - a.id).slice(0, SHOWN);
+  for (const w of words) out.push({ k: 'word', key: `w${w.id}`, id: w.id, title: 'Word from afar', kicker: 'What a traveller told', tone: 'info' });
 
   // ---- tidings, contests, the reckoning
-  const cries = [...paras(sec(r, 'reckoning')), ...paras(sec(r, 'tidings')), ...paras(sec(r, 'contests'))].map(line);
+  const cries = [...paras(sec(r, 'reckoning')), ...paras(sec(r, 'tidings')).filter(e => !words.some(w => e.t.includes(w.t))), ...paras(sec(r, 'contests'))].map(line);
   if (cries.length) out.push({ k: 'news', key: 'news', cries: together(cries), standing: table(sec(r, 'council'), 'Faction'), title: 'Tidings', kicker: 'What the heralds cry', tone: cries.some(c => /^WAR\./.test(c.t)) ? 'bad' : 'info' });
   return out;
 }

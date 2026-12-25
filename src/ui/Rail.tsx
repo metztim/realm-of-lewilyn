@@ -1,8 +1,10 @@
-import { fmt, ownChars, ownForces, soldiers } from '../engine';
+import { atTheDoor, fmt, ownChars, ownForces, soldiers } from '../engine';
 import { useUI } from './ctx';
 import { Face, roomUrl } from './paint';
 import { Medal } from './Medal';
 import { ART } from './pictures';
+import { doorArt } from './Afar';
+import { sightUrl } from './word';
 import { actsOf, alarms, marchOf, milOf, plannedActs } from './counsel';
 
 // The roster: everything the house has, down the left edge as painted roundels, like the party in an old game. One click
@@ -19,11 +21,15 @@ export function Rail() {
     if (ui.focus === id && scene.k === 'map') { ui.open({ k: 'army', id }); return; }
     ui.setFocus(id); ui.open({ k: 'map' }); ui.select(f.x, f.y, true);
   };
+  // the newest word from afar, and whoever is waiting for an answer
+  const word = [...(P.rumours || [])].sort((a, b) => b.heard - a.heard || b.id - a.id)[0], fresh = (P.rumours || []).filter(r => r.heard === g.turn - 1).length, D = atTheDoor(g, P), answered = P.orders.some(o => o.code === 'B21');
   const first = (s: string) => s.replace(/^The /, '').split(' ')[0], pic = (u: string) => <span class="medal" style={`--pic:url(${u})`} />;
   return (
     <nav class="rail noprint" aria-label="Your house">
       <button type="button" class={`rail-item ${scene.k === 'map' && !ui.recap ? 'on' : ''}`} onClick={go(() => { ui.setFocus(null); ui.open({ k: 'map' }); })} title="The chart of the realm">{pic(ART['still-survey'])}<b>Chart</b></button>
       <button type="button" class={`rail-item ${scene.k === 'people' ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'people' }))} title="Everyone, and what they do this month">{pic(roomUrl(ui.role.room))}<b>Everyone</b></button>
+      {word && <button type="button" class={`rail-item ${ui.word != null ? 'on' : ''}`} onClick={go(() => ui.hear(word.id))} title="What travellers have told of far places">{pic(sightUrl(word) || '')}<b>Word</b>{fresh > 0 && <span class="mark idle" />}</button>}
+      {D && <button type="button" class={`rail-item ${scene.k === 'door' && !ui.recap ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'door' }))} title={D.title}>{pic(doorArt(D))}<b>{D.at === 'hall' ? 'Door' : 'Road'}</b>{!answered && !ui.locked && <span class="mark bad" />}</button>}
       <span class="rail-rule" />
       {locs.map(f => (
         <button type="button" key={f.id} class={`rail-item ${at('city', f.id) ? 'on' : ''}`} onClick={go(() => ui.open({ k: 'city', id: f.id }))} title={bad.get(f.id) || `${f.name}, ${fmt(f.loc!.pop)} people`}>

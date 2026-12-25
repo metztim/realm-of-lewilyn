@@ -26,5 +26,7 @@ export function cardArt(g: Game, o: Order | undefined): string {
   if (o.code === 'M4') { const t = g.forces[+o.p.target]; return url(t?.lair?.ruin ? 'sight-ruin' : t?.lair && /drake|wyvern/i.test(t.lair.monster || '') ? 'sight-drake' : 'sight-barrow'); }
   return url(OF[o.code] || 'letter');
 }
+/** The picture for an answer given at the door: the skill it leans on, or what it costs. */
+export const answerArt = (a: { by?: string; cost?: { crowns?: number; food?: number } }): string => url(a.by ? STUDY[a.by] || 'parley' : a.cost?.food ? 'forage' : a.cost?.crowns ? 'purse' : 'hearth');
 /** The picture for a whole plan: that of the order it is named for, the last and weightiest. */
 export const planArt = (g: Game, orders: Order[]) => cardArt(g, [...orders].reverse().find(o => /^[MCE]/.test(o.code)) || orders[orders.length - 1]);

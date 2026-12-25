@@ -143,7 +143,7 @@ export interface Rumour {
 /** A chance meeting: who is at the door, and which of the house's people stands nearest. */
 export interface Meeting { k: string; turn: number; who: number; at: number; name: string; race: Race; n: number }
 /** One throw of the twenty-sided die for one of the house's people, kept so the table can roll it again. */
-export interface Roll { who: string; ref: number; what: string; need: number; d: number; ok: boolean; x: number; y: number }
+export interface Roll { who: string; ref: number; what: string; need: number; d: number; ok: boolean; x: number; y: number; /** Which line of the report on the house's characters tells what came of it. */ line?: number }
 
 export interface Faction { id: number; name: string; short: string; color: string; race: Race; blurb: string }
 

@@ -26,6 +26,7 @@ import { CouncilTab } from './Council';
 import { CityScene } from './City';
 import { ArmyScene } from './Army';
 import { CharScene, HouseScene } from './Court';
+import { DoorScene, WordCard } from './Afar';
 import { PeopleScene } from './People';
 import { BattleScene } from './Battle';
 import { RecapScene } from './Recap';
@@ -39,11 +40,12 @@ import './game.css';
 import './table.css';
 import './paint.css';
 import './party.css';
+import './tale.css';
 
 // ------------------------------------------------------------------ the desk
 
 /** Where the desk's eye rests, in the words the table uses. */
-const eyeOf = (s: Scene, past: boolean): { what: string; id: number } => (past ? { what: 'past', id: 0 } : { what: ({ map: 'map', city: 'holding', army: 'force', char: 'character', people: 'people', house: 'house', battle: 'battle' } as const)[s.k], id: 'id' in s ? s.id : 0 });
+const eyeOf = (s: Scene, past: boolean): { what: string; id: number } => (past || s.k === 'door' ? { what: 'past', id: 0 } : { what: ({ map: 'map', city: 'holding', army: 'force', char: 'character', people: 'people', house: 'house', battle: 'battle' } as const)[s.k], id: 'id' in s ? s.id : 0 });
 /** The month in which the player last chose how to play, so that each month asks once. Kept for this browser. */
 const began = { key: (g: Game) => `lewilyn-began:${g.name}:${g.player}`, get(g: Game) { try { return +(localStorage.getItem(began.key(g)) || -1) >= g.turn; } catch { return true; } }, set(g: Game) { try { localStorage.setItem(began.key(g), String(g.turn)); } catch { /* no storage here */ } } };
 
@@ -66,7 +68,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   const [ended, setEnded] = useState(false);
   const [guide, setGuide] = useState(() => !howToSeen.get());
   const closeGuide = () => { howToSeen.set(); setGuide(false); };
-  const [playing, setPlaying] = useState<{ evs: Ev[]; n: number } | null>(null);
+  const [playing, setPlaying] = useState<{ evs: Ev[]; n: number } | null>(null), [onChart, setOnChart] = useState<UI['onChart']>(null);
   const locked = g.sealed || !!g.over || (!!net && !P.alive);
   // what the player has told the council, and what the council makes of the month
   const plan = useMemo(() => ({ course: strategy.course, goals: strategy.goals }), [strategy.course, strategy.goals.join()]);
@@ -87,10 +89,11 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     const setPick = (k: Pick | null) => { if (k) setScene({ k: 'map' }); setPickRaw(k); };
     const look = (x: number, y: number) => setCenter({ x, y, n: Date.now() });
     return {
-      g, P, ver, role, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, act, say, setPick,
+      g, P, ver, role, sel, center, tab, draft, editing, pick, locked, net, playing, onChart, scene, focus, act, say, setPick,
       plan, ms, seats, ahead, recap, link, chapter, ghost, person, setPerson, seal: () => ui.turnTo('seal'),
       setGhost: os => setGhostRaw(old => (old.length || os.length ? os : old)),
-      speak: (who, text) => setVoice(text ? { who, text, n: Date.now() } : null),
+      speak: (who, text, guest) => setVoice(text ? { who, text, n: Date.now(), guest } : null),
+      showOnChart: (evs, at = []) => setOnChart(evs && { evs, at, n: Date.now() }),
       tour: (rep, i = 0) => { if (rep == null) { setRecap(null); return; } clear(); setRecap({ rep, i }); },
       setPlan: v => link.tell({ strategy: { course: v.course, goals: v.goals } }),
       turnTo: ch => {
@@ -133,7 +136,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         say(`Taken back: ${SPECS[o.code]?.name.toLowerCase() || 'the order'}.`, () => act(g => { const list = g.pos[g.player].orders; if (!list.some(x => x.uid === o.uid)) list.splice(Math.min(i, list.length), 0, o); }));
       },
     };
-  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, plan, ms, seats, ahead, recap, link, ghost, person, word]);
+  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, onChart, scene, focus, plan, ms, seats, ahead, recap, link, ghost, person, word]);
 
   // ---------- the table: what the assistant lays on it, this desk shows
   const shownKey = p.table ? `lewilyn-shown:${net ? net.seat.id : g.name}` : '', shown = useRef(-1);
@@ -247,7 +250,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     <UICtx.Provider value={ui}>
       <div class="app">
         <TopBar now={now} onGuide={() => setGuide(true)} onClose={() => { if (net) net.changed(0); p.onClose(); }} />
-        <main class={`main ${scene.k !== 'map' || recap ? 'in-scene' : ''}`}>
+        <main class={`main ${(scene.k !== 'map' || recap) && !onChart ? 'in-scene' : ''}`}>
           <Rail />
           <div class="board">
             <div class="board-in">
@@ -257,13 +260,15 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
                   <CommandBar />
                 </div>
               </div>
-              {scene.k === 'city' && <CityScene id={scene.id} part={scene.part} />}
-              {scene.k === 'army' && <ArmyScene id={scene.id} />}
-              {scene.k === 'char' && <CharScene id={scene.id} />}
-              {scene.k === 'people' && <PeopleScene />}
-              {scene.k === 'house' && <HouseScene />}
-              {scene.k === 'battle' && <BattleScene rep={scene.rep} i={scene.i} />}
+              {!recap && scene.k === 'city' && <CityScene id={scene.id} part={scene.part} />}
+              {!recap && scene.k === 'army' && <ArmyScene id={scene.id} />}
+              {!recap && scene.k === 'char' && <CharScene id={scene.id} />}
+              {!recap && scene.k === 'people' && <PeopleScene />}
+              {!recap && scene.k === 'house' && <HouseScene />}
+              {!recap && scene.k === 'door' && <DoorScene />}
+              {!recap && scene.k === 'battle' && <BattleScene rep={scene.rep} i={scene.i} />}
               <RecapScene />
+              {bare && word != null && <WordCard />}
               {showSheet && chapter === 'course' && !table.plans.length && <CourseSheet onClose={() => setSheet(false)} />}
               {showSheet && chapter === 'seal' && <SealSheet auto={auto} setAuto={setAuto} onSeal={seal} onClose={() => setSheet(false)} ends={ends} />}
               {draft && draft.code && !playing && !recap && <InHand float><Counsel /><Foresight /></InHand>}

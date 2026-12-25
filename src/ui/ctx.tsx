@@ -5,6 +5,7 @@ import type { GameInfo, Letter } from '../net/protocol';
 import type { Role } from '../net/roles';
 import type { Chapter, Strategy, Table, Told } from '../net/table';
 import type { SeatRef } from './remote';
+import type { Stranger } from './paint';
 import type { Matter, Plan, Seat } from './advisors';
 import type { Ahead } from './ahead';
 
@@ -17,6 +18,8 @@ export type Scene =
   | { k: 'char'; id: number }
   | { k: 'people' }
   | { k: 'house' }
+  /** Whoever waits for an answer this month: at the gate, on the road, or past the firelight. */
+  | { k: 'door' }
   | { k: 'battle'; rep: number; i: number };
 
 /** The line to the game server, when the chronicle is shared. */
@@ -81,8 +84,8 @@ export interface UI {
   link: TableLink; chapter: Chapter; turnTo: (ch: Chapter) => void;
   /** The orders of the plan being weighed, drawn on the map and among the people before anyone gives them. */
   ghost: Order[]; setGhost: (os: Order[]) => void;
-  /** A line said at the table by someone of the house, or by nobody in particular (0). */
-  speak: (who: number, text: string) => void;
+  /** A line said at the table by someone of the house, by nobody in particular (0), or by a stranger. */
+  speak: (who: number, text: string, guest?: Stranger) => void;
   /** Whose choices lie on the table while the people of the house are on the stage. */
   person: number | null; setPerson: (id: number | null) => void;
   /** The months ahead as the orders on the desk stand, and when each goal would be reached. */
@@ -95,6 +98,8 @@ export interface UI {
   play: (evs: Ev[]) => void;
   playing: { evs: Ev[]; n: number } | null;
   stopPlay: () => void;
+  /** What a stop of the month's tale shows on the chart itself: its marches are walked once, and then stay drawn. */
+  onChart: { evs: Ev[]; at: number[][]; n: number } | null; showOnChart: (evs: Ev[] | null, at?: number[][]) => void;
 }
 
 export const UICtx = createContext<UI>(null as any);

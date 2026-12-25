@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'preact/hooks';
-import type { Game } from '../engine';
+import { fmt, type Game } from '../engine';
 import { Btn, useUI } from './ctx';
-import { glassOf } from './art';
+import { Shield, glassOf } from './art';
+import { Medal } from './Medal';
+import { Face } from './paint';
 import { Icon } from './Act';
 import { Plaque } from './Parts';
 import { useDark } from './theme';
@@ -92,6 +94,8 @@ export function BattleScene(p: { rep: number; i: number; /** Shown as a stop of 
   const [px, py] = (() => { const l = Object.values(g.forces).find(x => x.type === 'location' && F.title.includes(x.name)), h = l || Object.values(g.forces).find(x => x.name === F.names[0] || x.name === F.names[1]); return h ? [h.x, h.y] : [0, 0]; })();
   // with nobody waiting behind the lines the picture comes closer
   const tall = F.walls || U.some(u => u.slot > 5) ? H : 660;
+  /** Whoever leads a side, if the house knows the face; otherwise the host itself, or the arms it fights under. */
+  const badge = (s: number) => { const names = U.filter(u => u.side === s && u.leader).map(u => u.leader), c = Object.values(g.chars).find(c => names.includes(c.name)), h = Object.values(g.forces).find(x => x.name === F.names[s]); return c ? <span class="medal"><Face c={c} g={g} size={56} /></span> : h ? <Medal g={g} f={h} /> : <Shield name={F.names[s]} faction={0} size={56} />; };
   const winner = F.atkWon ? 0 : 1, yours = pa === P.id ? 0 : pd === P.id ? 1 : -1;
   return (
     <div class="scene battle">
@@ -108,13 +112,14 @@ export function BattleScene(p: { rep: number; i: number; /** Shown as a stop of 
             </g>); })}
           {met && !over && <g key={at} class="clash">{[-190, -60, 80, 200].map((dx, i) => <ellipse key={i} cx={W / 2 + dx} cy={MID - (F.walls ? 24 : 6) + (i % 2) * 12} rx={86 + i * 7} ry="34" fill="url(#bt-dust)" />)}</g>}
         </svg>
-        <div class={`scene-bar ${p.embedded ? 'bare' : ''}`}><span class="scene-title">{F.title}</span></div>
+        <div class={`scene-bar ${p.embedded ? 'bare' : ''}`}><span class="scene-title">{F.title.replace(/ \(\d+,\d+\)/, '')}</span></div>
         <div class="tallies">
           {[0, 1].map(s => (
-            <div class={`tally ${s ? 'right' : ''} ${over && winner === s ? 'won' : ''}`} key={s}>
-              <span class="tally-name"><span class="dot big" style={{ background: glass[s] }} /><b>{F.names[s]}</b><i>{s ? 'defends' : 'attacks'}{yours === s ? ' · yours' : ''}</i></span>
+            <div class={`tally ${s ? 'right' : ''} ${over ? (winner === s ? 'won' : 'lost') : ''}`} key={s} title={`${F.names[s]} ${s ? 'defends' : 'attacks'}${yours === s ? ', and it is yours' : ''}. ${f.left[s]} of ${F.n0[s]} still stand.`}>
+              {badge(s)}
+              <b class="tally-name">{F.names[s]}</b>
+              <span class="tally-n"><b>{fmt(f.left[s])}</b>{at > 0 && f.loss[s] > 0 && <em key={at}>−{fmt(f.loss[s])}</em>}</span>
               <span class="tally-bar"><i style={{ width: `${F.n0[s] ? f.left[s] / F.n0[s] * 100 : 0}%`, background: glass[s] }} /></span>
-              <span class="tally-n"><b>{f.left[s]}</b> of {F.n0[s]}{at > 0 && f.loss[s] > 0 && <em key={at}> −{f.loss[s]}</em>}</span>
             </div>))}
         </div>
         <div class="ticker">
