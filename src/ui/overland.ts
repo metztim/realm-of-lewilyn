@@ -6,12 +6,11 @@ import {
   type Ev, type Force, type Game, type Position, type Rumour, type Seen,
 } from '../engine';
 import { sponsorForce, walk, type UI } from './ctx';
-import { armsFor, glyphFor } from './art';
+import { armsFor } from './art';
 import { BEAT_MS, MARCH_MS, along, beats, crossed } from './playback';
 import { BLOOD, GOLD, INK, LEAFY, SKIN, handRing, roundel, setMini, setTag, tagWidth, type Mini, type Tag } from './minis';
 import { bowed } from './chart';
-import { figure } from './troops';
-import { CUTS } from './pictures';
+import { cutOf, figure, heroOf } from './troops';
 import { sightOf, sightImage } from './word';
 import type { Relief, ReliefInput, ReliefSite } from './relief';
 
@@ -56,10 +55,13 @@ export function worldOf(g: Game, P: Position): { key: string; inp: ReliefInput; 
   return { key, inp: { w: g.w, h: g.h, seed: g.seed, cell, sites: rs, owner }, box: [ax, ay, bx + 1, by + 1], sites };
 }
 
-/** The kind of soldier a force is known by: the company that has most men, or the hero who leads it alone. */
+/** What a force is known by: the kind of soldier it has most of, or the miniature of whoever leads a band without soldiers. */
 export function figureFor(g: Game, f: Force): string {
-  const top = f.slots.filter(t => t && t.n > 0).sort((a, b) => b!.n - a!.n)[0]; if (top) return top.kind;
-  const c = charsIn(g, f.id)[0], s = c ? glyphFor(c) : 'sword'; return s === 'bow' ? 'wardens' : s === 'staff' || s === 'sun' ? 'wight' : 'swordsmen';
+  const top = f.slots.filter(t => t && t.n > 0).sort((a, b) => b!.n - a!.n)[0]; return top ? top.kind : bandOf(g, f)[0];
+}
+/** Those who go alone, as miniatures: their leader first, and no more than three. */
+function bandOf(g: Game, f: Force): string[] {
+  const own = charsIn(g, f.id).sort((a, b) => +b.main - +a.main || +(b.slot === 9) - +(a.slot === 9) || a.id - b.id).slice(0, 3).map(c => heroOf(g, c)); return own.length ? own : ['mini-sword-f'];
 }
 const manyOf = (n: number) => (n < 80 ? 1 : n < 350 ? 3 : 5);
 /** Which of the things told lately are still worth a mark on the chart. */
@@ -140,7 +142,7 @@ export function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: 
       ring(t.x + 0.5, t.y + 0.5, 0.64); c.lineWidth = 6; c.strokeStyle = halo; c.stroke(); c.lineWidth = 3; c.strokeStyle = BLOOD; c.stroke();
     }
     // a hunt, a fair or a tourney the house has heard called: the heralds' pavilion stands there
-    const tent = figure('pavilion', '#e8b64a', false), cut = CUTS.host?.pavilion;
+    const tent = figure('pavilion', '#e8b64a', false), cut = cutOf('pavilion');
     for (const k of g.contests || []) {
       if (k.done) continue;
       const q = R.project(k.x + 0.24, R.heightAt(k.x + 0.24, k.y + 0.84), k.y + 0.84); if (!inView(q) || !tent || !cut) continue;
@@ -150,13 +152,13 @@ export function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: 
 
   // beasts in their lairs, and hosts in the field, each on its base; the near ones stand before the far ones
   interface Standing { id: number; x: number; y: number; m: Mini; n: number; stale: boolean; own: boolean }
-  const standing: Standing[] = sites.filter(h => h.lair && h.beast && !/^(drake|wyvern)$/.test(h.beast)).map(h => ({ id: -1, x: h.x, y: h.y, m: { n: h.beast!, count: h.beast === 'giant' ? 1 : Math.min(3, Math.max(1, h.size || 1)), cloth: '#4a3b33', side: 'foe' }, n: 0, stale: h.stale, own: false }));
+  const standing: Standing[] = sites.filter(h => h.lair && h.beast).map(h => ({ id: -1, x: h.x, y: h.y, m: { n: h.beast!, count: /^(giant|drake|wyvern)$/.test(h.beast!) ? 1 : Math.min(3, Math.max(1, h.size || 1)), cloth: '#4a3b33', side: 'foe' }, n: 0, stale: h.stale, own: false }));
   if (!playing || tale) {
     for (const [id, sn] of Object.entries(P.seen) as [string, Seen][]) if (sn.type === 'field' && !walked.has(sn.name)) {
       const F = g.pos[sn.pos], n = sn.size || 0, side = hostile(g, P.id, sn.pos) ? 'foe' : friendly(g, P.id, sn.pos) ? 'ally' : 'free';
-      standing.push({ id: +id, x: sn.x, y: sn.y, m: { n: F?.faction === 5 ? 'raiders' : sn.kind === 'Party' ? 'swordsmen' : 'spearmen', count: sn.kind === 'Party' ? 1 : manyOf(n), cloth: facColor(g, sn.pos), side, flag: n > 0 }, n, stale: sn.turn < g.turn - 1, own: false });
+      standing.push({ id: +id, x: sn.x, y: sn.y, m: { n: sn.kind === 'Party' ? 'mini-sword-f' : F?.faction === 5 ? 'raiders' : 'spearmen', count: sn.kind === 'Party' ? 1 : manyOf(n), cloth: facColor(g, sn.pos), side, flag: n > 0 }, n, stale: sn.turn < g.turn - 1, own: false });
     }
-    for (const f of ownForces(g, P.id)) if (f.type === 'field' && !walked.has(f.name)) { const n = soldiers(f); standing.push({ id: f.id, x: f.x, y: f.y, m: { n: figureFor(g, f), count: manyOf(n), cloth: facColor(g, P.id), side: 'own', flag: true }, n, stale: false, own: true }); }
+    for (const f of ownForces(g, P.id)) if (f.type === 'field' && !walked.has(f.name)) { const n = soldiers(f); standing.push({ id: f.id, x: f.x, y: f.y, m: { n: n ? figureFor(g, f) : bandOf(g, f), count: manyOf(n), cloth: facColor(g, P.id), side: 'own', flag: true }, n, stale: false, own: true }); }
   }
   // hosts in one province share it: they draw up side by side below the place, and stand smaller the more of them there are
   const minis: (Standing & { q: number[]; r: number })[] = [], share = new Map<number, Standing[]>(), towns = new Set(sites.filter(h => !h.lair).map(h => h.y * g.w + h.x));
@@ -217,7 +219,7 @@ export function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: 
     c.strokeStyle = col; c.lineWidth = Math.max(2, s * 0.075); c.setLineDash(m.own ? [] : [s * 0.16, s * 0.16]); c.stroke(); c.setLineDash([]); c.lineCap = 'butt';
     const q = at(p.x, p.y, 0.03); if (q[2] <= 0) continue;
     const F = m.own ? mine.find(x => x.name === m.name) : undefined, r = clampN(11, 26, R.unit(q[2]) * 0.46), hop = f < 1 ? Math.abs(Math.sin(playT! / 120)) * r * 0.12 : 0;
-    if (!setMini(c, { n: F ? figureFor(g, F) : 'spearmen', count: F ? manyOf(soldiers(F)) : 3, cloth: m.own ? facColor(g, P.id) : '#6b5a48', side: m.own ? 'own' : 'free', flag: true }, q[0], q[1] - hop, r, dpr)) { c.beginPath(); c.fillStyle = SKIN; c.arc(q[0], q[1] - 6, 6, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); }
+    if (!setMini(c, { n: F ? (soldiers(F) ? figureFor(g, F) : bandOf(g, F)) : 'spearmen', count: F ? manyOf(soldiers(F)) : 3, cloth: m.own ? facColor(g, P.id) : '#6b5a48', side: m.own ? 'own' : 'free', flag: true }, q[0], q[1] - hop, r, dpr)) { c.beginPath(); c.fillStyle = SKIN; c.arc(q[0], q[1] - 6, 6, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); }
     if (s >= 20 && (f < 1 || tale)) { // the marcher's name, unless another name already stands there
       c.font = font; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
       const ty = q[1] - r * 2.7, tw = c.measureText(m.name).width / 2 + 4, b = [q[0] - tw, ty - fs, q[0] + tw, ty + 4];

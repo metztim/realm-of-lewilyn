@@ -2,24 +2,26 @@
 // tags pinned beside the places, and the roundels that mark where a rumour points. Each is put together once and then
 // laid down as a picture, so a map full of them costs little to draw.
 import { drawShield, type Arms } from './art';
-import { BIG, LIKE, figure } from './troops';
-import { CUTS, blank } from './pictures';
+import { BIG, cutOf, figure, footOf, shapeOf } from './troops';
+import { blank } from './pictures';
 
 type C = CanvasRenderingContext2D;
 export const INK = '#3a2110', SKIN = '#f4e8ca', GOLD = '#e0ad3c', BLOOD = '#a32a1c', LEAFY = '#4d7a3a';
 
 export interface Mini {
-  /** What kind of soldier or beast stands on the base, and how many of them. */
-  n: string; count: number; cloth: string; side: 'own' | 'ally' | 'foe' | 'free'; flag?: boolean;
+  /** What kind of soldier or beast stands on the base, and how many of them; or the miniatures of a band, whoever leads it first. */
+  n: string | string[]; count: number; cloth: string; side: 'own' | 'ally' | 'foe' | 'free'; flag?: boolean;
 }
 const RIM = { own: ['#f0c65c', '#8a5f16'], ally: ['#9fb27c', '#4c5a34'], foe: ['#5a4a44', '#211815'], free: ['#b09a78', '#5f4d33'] };
 const STAND: Record<number, number[][]> = { 1: [[0, 0.04]], 2: [[-0.34, -0.06], [0.32, 0.12]], 3: [[0.04, -0.2], [-0.46, 0.1], [0.44, 0.14]], 5: [[-0.24, -0.26], [0.36, -0.22], [-0.62, 0.02], [0.06, 0.1], [0.66, 0.1]] };
+/** The same for miniatures; the first of them is whoever leads. */
+const PACK: Record<number, number[][]> = { 1: [[0, 0.02]], 2: [[0.3, 0.1], [-0.36, -0.08]], 3: [[0, 0.16], [-0.46, -0.1], [0.46, -0.12]] };
 const made = new Map<string, HTMLCanvasElement>();
 
 /** A miniature with a base `R` pixels in radius. The middle of the base is 2.2 R from the left and 3.5 R from the top. */
 function build(m: Mini, R: number): HTMLCanvasElement | null {
-  const [kind, big] = LIKE[m.n] || [m.n, 1], key = `${kind}|${m.count}|${m.cloth}|${m.side}|${!!m.flag}|${R}`, had = made.get(key); if (had) return had;
-  const fig = figure(`${kind}-f`, m.cloth, false), std = m.flag ? figure('standard', m.cloth, false) : null; if (!fig) return null;
+  const band = Array.isArray(m.n) ? m.n : m.n.startsWith('mini-') ? [m.n] : null, kind = band ? band[0] : m.n as string, [name, big] = band ? [kind, 1] : shapeOf(kind), key = `${band ? band.join() : kind}|${m.count}|${m.cloth}|${m.side}|${!!m.flag}|${R}`, had = made.get(key); if (had) return had;
+  const fig = figure(name, m.cloth, false), std = m.flag ? figure('standard', m.cloth, false) : null; if (!fig) return null;
   const cv = blank(Math.ceil(R * 5), Math.ceil(R * 4.7)), c = cv.getContext('2d')!, x = R * 2.2, y = R * 3.5, k = 0.44, deep = R * 0.24, [lit, dark] = RIM[m.side];
   c.imageSmoothingQuality = 'high';
   // the shadow it throws on the table, the turned edge, and the painted top
@@ -28,10 +30,15 @@ function build(m: Mini, R: number): HTMLCanvasElement | null {
   c.fillStyle = side; c.beginPath(); c.ellipse(x, y + deep, R, R * k, 0, 0, Math.PI); c.lineTo(x - R, y); c.ellipse(x, y, R, R * k, 0, Math.PI, 0, true); c.closePath(); c.fill(); c.strokeStyle = 'rgba(28,14,6,.8)'; c.lineWidth = Math.max(0.8, R * 0.05); c.stroke();
   c.beginPath(); c.ellipse(x, y, R, R * k, 0, 0, 7); c.fillStyle = m.cloth; c.fill(); c.stroke();
   const top = c.createRadialGradient(x - R * 0.3, y - R * 0.12, R * 0.1, x, y, R); top.addColorStop(0, '#8d8a52'); top.addColorStop(1, '#5a5a32'); c.beginPath(); c.ellipse(x, y, R * 0.84, R * k * 0.82, 0, 0, 7); c.fillStyle = top; c.fill(); c.lineWidth = Math.max(0.5, R * 0.03); c.stroke();
-  const put = (im: HTMLCanvasElement, n: string, px: number, py: number, tall: number) => { const cut = CUTS.host[n], s = tall / 100 / (cut[6] ?? 1); c.drawImage(im, px - cut[4] * s, py - cut[5] * s, cut[2] * s, cut[3] * s); };
+  const put = (im: HTMLCanvasElement, n: string, px: number, py: number, tall: number) => { const cut = cutOf(n)!, s = tall / 100 / (cut[6] ?? 1); c.drawImage(im, px - cut[4] * s, py - cut[5] * s, cut[2] * s, cut[3] * s); };
   if (std) put(std, 'standard', x - R * 0.62, y - R * 0.16, R * 0.92);
-  const n = m.count > 3 && !BIG.test(m.n) ? 5 : m.count > 2 ? 3 : m.count, size = R * (n > 3 ? 1.85 : n > 1 ? 2.1 : 2.5) * Math.min(1.2, big) * (BIG.test(kind) ? 0.86 : 1);
-  for (const [dx, dy] of STAND[n] || STAND[1]) put(fig, `${kind}-f`, x + dx * R, y + dy * R, size);
+  if (name.startsWith('mini-')) { // each has a foot of its own, and all of them stand on the one base as on a tray
+    const all = band || Array.from({ length: Math.min(3, m.count) }, () => name), spots = PACK[all.length] || PACK[1];
+    all.map((q, i) => ({ q, at: spots[i] })).sort((a, b) => a.at[1] - b.at[1]).forEach(({ q, at }) => { const im = figure(q, m.cloth, false), cut = cutOf(q); if (!im || !cut) return; const s = Math.min(R * (all.length > 1 ? 0.46 : 0.74) / (footOf(q) / 0.3 * (cut[6] ?? 1)), R * (all.length > 1 ? 2.1 : 2.9) / cut[5]); c.drawImage(im, x + at[0] * R - cut[4] * s, y + at[1] * R - cut[5] * s, cut[2] * s, cut[3] * s); });
+  } else {
+    const n = m.count > 3 && !BIG.test(kind) ? 5 : m.count > 2 ? 3 : m.count, size = R * (n > 3 ? 1.85 : n > 1 ? 2.1 : 2.5) * Math.min(1.2, big) * (BIG.test(kind) ? 0.86 : 1);
+    for (const [dx, dy] of STAND[n] || STAND[1]) put(fig, name, x + dx * R, y + dy * R, size);
+  }
   if (made.size > 160) made.clear();
   made.set(key, cv); return cv;
 }

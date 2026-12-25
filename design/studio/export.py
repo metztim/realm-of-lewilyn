@@ -55,19 +55,20 @@ def figurine(p, k):
     return small(im[y0:y1, x0:x1], k), small(m[y0:y1, x0:x1], k), [round((ax - x0) * k), round((ay - y0) * k), round(ppu / 4.5 * k, 3)]
 MINIS = sorted(os.path.basename(p)[:-4] for p in glob.glob(f'{LAB}/minis/*.txt'))
 if 'field' in only:
-    # soldiers and a camp's gear on one sheet, and the miniatures as small as the chart needs them
+    # soldiers and a camp's gear on one sheet
     N = sorted(os.path.basename(p)[:-4] for p in glob.glob(f'{LAB}/troop/*.txt')); ims, ms, at = {}, {}, {}
     for n in N:
         k = .8 if '-' in n or n == 'fallen' else 1.; ims[n], ms[n] = small(rd(f'{LAB}/troop/{n}.png'), k), small(cv2.imread(f'{LAB}/troop/{n}-m.png')[..., 0], k)
         if n.startswith('wall'):  # its shadow dies out before the picture ends
             im = ims[n]; w = im.shape[1]; f = np.clip((w - 1 - np.arange(w)) / (w * .09), 0, 1); im[..., 3] = (im[..., 3] * (f * f * (3 - 2 * f))[None]).astype(im.dtype)
         at[n] = [round(float(v) * k) for v in open(f'{LAB}/troop/{n}.txt').read().split()] + [k * (2 / 3 if n.startswith('wall') else 1)]
-    for n in MINIS:
-        if n.endswith('-f'): ims[f'mini-{n}'], ms[f'mini-{n}'], at[f'mini-{n}'] = figurine(f'{LAB}/minis/{n}', .25 if n[:-2] in ('drake', 'wyvern') else .42)
     pack('host', ims, ms, at)
 if 'mini' in only:
-    # the miniatures of a fight at close quarters on one sheet, and each den in a picture of its own
+    # the miniatures of a fight at close quarters on one sheet, those the chart needs on another, much smaller, and each den in a picture of its own
     ims, ms, at, dens = {}, {}, {}, {}
+    for n in MINIS:
+        if n.endswith('-f'): ims[f'mini-{n}'], ms[f'mini-{n}'], at[f'mini-{n}'] = figurine(f'{LAB}/minis/{n}', .3 if n[:-2] in ('drake', 'wyvern', 'giant') else .46)
+    pack('token', ims, ms, at, 1024); ims, ms, at = {}, {}, {}
     for n in MINIS:
         im, m, a = figurine(f'{LAB}/minis/{n}', 1.)
         if not n.startswith('den-'): ims[f'mini-{n}'], ms[f'mini-{n}'], at[f'mini-{n}'] = im, m, a; continue

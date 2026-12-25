@@ -28,3 +28,9 @@ export function picture(name: string): Promise<HTMLImageElement | null> {
   return p;
 }
 export const blank = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+/** Gives a whole picture another light, as three factors for red, green and blue. Point by point, for blending on a canvas would turn every half-transparent shadow pale. */
+export function relit(c: CanvasRenderingContext2D, [r, g, b]: number[], bare = false) {
+  const { width, height } = c.canvas; if (!width || !height) return; const im = c.getImageData(0, 0, width, height), a = im.data;
+  for (let i = 0; i < a.length; i += 4) { if (!a[i + 3]) continue; if (bare && a[i + 3] < 190) { a[i + 3] = 0; continue; } a[i] *= r; a[i + 1] *= g; a[i + 2] *= b; }
+  c.putImageData(im, 0, 0);
+}

@@ -121,14 +121,14 @@ function buildWorld(inp: ReliefInput): World | null {
     return [c(ix, iz, (1 - tx) * (1 - tz)), c(ix + 1, iz, tx * (1 - tz)), c(ix, iz + 1, (1 - tx) * tz), c(ix + 1, iz + 1, tx * tz)];
   };
 
-  const H = new Float32Array(n), E = new Float32Array(n), C = new Float32Array(n * 3), WAT = new Float32Array(n), ROCK = new Float32Array(n), SNOW = new Float32Array(n), ARA = new Float32Array(n), SHD = new Float32Array(n), BUSY = new Uint8Array(n);
+  const H = new Float32Array(n), E = new Float32Array(n), C = new Float32Array(n * 3), WAT = new Float32Array(n), FEN = new Float32Array(n), ROCK = new Float32Array(n), SNOW = new Float32Array(n), ARA = new Float32Array(n), SHD = new Float32Array(n), BUSY = new Uint8Array(n);
   const wx = (i: number) => X0 + i / N, wz = (j: number) => Z0 + j / N;
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) {
     const x = wx(i), z = wz(j), k = j * GW + i; let h = 0, e = 0; const c = [0, 0, 0];
     for (const [t, w, kn] of blend(x, z)) {
       if (w <= 0) continue; const tt = T[t], cc = tt.c(x, z);
       h += w * tt.h(x, z); c[0] += w * cc[0]; c[1] += w * cc[1]; c[2] += w * cc[2];
-      if (kn) e += w; if (kn && t === 'plains') ARA[k] += w; if (t === 'water') WAT[k] += w; if (t === 'mountain') { ROCK[k] += w; SNOW[k] += w; } if (t === 'hills') ROCK[k] += 0.45 * w;
+      if (kn) e += w; if (kn && t === 'plains') ARA[k] += w; if (t === 'water') WAT[k] += w; if (t === 'swamp') FEN[k] += w; if (t === 'mountain') { ROCK[k] += w; SNOW[k] += w; } if (t === 'hills') ROCK[k] += 0.45 * w;
     }
     // what is known rises out of the sheet; the rest lies flat on it
     H[k] = h * sstep(0.28, 0.86, e); E[k] = e; C[k * 3] = c[0]; C[k * 3 + 1] = c[1]; C[k * 3 + 2] = c[2];
@@ -182,6 +182,9 @@ function buildWorld(inp: ReliefInput): World | null {
   const H0 = H.slice(), beds = rivers.map(pts => pts.map(p => Math.max(-0.02, Math.min(baseAt(p[0], p[1]) - 0.02, at(H0, p[0], p[1]) - 0.015))));
   rivers.forEach((pts, r) => pts.forEach((p, q) => { const b = beds[r][q]; around(p[0], p[1], 0.3, (k, d) => { if (H0[k] > b) H[k] = Math.min(H[k], b + (H0[k] - b) * sstep(0.05, 0.3, d)); if (d < 0.14) BUSY[k] = 1; }); }));
   for (const pts of roads) for (const p of pts) around(p[0], p[1], 0.08, k => { BUSY[k] = 1; });
+
+  // dry land never dips under the sheet, or the vellum would show through it in flecks
+  for (let k = 0; k < n; k++) if (E[k] > 0.28 && WAT[k] < 0.02 && FEN[k] < 0.35) H[k] = Math.max(H[k], 0.004);
 
   // normals, a little shade in the hollows, and the shadows the sun throws
   const SUN = norm([-0.62, 0.55, 0.36]), NRM = new Float32Array(n * 3), SH = new Float32Array(n);
@@ -310,7 +313,7 @@ function buildWorld(inp: ReliefInput): World | null {
   const lit = (ix: number, iz: number) => { const c = inside(ix, iz) ? cells[id(ix, iz)] : null; return !c || c.vis ? 1 : 0; };
   const sight = (x: number, z: number) => { const fx = x - 0.5, fz = z - 0.5, ix = Math.floor(fx), iz = Math.floor(fz), u = sstep(0.1, 0.9, fx - ix), v = sstep(0.1, 0.9, fz - iz); return (lit(ix, iz) * (1 - u) + lit(ix + 1, iz) * u) * (1 - v) + (lit(ix, iz + 1) * (1 - u) + lit(ix + 1, iz + 1) * u) * v; };
   const field = new Float32Array(n * 4);
-  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const k = j * GW + i; field[k * 4] = H[k]; field[k * 4 + 1] = 0.5 * E[k] + 0.5 * (E[k] > 0 ? 1 : nearAt(wx(i), wz(j))); field[k * 4 + 2] = Math.min(1, WAT[k] * 3); field[k * 4 + 3] = sight(wx(i), wz(j)); }
+  for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const k = j * GW + i; field[k * 4] = H[k]; field[k * 4 + 1] = 0.5 * E[k] + 0.5 * (E[k] > 0 ? 1 : nearAt(wx(i), wz(j))); field[k * 4 + 2] = Math.min(1, WAT[k] * 3 + sstep(0.3, 0.7, FEN[k]) * 0.2); field[k * 4 + 3] = sight(wx(i), wz(j)); }
   // whose country it is, one point to a province
   const own = new Uint8Array(EW * EH * 4);
   if (inp.owner) for (let iz = Z0; iz < Z0 + EH; iz++) for (let ix = X0; ix < X0 + EW; ix++) { const c = known(ix, iz) ? inp.owner(ix, iz) : null; if (c) own.set([1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).concat(255), id(ix, iz) * 4); }
@@ -441,6 +444,7 @@ const WFS = `#version 300 es
     float depth = vD.x >= 0. ? vD.x : -f.r, known = vD.x >= 0. ? 1. : max(0., f.g * 2. - 1.);
     if (depth <= 0. || known < .3 || (vD.x < 0. && f.b < .06)) discard;
     ${EDGE}
+    if (vD.x < 0.) depth *= mix(15., 1., smoothstep(.22, .45, f.b)); // the pools of a fen are shallow but dark
     float n1 = fbm(p * 6. + vec2(t * .22, t * .1)), n2 = fbm(p * 11. - vec2(t * .16, -t * .19));
     vec3 n = normalize(vec3((n1 - .5) * .55 + (n2 - .5) * .3, 1., (n2 - .5) * .55 - (n1 - .5) * .3)), V = normalize(uCam - vW);
     float cloud = smoothstep(.5, .74, fbm(p * .3 + t * vec2(.024, .01)));

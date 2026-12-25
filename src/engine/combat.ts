@@ -102,7 +102,10 @@ export function battle(g: Game, atkF: Force, defF: Force, o: BattleOpts): Battle
     }
     return out;
   };
-  const line = (t: string, dice?: [number, number, number][]) => { const h = hearts(), e: Extract<Entry, { k: 'p' }> = { k: 'p', t }; if (dice?.length) e.dice = dice; if (h.length) e.hearts = h; E.push(e); };
+  /** Of a few great beasts it is told how much is left in them, in hundredths, for they fall one at a time and slowly. */
+  const great = [A, D].filter(s => s.n0 > 0 && s.n0 <= 4 && s.units.every(u => u.t && TROOPS[u.t.kind].monster)).map(s => ({ s, all: s.units.reduce((a, u) => a + u.t!.n * TROOPS[u.t!.kind].hp, 0), kinds: s.units.map(u => TROOPS[u.t!.kind].hp), last: 100 }));
+  const vigour = (): [number, number][] => great.flatMap(q => { const n = Math.max(0, Math.round(100 * q.s.units.reduce((a, u, i) => a + (u.t ? Math.max(0, u.t.n - u.frac) * q.kinds[i] : 0), 0) / q.all)); return n === q.last ? [] : [[q.s.atk ? 0 : 1, (q.last = n)] as [number, number]]; });
+  const line = (t: string, dice?: [number, number, number][]) => { const h = hearts(), v = vigour(), e: Extract<Entry, { k: 'p' }> = { k: 'p', t }; if (dice?.length) e.dice = dice; if (h.length) e.hearts = h; if (v.length) e.vigour = v; E.push(e); };
   intro.hearts = hearts();
 
   // --- magic ---

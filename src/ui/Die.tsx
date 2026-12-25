@@ -26,8 +26,11 @@ const about = (axis: V3, t: number): M3 => { const [x, y, z] = unit(axis), c = M
 const frameOf = (i: number): M3 => { const s = SIDES[i], out = unit(middle(s)), m = middle(s), a = CORNERS[s[0]], up = unit([a[0] - m[0], a[1] - m[1], a[2] - m[2]]); return [cross(up, out), up, out]; };
 
 const LIGHT = unit([-0.45, 0.75, 0.7]);
+const RED: V3 = [172, 34, 28];
+/** The colour of a die that belongs to one side of a battle: its cloth, deep enough to carry golden numbers. */
+const deepOf = (hex: string): V3 => { const n = parseInt(hex.slice(1), 16), v: V3 = [n >> 16, n >> 8 & 255, n & 255], k = 118 / Math.max(118, v[0] * 0.5 + v[1] * 0.75 + v[2] * 0.3); return v.map(x => x * k) as V3; };
 /** The die, turned as `m` says, in the middle of its canvas. `gone` greys it, for a throw that failed. */
-function paint(c: CanvasRenderingContext2D, px: number, m: M3, dy: number, squash: number, gone: number) {
+function paint(c: CanvasRenderingContext2D, px: number, m: M3, dy: number, squash: number, gone: number, body: V3) {
   const R = px * 0.4, cx = px / 2, cy = px * 0.485 - dy;
   c.clearRect(0, 0, px, px);
   const sh = c.createRadialGradient(cx, px * 0.86, 1, cx, px * 0.86, R * 1.02); sh.addColorStop(0, `rgba(20,8,0,${0.5 - dy / px * 0.7})`); sh.addColorStop(1, 'rgba(20,8,0,0)');
@@ -36,7 +39,7 @@ function paint(c: CanvasRenderingContext2D, px: number, m: M3, dy: number, squas
   c.lineJoin = 'round';
   for (const s of seen) {
     const lit = Math.max(0, dot(s.out, LIGHT)), shine = Math.pow(Math.max(0, dot(s.out, unit([LIGHT[0], LIGHT[1], LIGHT[2] + 1]))), 18), v = 0.32 + lit * 0.78;
-    const hue = [172, 34, 28].map((x, k) => { const grey = [86, 74, 64][k]; return Math.min(255, (x + (grey - x) * gone * 0.72) * v + 200 * shine * (1 - gone * 0.6)); });
+    const hue = body.map((x, k) => { const grey = [86, 74, 64][k]; return Math.min(255, (x + (grey - x) * gone * 0.72) * v + 200 * shine * (1 - gone * 0.6)); });
     c.beginPath(); s.pts.forEach((q, k) => c[k ? 'lineTo' : 'moveTo'](cx + q[0] * R, cy - q[1] * R * squash)); c.closePath();
     c.fillStyle = `rgb(${hue.map(Math.round).join(',')})`; c.fill();
     c.strokeStyle = `rgba(255,206,150,${0.2 + lit * 0.42})`; c.lineWidth = px * 0.011; c.stroke();
@@ -53,12 +56,12 @@ function paint(c: CanvasRenderingContext2D, px: number, m: M3, dy: number, squas
 }
 
 /** One throw. It rolls when it is first seen, after `wait` milliseconds, and lies still from then on. */
-export function Die(p: { n: number; /** What it had to show; without it the number is luck, for better or worse. */ need?: number; size?: number; wait?: number; still?: boolean; title?: string }) {
+export function Die(p: { n: number; /** What it had to show; without it the number is luck, for better or worse. */ need?: number; size?: number; wait?: number; still?: boolean; title?: string; /** The cloth of whoever throws it. */ cloth?: string }) {
   const ref = useRef<HTMLCanvasElement>(null), size = p.size ?? 76, need = p.need ?? 0, ok = p.n >= need;
   useEffect(() => {
-    const cv = ref.current; if (!cv) return; const k = Math.min(2, window.devicePixelRatio || 1), px = Math.round(size * k), c = cv.getContext('2d')!; cv.width = cv.height = px;
+    const cv = ref.current; if (!cv) return; const k = Math.min(2, window.devicePixelRatio || 1), px = Math.round(size * k), c = cv.getContext('2d')!, body = p.cloth ? deepOf(p.cloth) : RED; cv.width = cv.height = px;
     const side = NUMBERS.indexOf(p.n), F = frameOf(side), rest = times(about([1, 0, 0], 0.16), F), seed = p.n * 7 + need * 13 + (p.wait || 0), axis: V3 = [Math.sin(seed), 1.2 * Math.cos(seed * 1.7), 0.5 + 0.4 * Math.sin(seed * 2.3)];
-    const lie = () => { paint(c, px, rest, 0, 1, ok ? 0 : 1); cv.parentElement?.classList.add('landed'); };
+    const lie = () => { paint(c, px, rest, 0, 1, ok ? 0 : 1, body); cv.parentElement?.classList.add('landed'); };
     if (p.still || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { document.fonts.load('600 20px "Grenze Gotisch"').then(lie, lie); lie(); return; }
     let raf = 0; const t0 = performance.now() + (p.wait || 0), ms = 1250;
     const step = (now: number) => {
@@ -66,11 +69,11 @@ export function Die(p: { n: number; /** What it had to show; without it the numb
       if (t >= 1) { lie(); return; }
       // it drops, and hops twice, each time lower
       const hop = t < 0.34 ? 1 - Math.pow(t / 0.34, 2) : t < 0.68 ? 0.42 * (1 - Math.pow((t - 0.51) / 0.17, 2)) : t < 0.9 ? 0.13 * (1 - Math.pow((t - 0.79) / 0.11, 2)) : 0;
-      paint(c, px, times(about(axis, (1 - e) * 15), rest), hop * px * 0.1, 1, 0); raf = requestAnimationFrame(step);
+      paint(c, px, times(about(axis, (1 - e) * 15), rest), hop * px * 0.1, 1, 0, body); raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [p.n, need, size]);
+  }, [p.n, need, size, p.cloth]);
   return <span class={`die ${ok ? 'ok' : 'no'} ${p.n === 20 || p.n === 1 ? 'rare' : ''}`} data-need={need ? `${need}+` : undefined} title={p.title || `Threw ${p.n}. ${need} or better was needed.`}><canvas ref={ref} style={`width:${size}px;height:${size}px`} role="img" aria-label={need ? `A ${p.n} on the die, where ${need} was needed` : `A ${p.n} on the die`} /></span>;
 }
 

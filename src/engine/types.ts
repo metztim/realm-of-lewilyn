@@ -150,7 +150,7 @@ export interface Roll { who: string; ref: number; what: string; need: number; d:
 export interface Faction { id: number; name: string; short: string; color: string; race: Race; blurb: string }
 
 export type Entry =
-  | { k: 'p'; t: string; tone?: 'good' | 'bad' | 'info'; ref?: string; /** In a battle: what each company threw in this round, as side (0 attacks), slot, and the number on a die of twenty. */ dice?: [number, number, number][]; /** Also in a battle: the leaders whose state has changed, as side, slot, and how many quarters of their health are left. */ hearts?: [number, number, number][] }
+  | { k: 'p'; t: string; tone?: 'good' | 'bad' | 'info'; ref?: string; /** In a battle: what each company threw in this round, as side (0 attacks), slot, and the number on a die of twenty. */ dice?: [number, number, number][]; /** Also in a battle: the leaders whose state has changed, as side, slot, and how many quarters of their health are left. */ hearts?: [number, number, number][]; /** And what is left in a few great beasts, as side and hundredths, where it has changed. */ vigour?: [number, number][] }
   | { k: 'h'; t: string }
   | { k: 'tbl'; head: string[]; rows: (string | number)[][] };
 

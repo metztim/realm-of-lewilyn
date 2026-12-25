@@ -5,6 +5,7 @@
 .die { position: relative; display: inline-block; flex-shrink: 0; line-height: 0; }
 .die canvas { display: block; }
 .die::after { content: attr(data-need); position: absolute; right: -4px; bottom: 5px; min-width: 30px; height: 21px; padding: 0 5px; display: flex; align-items: center; justify-content: center; border-radius: 11px; background: radial-gradient(circle at 36% 28%, #a6cf86, #4f8a43 60%, #2c5a28); box-shadow: 0 0 0 1.5px #f2d392, 0 0 0 2.8px #3a210a, 0 2px 4px rgba(20,8,0,.5); font: 700 12.5px/1 var(--sans); color: #f6ffee; opacity: 0; scale: .3; transition: opacity .18s, scale .28s cubic-bezier(.3, 1.6, .5, 1); }
+.die:not([data-need])::after { display: none; }
 .die.no::after { background: radial-gradient(circle at 36% 28%, #9b8f7e, #5d5144 60%, #362c22); color: #f3e6cf; }
 .die.landed::after { opacity: 1; scale: 1; }
 .die.rare.landed canvas { filter: drop-shadow(0 0 7px rgba(255,205,96,.95)); }

@@ -31,8 +31,8 @@ export function Bar(p: { icon: string; what: string; value: number; max: number;
 }
 
 /** The written side of a scene. It opens by itself when a part of the picture is chosen, and in a wide window. */
-export function Plaque(p: { label: string; chosen?: boolean; onShut?: () => void; children: ComponentChildren }) {
-  const [up, setUp] = useState(() => window.matchMedia('(min-width: 1440px)').matches), open = up || p.chosen;
-  if (!open) return <button type="button" class="plaque-tab" onClick={() => setUp(true)}><Icon name="quill" flat size={16} /><span>{p.label}</span></button>;
+export function Plaque(p: { label: string; chosen?: boolean; /** Where the picture says it all, the sheet stays folded on a wide screen too. */ shut?: boolean; onShut?: () => void; children: ComponentChildren }) {
+  const [up, setUp] = useState(() => !p.shut && window.matchMedia('(min-width: 1440px)').matches), open = up || p.chosen;
+  if (!open) return <button type="button" class="plaque-tab" title={p.label} onClick={() => setUp(true)}><Icon name="quill" flat size={16} /><span>{p.label}</span></button>;
   return <aside class="plaque"><button type="button" class="x plaque-x" aria-label="Close" title="Close" onClick={() => { setUp(false); if (p.chosen) p.onShut?.(); }}><Icon name="cross" flat size={12} /></button>{p.children}</aside>;
 }
