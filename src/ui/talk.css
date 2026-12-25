@@ -62,6 +62,10 @@
 .cast .zone.speaks b { background: linear-gradient(180deg, #f6dfa2, #c4913f); color: #2a1507; box-shadow: 0 0 0 1px #3a210a, 0 2px 6px rgba(10,4,0,.5); }
 .cast .zone b i { font: 400 11.5px/1.15 var(--sans); font-style: normal; color: #cbb083; }
 .cast .zone.speaks b i { color: #5a3a12; }
+/* with cards on the table the names would lie under what is said: only whoever is touched shows theirs, higher up. The speaker's stands over the words */
+.app:has(.hand.led.up) .cast .zone b { opacity: 0; }
+.app:has(.hand.led.up) .cast .zone:not(.behind) b { bottom: 34%; }
+.app:has(.hand.led.up) .cast .zone:is(:hover, :focus-visible) b { opacity: 1; }
 .unasked { position: absolute; left: 50%; top: 0; translate: -50% -50%; display: flex; gap: 4px; padding: 7px 9px; border-radius: 12px 12px 12px 3px; background: rgba(247,238,216,.94); box-shadow: 0 0 0 1px #7a5a33, 0 3px 8px rgba(10,4,0,.5); }
 .zone.behind .unasked { top: -44px; }
 .unasked i { width: 5px; height: 5px; border-radius: 50%; background: #7a5a33; }
