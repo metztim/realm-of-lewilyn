@@ -1,12 +1,17 @@
 import type { ComponentChildren } from 'preact';
 import { useState } from 'preact/hooks';
-import { SPECS, SPEC_LIST, charsIn, forcesAt, hostile, locAt, oddsWord, soldiers, stat, type Game, type Order, type Param, type Position, type Spec } from '../engine';
+import { SPECS, type Game, type Order, type Spec } from '../engine';
 import { Btn, sponsorForce, useUI, type UI } from './ctx';
 import { actsOf, milOf, ordersOf, plannedActs, tell } from './counsel';
 import { Field } from './Orders';
 import { blocked, settle } from './rules';
 import { advised } from './advisors';
 import { cardArt } from './cards';
+import { Shield } from './art';
+import { Face } from './paint';
+import { Medal } from './Medal';
+import { Need } from './Die';
+import { Choice, When } from './Picks';
 
 // Orders as things to click: a card for every order a character, force, or holding can give where it stands,
 // and, for an order that needs particulars, pickers in place of a form.
@@ -52,6 +57,8 @@ export const ICONS: Record<string, string> = {
   wave: 'M2,8 C4.500,5.500 7,5.500 9.500,8 C12,10.500 14.500,10.500 17,8 C18.700,6.300 20.300,5.700 22,6 V9 C20.700,9 19.600,9.600 18.300,10.800 C15,14 11.500,14 8.200,10.800 C6.300,9 5.200,9 3.300,10.800 L2,12 Z M2,15 C4.500,12.500 7,12.500 9.500,15 C12,17.500 14.500,17.500 17,15 C18.700,13.300 20.300,12.700 22,13 V16 C20.700,16 19.600,16.600 18.300,17.800 C15,21 11.500,21 8.200,17.800 C6.300,16 5.200,16 3.300,17.800 L2,19 Z',
   check: 'M4,12.5 L6.5,10 L10,13.5 L17.5,6 L20,8.5 L10,18.5 Z',
   cross: 'M5,7 L7,5 L12,10 L17,5 L19,7 L14,12 L19,17 L17,19 L12,14 L7,19 L5,17 L10,12 Z',
+  spear: 'M12,1.500 L15.200,7.800 L12,10 L8.800,7.800 Z M11.200,10.800 H12.800 V22 H11.200 Z',
+  mail: 'M8,3.500 L10,5.500 H14 L16,3.500 L21.500,7 L19,11.500 L17.300,10.500 V20.500 H6.700 V10.500 L5,11.500 L2.500,7 Z',
   staff: 'M11.2,8.5 H12.8 V21 H11.2 Z M12,2.5 L13.4,5.4 L16.5,5.8 L14.2,7.9 L14.8,11 L12,9.5 L9.2,11 L9.8,7.9 L7.5,5.8 L10.6,5.4 Z',
   die: 'M12,1.8 L21,7 V17 L12,22.2 L3,17 V7 Z M12,4.6 L7.2,12.8 H16.8 Z M10.7,4.7 L5,8 L6,12 Z M13.3,4.7 L19,8 L18,12 Z M7.6,14.200 L12,20 L16.4,14.200 Z M4.700,10 V15.900 L9.700,18.800 L6,13.700 Z M19.300,10 V15.900 L14.300,18.800 L18,13.700 Z',
   bell: 'M12,2.5 C12.900,2.5 13.5,3.1 13.5,4 C16.500,4.700 18,7 18,10.500 C18,14.500 19,16 20.500,17 V18.500 H3.500 V17 C5,16 6,14.500 6,10.500 C6,7 7.500,4.700 10.500,4 C10.500,3.1 11.100,2.5 12,2.5 Z M9.800,19.500 H14.200 C14.200,20.900 13.200,21.800 12,21.800 C10.800,21.800 9.800,20.900 9.800,19.500 Z',
@@ -169,23 +176,7 @@ function ActCard(p: { s: Spec; who: number; onPick: () => void }) {
   );
 }
 
-// ---------- the order in hand: its particulars as things to pick ----------
-function Choice(p: { q: Param; o: Order; set: (k: string, v: any) => void }) {
-  const ui = useUI(), { q, o } = p, opts = q.opts!(ui.g, o), v = o.p[q.key];
-  if (!opts.length) return <div class="pickrow"><span class="lbl">{q.label}</span><span class="muted">Nothing here to choose from.</span></div>;
-  const when = q.key === 'when';
-  return (
-    <div class="pickrow">
-      <span class="lbl">{q.label}</span>
-      <div class={`opts ${opts.length > 6 ? 'many' : ''}`}>
-        {opts.map(x => {
-          const [head, ...rest] = when ? [x.v === 'pre' ? 'Before the march' : 'After the march'] : x.l.split(': ');
-          return <button type="button" key={String(x.v)} class={`opt ${String(x.v) === String(v) ? 'on' : ''}`} onClick={() => p.set(q.key, x.v)}><b>{head}</b>{rest.length > 0 && <span>{rest.join(': ')}</span>}</button>;
-        })}
-      </div>
-    </div>
-  );
-}
+// ---------- the order in hand: a card of its own, with what is left open to pick up ----------
 export function Stepper(p: { value: number; min?: number; max?: number; step?: number; onChange: (v: number) => void; unit?: string }) {
   const min = p.min ?? 0, max = p.max ?? 99999, big = p.step ?? 10, set = (v: number) => p.onChange(Math.max(min, Math.min(max, Math.round(v))));
   return (
@@ -219,17 +210,23 @@ export function InHand(p: { float?: boolean; children?: ComponentChildren }) {
     else ui.give(draft.code, who, draft.p);
     done();
   };
+  const art = cardArt(g, draft), when = shown.find(q => q.key === 'when');
   return (
     <div class={`inhand ${p.float ? 'float' : ''}`}>
-      <div class="inhand-head"><Icon name={ICON_OF[spec.code] || 'star'} size={34} /><div><b>{spec.name}</b><span class="muted">{c ? c.name : f ? f.name : P.name}</span></div><button type="button" class="x" aria-label="Put the order down" onClick={done}><Icon name="cross" flat size={14} /></button></div>
-      <p class="help">{spec.help}</p>
-      {shown.map(q => q.type === 'choice' ? <Choice key={q.key} q={q} o={draft} set={set} />
-        : q.type === 'num' ? <div class="pickrow" key={q.key}><span class="lbl">{q.label}</span><div><Stepper value={+draft.p[q.key] || 0} min={q.min} max={q.max} onChange={v => set(q.key, v)} />{q.hint && <span class="muted small hint">{q.hint}</span>}</div></div>
+      <div class="ih-art" style={art ? `background-image:url(${art})` : ''}>
+        {c ? <span class="medal ih-who" title={c.name}><Face c={c} g={g} size={58} /></span> : f ? <span class="ih-who" title={f.name}><Medal g={g} f={f} size={64} /></span> : <span class="ih-who arms" title={P.name}><Shield name={P.name} faction={P.faction} size={58} /></span>}
+        <h3>{spec.name}</h3>
+        {spec.acts ? <span class="flames" title="Takes one action">{Array.from({ length: spec.acts }, (_, i) => <i key={i} />)}</span> : null}
+        <button type="button" class="x" aria-label="Put the order down" onClick={done}><Icon name="cross" flat size={13} /></button>
+      </div>
+      <details class="ih-says"><summary>{BRIEF[spec.code] || spec.help.split('. ')[0] + '.'}</summary><p>{spec.help}</p></details>
+      {shown.filter(q => q !== when).map(q => q.type === 'choice' ? <Choice key={q.key} o={draft} k={q.key} label={q.label} opts={q.opts!(g, draft)} set={v => set(q.key, v)} />
+        : q.type === 'num' ? <div class="pick" key={q.key}><h4>{q.label}</h4><Stepper value={+draft.p[q.key] || 0} min={q.min} max={q.max} onChange={v => set(q.key, v)} />{q.hint && <span class="muted small hint">{q.hint}</span>}</div>
         : <Field key={q.key} q={q} o={draft} f={f} set={set} />)}
+      {when && <When value={String(draft.p.when)} onPick={v => set('when', v)} />}
       {p.children}
-      {odds !== null && odds !== undefined && <p class="odds">The clerks judge the chance: <b>{oddsWord(odds)}</b>.</p>}
       {warn.map(w => <p class="warn" key={w}>{w}</p>)}
-      <div class="actions"><Btn kind="seal" onClick={give} disabled={!!missing || ui.locked} title={missing ? `Still needed: ${missing.label}` : ''}>{ui.editing ? 'Save the change' : 'Give the order'}</Btn><Btn kind="quiet" onClick={done}>Never mind</Btn></div>
+      <div class="ih-foot">{odds !== null && odds !== undefined && <Need chance={odds} size={24} />}<Btn kind="seal" onClick={give} disabled={!!missing || ui.locked} title={missing ? `Still needed: ${missing.label}` : ''}>{ui.editing ? 'Save the change' : 'Give the order'}</Btn></div>
     </div>
   );
 }
@@ -250,4 +247,3 @@ export function Given(p: { who: number; also?: number[]; empty?: ComponentChildr
     </div>
   );
 }
-void SPEC_LIST; void charsIn; void forcesAt;

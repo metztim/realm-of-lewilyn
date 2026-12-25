@@ -86,6 +86,7 @@
 /* ---------- the stage ---------- */
 .stage > .map { position: absolute; inset: 0; }
 .cmdbar { position: absolute; z-index: 3; left: calc(var(--in-l) + 14px); top: calc(var(--in-t) + 18px); max-width: calc(100% - var(--in-l) - 92px); display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; padding: 7px 9px 7px 8px; }
+.stage:has(.prov) .cmdbar { max-width: calc(100% - var(--in-l) - 416px); }
 .cmd-who { display: flex; align-items: center; gap: 10px; flex-shrink: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
 .cmd-who .medal { width: 40px; height: 40px; border-width: 3px; }
 .cmd-who b, .cmd-who span { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
@@ -213,7 +214,6 @@
 
 /* ---------- a sheet laid on the picture ---------- */
 .plaque { position: absolute; z-index: 4; right: 12px; top: calc(var(--in-t) + 16px); bottom: 14px; width: min(430px, calc(100% - var(--in-l) - 24px)); overflow-y: auto; padding: 8px 9px 18px; }
-.plaque-x + .vitals > .gauge:first-child, .plaque-x + .gauge { padding-right: 30px; }
 .plaque-x { position: absolute; z-index: 1; top: 2px; right: 0; }
 .plaque-tab { position: absolute; z-index: 3; right: 14px; top: calc(var(--in-t) + 36px); height: 38px; display: inline-flex; align-items: center; gap: 8px; padding: 0 15px 0 12px; border: 1px solid #1a0d04; border-radius: 4px; background: linear-gradient(180deg, #5b3c20, #2f1d0e); box-shadow: inset 0 0 0 1px rgba(255,214,140,.2), 0 4px 10px rgba(10,4,0,.45); color: #f8e8c6; font: 700 14px/1 var(--sans); cursor: pointer; }
 .plaque-tab span { display: block; text-box: trim-both cap alphabetic; }
@@ -222,7 +222,6 @@
 .caption header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .caption h3 { display: block; text-box: trim-both cap alphabetic; font: 600 25px/1.05 var(--display); letter-spacing: .01em; color: var(--bright); }
 .caption .fx, .caption .sights, .caption .actions, .caption .made, .caption .gauge { margin-top: 13px; }
-.caption .gauge { grid-template-columns: auto 1fr auto; margin-bottom: 0; }
 .made { display: flex; flex-wrap: wrap; gap: 7px 14px; }
 .made .made-item { gap: 5px; color: var(--soft); }
 .made .made-item b { display: block; text-box: trim-both cap alphabetic; font: 700 14px/1 var(--sans); color: var(--good); }
@@ -302,14 +301,6 @@ aside.seal-sheet { left: 50%; top: calc(var(--in-t) + 20px); max-height: calc(10
 .did-who { padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; }
 .did-who:hover b { color: var(--hi); }
 
-/* ---------- the books ---------- */
-.panel.books { position: absolute; z-index: 8; right: 0; top: var(--beam); bottom: var(--in-b); width: min(640px, calc(100% - var(--in-l))); display: flex; flex-direction: column; border-width: 0 0 0 2px; }
-.books .tabs { overflow-x: auto; scrollbar-width: none; }
-.books .tabs button { flex: 1 0 auto; padding: 0 10px; font-size: 14px; }
-.books .tabs .x { flex: 0 0 40px; width: 40px; height: 40px; border-radius: 0; }
-.toast { bottom: calc(var(--low) + 14px); }
-.app:has(.hand.aside) .toast { bottom: calc(var(--in-b) + 250px); }
-
 /* ---------- beside a chat: about half a screen ---------- */
 @media (max-width: 1100px) {
   .plaque { width: min(390px, calc(100% - var(--in-l) - 24px)); }
@@ -340,7 +331,7 @@ aside.seal-sheet { left: 50%; top: calc(var(--in-t) + 20px); max-height: calc(10
   .rail .medal { width: 48px; height: 48px; border-width: 3px; }
   .rail-item > b { max-width: 64px; font-size: 10.5px; }
   .rail-rule { width: 2px; height: 34px; margin-top: 8px; background: linear-gradient(180deg, transparent, #c9973f, transparent); }
-  .cmdbar { max-width: calc(100% - 28px); }
+  .cmdbar, .stage:has(.prov) .cmdbar { max-width: calc(100% - 28px); }
   .hand { left: 0; }
   .hand-in { grid-template-columns: minmax(0, 1fr); width: 100%; }
   .talk-bust { display: none; }
@@ -371,5 +362,5 @@ aside.seal-sheet { left: 50%; top: calc(var(--in-t) + 20px); max-height: calc(10
 .ticker-text span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 
 /* ---------- vellum: whatever is written on lies on the table as a leaf with an inked edge ---------- */
-.plaque, .caption, aside.sheet, .cmdbar, .inhand, .dialog, .prov, .play, .ticker, .folkcard, .recap .ledger-in, .cries-foot .signs, .folk-also, .toast, .panel.books { border: 1px solid var(--came2); background: var(--vellum); box-shadow: var(--float-shadow); }
+.plaque, .caption, aside.sheet, .cmdbar, .inhand, .dialog, .prov, .play, .ticker, .folkcard, .recap .ledger-in, .cries-foot .signs, .folk-also, .toast { border: 1px solid var(--came2); background: var(--vellum); box-shadow: var(--float-shadow); }
 .plaque, .caption, aside.sheet, .inhand, .dialog, .recap .ledger-in { border: 14px solid transparent; border-image: var(--inked) 20 / 14px; }

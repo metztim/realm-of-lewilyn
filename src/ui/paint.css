@@ -62,26 +62,10 @@ details.fx-box > .fx { margin-top: 10px; }
 @media (prefers-reduced-motion: reduce) { .smoke { display: none; } }
 
 /* ---------- the panel beside a holding ---------- */
-.shares { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; margin: 18px 0; }
-.shares button { display: grid; justify-items: center; gap: 6px; padding: 6px 0 8px; border: 1.5px solid transparent; border-radius: 3px; background: none; color: var(--text); cursor: pointer; }
-.shares button:hover { background: var(--came); } .shares button.on { border-color: var(--on-line); background: var(--on-bg); }
-.shares s { display: flex; align-items: flex-end; width: 22px; height: 62px; border-radius: 2px; background: var(--well); box-shadow: inset 0 0 0 1px var(--came2); overflow: hidden; }
-.shares s i { display: block; width: 100%; background: linear-gradient(180deg, var(--stain), var(--amber)); }
-.shares b { font: 700 14px/1 var(--sans); } .shares .none b { opacity: .35; }
-.shares button:focus-visible, .faces button:focus-visible { outline: 2px solid var(--hi); outline-offset: 1px; }
-.gauge-bar.good, .gauge-bar.bad { display: block; padding: 0; border: var(--edge2); border-radius: 0; box-shadow: none; }
 .plaque > .ask + .acts, .plaque > .ask + .actions-of { margin-top: 18px; }
-.vitals { margin-top: 4px; } .ask + .vitals { margin-top: 18px; }
-.plaque .store { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 12px 14px; padding: 14px 0; border: solid var(--came); border-width: 1px 0; }
-.plaque .store span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 7px; line-height: 1; }
-.plaque .store em { flex-basis: 100%; font: 400 13px/1 var(--sans); color: var(--soft); } .plaque .store b { font: 600 19px/1 var(--serif); }
-.plaque .store i { font: 600 13px/1 var(--sans); color: var(--good); } .plaque .store i.less { color: var(--ember); }
 .faces { display: flex; flex-wrap: wrap; gap: 14px; margin: 18px 0; }
 .faces button { display: grid; justify-items: center; gap: 9px; padding: 5px 4px 2px; border: 0; background: none; cursor: pointer; } .faces .candles.small { margin: 0; }
 .faces button:hover .face { filter: brightness(1.14); }
-.cost { display: flex; flex-wrap: wrap; gap: 10px 22px; margin: 4px 0 16px; }
-.cost span { display: grid; gap: 5px; font: 400 13.5px/1 var(--sans); color: var(--soft); } .cost b { font: 600 24px/1 var(--display); color: var(--bright); } .cost .short b { color: var(--ember); }
-.land { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; font: 700 14px/1 var(--sans); }
 
 /* ---------- orders as signs ---------- */
 .actions-of > h3 { font-size: 21px; margin-bottom: 12px; }

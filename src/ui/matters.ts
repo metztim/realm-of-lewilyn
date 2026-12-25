@@ -1,7 +1,4 @@
-import {
-  SPECS, allForces, defStr, dist, findPath, fmt, forceStr, forecast, hostile, locAt, ownChars, ownForces, soldiers, trimPath, workName,
-  type Force, type Game, type Order, type Outlook, type Position,
-} from '../engine';
+import { SPECS, allForces, defStr, dist, findPath, fmt, forceStr, forecast, hostile, locAt, needOf, ownChars, ownForces, soldiers, trimPath, workName, type Force, type Game, type Order, type Outlook, type Position } from '../engine';
 import type { Chapter, Mark, Table, TablePlan } from '../net/table';
 import { AHEAD, warningsOf, withOrders } from './ahead';
 import { advised, matters, takeAll, type Matter, type Option, type Plan } from './advisors';
@@ -117,7 +114,7 @@ export function roadMarks(g: Game, P: Position, orders: Order[]): Mark[] {
       const t = g.forces[+o.p.target]; if (!t) continue;
       const r = forceStr(g, f) / Math.max(1, t.type === 'location' ? defStr(g, t) : forceStr(g, t));
       out.push({ icon: 'sword', text: r >= 9.95 ? '10+ : 1' : `${r.toFixed(1)} : 1`, tone: r >= 1.2 ? 'good' : r >= 0.85 ? 'info' : 'bad', title: `${f.name} is ${r.toFixed(1)} times as strong as ${t.name}, as far as the house knows` });
-    } else { const s = SPECS[o.code]; let p: number | null | undefined; try { p = s?.odds?.(g, o); } catch { p = null; } if (typeof p === 'number') out.push({ icon: 'star', text: `${p}%`, tone: p >= 65 ? 'good' : p >= 35 ? 'info' : 'bad', title: `Chance of success` }); }
+    } else { const s = SPECS[o.code]; let p: number | null | undefined; try { p = s?.odds?.(g, o); } catch { p = null; } if (typeof p === 'number') out.push({ icon: 'die', text: `${needOf(p)}+`, tone: p >= 65 ? 'good' : p >= 35 ? 'info' : 'bad', title: `Succeeds on ${needOf(p)} or more of twenty, ${p} times in a hundred` }); }
   }
   return out;
 }

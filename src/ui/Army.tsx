@@ -5,10 +5,11 @@ import { glassOf } from './art';
 import { Face } from './paint';
 import { useDark } from './theme';
 import { Field, piece, rampart, ranks, useSoldiers } from './troops';
-import { Actions, Stepper } from './Act';
+import { Actions, Icon, Stepper } from './Act';
 import { marchOf } from './counsel';
 import { UnitAhead } from './Outlook';
-import { Fact, Ordered, Plaque } from './Parts';
+import { Bar, Fact, Ordered, Plaque } from './Parts';
+import { GOOD_SIGN, Tokens, itemSign } from './Picks';
 
 // A force as something to look at: the host drawn up on a field as it will stand in battle, with its commander's
 // pavilion behind the line and its camp behind that. A leader is placed by dragging their face onto a company,
@@ -22,6 +23,12 @@ const perOf = (f: Force) => { const most = Math.max(1, ...f.slots.map(t => t ? t
 function Block(p: { t: Troop; glass: string; per: number; night: boolean }) {
   const R = ranks({ full: figuresOf(p.t.n, p.per), alive: 99, glass: p.glass, up: false, night: p.night, what: TROOPS[p.t.kind].name }), h = R.tall + 8 + (R.rows - 1) * R.RH + 8;
   return <svg class="block" viewBox={`-68 ${-R.tall - 6 - (R.rows - 1) * R.RH} 136 ${h}`} preserveAspectRatio="xMidYMax meet" aria-hidden="true">{R.figs}</svg>;
+}
+
+/** Three soldiers of a kind, for a choice between kinds. */
+export function Troopers(p: { kind: string; cloth: number }) {
+  const { g } = useUI(), night = useDark(), R = ranks({ full: 3, alive: 99, glass: glassOf(g.pos[p.cloth]?.faction ?? 0), up: false, night, what: TROOPS[p.kind].name }); useSoldiers();
+  return <svg class="troopers" viewBox={`-34 ${-R.tall - 4} 68 ${R.tall + 14}`} preserveAspectRatio="xMidYMax meet" aria-hidden="true">{R.figs}</svg>;
 }
 
 /** The slot a character will stand in once this month's orders are carried out. */
@@ -141,12 +148,6 @@ function Muster(p: { f: Force }) {
   );
 }
 
-export function Gauge(p: { label: string; value: number; max: number; text: string; tone?: string }) {
-  return <div class="gauge"><span class="gauge-l">{p.label}</span><span class={`gauge-bar ${p.tone || ''}`}><i style={{ width: `${Math.max(0, Math.min(100, p.value / Math.max(1, p.max) * 100))}%` }} /></span><span class="gauge-t">{p.text}</span></div>;
-}
-function Chips<T extends string | number>(p: { value: T; opts: [T, string, string?][]; onPick: (v: T) => void; disabled?: boolean }) {
-  return <div class="opts">{p.opts.map(([v, l, s]) => <button type="button" key={String(v)} disabled={p.disabled} class={`opt ${v === p.value ? 'on' : ''}`} onClick={() => p.onPick(v)}><b>{l}</b>{s && <span>{s}</span>}</button>)}</div>;
-}
 export const Gone = (p: { what: string }) => { const ui = useUI(); return <div class="scene"><div class="scene-empty"><p>{p.what}</p><Btn onClick={() => ui.open({ k: 'map' })}>Back to the map</Btn></div></div>; };
 
 export function ArmyScene(p: { id: number }) {
@@ -172,28 +173,28 @@ export function ArmyScene(p: { id: number }) {
       <Plaque label="Orders of march">
         {field && (
           <>
-            <Gauge label="Food" value={food} max={mouths * 4} text={n ? `${fmt(food)} · ${(food / mouths).toFixed(1)} months` : `${fmt(food)}`} tone={n && food < n ? 'bad' : 'good'} />
-            <Gauge label="Load" value={w} max={cap} text={`${fmt(w)} of ${fmt(cap)}`} tone={w > cap ? 'bad' : ''} />
-            {n > 0 && <UnitAhead unit={f.id} />}
-            <h4>The march</h4>
+            <div class="vitals">
+              <Bar icon="wheat" what="Food carried, in months" value={food} max={mouths * 4} text={n ? (food / mouths).toFixed(1) : fmt(food)} tone={n && food < n ? 'bad' : 'good'} />
+              <Bar icon="crate" what={`Load, of ${fmt(cap)} it can bear`} value={w} max={cap} text={fmt(w)} tone={w > cap ? 'bad' : ''} />
+            </div>
             {march && end ? (
               <>
                 <p class="plaque-note">{reach >= pts.length ? <>{pts.length} {pts.length === 1 ? 'province' : 'provinces'} to <b>{locAt(g, end[0], end[1])?.name || coord(end[0], end[1]).replace('⁠', '')}</b>, all within this month’s reach.</> : <>{pts.length} provinces in all. This month the force gets {reach ? <>as far as <b>{coord(stop[0], stop[1]).replace('⁠', '')}</b></> : 'nowhere'}; order the rest next month.</>}</p>
-                <Chips value={mode} disabled={ui.locked} opts={[['march', 'March'], ['forced', 'Forced march', '30% farther, fights at 60%'], ['stealth', 'By stealth', '30% shorter, hard to sight']]} onPick={v => ui.give('V1', f.id, { path: march.p.path, mode: v }, '')} />
+                <Tokens label="How it marches" value={mode} disabled={ui.locked} of={[{ v: 'march', l: 'March', icon: 'march' }, { v: 'forced', l: 'Forced', s: 'farther, and tired', icon: 'horse' }, { v: 'stealth', l: 'By stealth', s: 'shorter, unseen', icon: 'eye' }]} onPick={v => ui.give('V1', f.id, { path: march.p.path, mode: v }, '')} />
               </>
             ) : null}
-            <div class="actions"><Btn kind="seal" disabled={ui.locked} onClick={toMap}>{march ? 'Change the march on the map' : 'Plan a march on the map'}</Btn><span class="muted" title="Movement points this month">{maxMP(g, f)} movement</span></div>
+            <div class="actions"><Btn kind="seal" disabled={ui.locked} onClick={toMap}>{march ? 'Change the march' : 'Plan a march'}</Btn><Fact icon="march" what="Movement points this month" n={maxMP(g, f)} /></div>
             <h4>When it meets an enemy</h4>
-            <Chips value={enc.resp} disabled={ui.locked} opts={[['ignore', 'March on'], ['attack', 'Attack'], ['block', 'Bar the way'], ['evade', 'Slip past']]} onPick={v => ui.give('B9', f.id, { resp: v, max: enc.max }, '')} />
-            {(enc.resp === 'attack' || enc.resp === 'block') && <div class="pickrow"><span class="lbl">Up to</span><div><Stepper value={enc.max} min={10} max={400} onChange={v => ui.give('B9', f.id, { resp: enc.resp, max: v }, '')} unit="% of its own strength" /></div></div>}
+            <Tokens label="When it meets an enemy" value={enc.resp} disabled={ui.locked} of={[{ v: 'ignore', l: 'March on', icon: 'march' }, { v: 'attack', l: 'Attack', icon: 'sword' }, { v: 'block', l: 'Bar the way', icon: 'shield' }, { v: 'evade', l: 'Slip past', icon: 'eye' }]} onPick={v => ui.give('B9', f.id, { resp: v, max: enc.max }, '')} />
+            {(enc.resp === 'attack' || enc.resp === 'block') && <div class="pick"><div><Stepper value={enc.max} min={10} max={400} onChange={v => ui.give('B9', f.id, { resp: enc.resp, max: v }, '')} unit="% of its own strength" /></div></div>}
             <h4>When it gives ground</h4>
-            <div class="share" title="A low mark saves lives and loses battles. A high one wins or dies."><div class="share-n"><b>{retreat}%</b><span>of its strength lost</span></div><div class="share-ctl"><input type="range" min={10} max={90} step={5} value={retreat} disabled={ui.locked} aria-label="Losses at which the force withdraws" onInput={e => ui.give('B8', f.id, { pct: +(e.target as HTMLInputElement).value }, '')} /></div></div>
+            <div class="retreat" title="A low mark saves lives and loses battles. A high one wins or dies."><Icon name="flag" size={30} /><div class="share-ctl"><input type="range" min={10} max={90} step={5} value={retreat} disabled={ui.locked} aria-label="Losses at which the force withdraws" onInput={e => ui.give('B8', f.id, { pct: +(e.target as HTMLInputElement).value }, '')} /></div><b>{retreat}%</b></div>
           </>
         )}
         {caps.length > 0 && <p class="plaque-note">Held captive here: {caps.map(c => c.name).join(', ')}.</p>}
-        <h4>{field ? 'Baggage' : 'In store'}</h4>
-        <div class="store">{Object.entries(f.stock).filter(([, x]) => x > 0).map(([k, x]) => <span key={k}><b>{fmt(x)}</b> {label(k).toLowerCase()}</span>)}{Object.keys(f.wares).length > 0 && <span><b>{fmt(Object.values(f.wares).reduce((s, x) => s + x, 0))}</b> wares</span>}{!Object.keys(f.stock).length && <span class="muted">Nothing.</span>}</div>
-        {field ? <Actions who={f.id} title="What the force can do" /> : <><div class="actions"><Btn onClick={() => ui.open({ k: 'city', id: f.id })}>To the holding</Btn></div><Actions who={f.id} /></>}
+        {(Object.keys(f.stock).length > 0 || Object.keys(f.wares).length > 0) && <div class="store">{Object.entries(f.stock).filter(([, x]) => x > 0).map(([k, x]) => <span key={k} title={label(k)}><Icon name={GOOD_SIGN[k] || itemSign(k)} size={30} /><b>{fmt(x)}</b></span>)}{Object.keys(f.wares).length > 0 && <span title="Wares"><Icon name="crate" size={30} /><b>{fmt(Object.values(f.wares).reduce((s, x) => s + x, 0))}</b></span>}</div>}
+        {field && n > 0 && <details class="fold"><summary>The months ahead</summary><UnitAhead unit={f.id} /></details>}
+        {field ? <Actions who={f.id} /> : <><div class="actions"><Btn onClick={() => ui.open({ k: 'city', id: f.id })}>To the holding</Btn></div><Actions who={f.id} /></>}
       </Plaque>
     </div>
   );

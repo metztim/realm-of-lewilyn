@@ -21,6 +21,15 @@ export function Ordered(p: { who: number }) {
   return <div class="ordered">{list.map(o => { const t = tell(g, o), who = g.chars[o.who]?.name; return <button type="button" key={o.uid} class="did" disabled={ui.locked} title={`${who ? `${who}: ` : ''}${SPECS[o.code]?.name}${t ? `, ${t}` : ''}.${ui.locked ? '' : ' Click to take it back.'}`} onClick={() => ui.strike(o.uid)}><Icon name={ICON_OF[o.code] || 'star'} size={24} tone="cobalt" /><span>{t && t.length <= 28 ? t : SPECS[o.code]?.name}</span></button>; })}</div>;
 }
 
+/** The painted head of a sheet: what it is about, and a number or two. */
+export function Banner(p: { art: string; title: string; children?: ComponentChildren }) {
+  return <header class="banner" style={p.art ? `background-image:url(${p.art})` : ''}><h3>{p.title}</h3>{p.children && <span class="signs">{p.children}</span>}</header>;
+}
+/** How full something is, with its sign. */
+export function Bar(p: { icon: string; what: string; value: number; max: number; text: string; tone?: string }) {
+  return <div class="tube" title={`${p.what}: ${p.text}`}><Icon name={p.icon} size={28} tone={p.tone === 'gold' ? 'gold' : p.tone === 'bad' ? 'ruby' : p.tone === 'good' ? 'emerald' : ''} /><span class={`tube-in ${p.tone || ''}`}><i style={{ width: `${Math.max(0, Math.min(100, p.value / Math.max(1, p.max) * 100))}%` }} /></span><b>{p.text}</b></div>;
+}
+
 /** The written side of a scene. It opens by itself when a part of the picture is chosen, and in a wide window. */
 export function Plaque(p: { label: string; chosen?: boolean; onShut?: () => void; children: ComponentChildren }) {
   const [up, setUp] = useState(() => window.matchMedia('(min-width: 1440px)').matches), open = up || p.chosen;

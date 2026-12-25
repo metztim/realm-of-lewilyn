@@ -41,6 +41,7 @@ import './table.css';
 import './paint.css';
 import './party.css';
 import './tale.css';
+import './tools.css';
 
 // ------------------------------------------------------------------ the desk
 
@@ -48,6 +49,9 @@ import './tale.css';
 const eyeOf = (s: Scene, past: boolean): { what: string; id: number } => (past || s.k === 'door' ? { what: 'past', id: 0 } : { what: ({ map: 'map', city: 'holding', army: 'force', char: 'character', people: 'people', house: 'house', battle: 'battle' } as const)[s.k], id: 'id' in s ? s.id : 0 });
 /** The month in which the player last chose how to play, so that each month asks once. Kept for this browser. */
 const began = { key: (g: Game) => `lewilyn-began:${g.name}:${g.player}`, get(g: Game) { try { return +(localStorage.getItem(began.key(g)) || -1) >= g.turn; } catch { return true; } }, set(g: Game) { try { localStorage.setItem(began.key(g), String(g.turn)); } catch { /* no storage here */ } } };
+
+/** The sign on each ribbon of the books. */
+const PAGE: Record<Tab, string> = { report: 'scroll', council: 'people', orders: 'quill', reach: 'sun', heralds: 'horn', letters: 'talk', almanac: 'book' };
 
 export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: boolean; table?: TableLink }) {
   const g = p.g, P = g.pos[g.player], net = p.net, role = roleOf(P.arch);
@@ -281,7 +285,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
               )}
               {tab && (
                 <aside class="panel books">
-                  <nav class="tabs noprint">{tabs.map(([k, l]) => <button key={k} type="button" class={tab === k ? 'on' : ''} onClick={() => setTab(k)}><span>{l}</span></button>)}<button type="button" class="x" aria-label="Close the books" title="Close" onClick={() => setTab(null)}><Icon name="cross" flat size={13} /></button></nav>
+                  <nav class="tabs noprint">{tabs.map(([k, l]) => <button key={k} type="button" class={tab === k ? 'on' : ''} onClick={() => setTab(k)}><Icon name={PAGE[k]} flat size={17} /><span>{l}</span></button>)}</nav><button type="button" class="x books-x" aria-label="Close the books" title="Close" onClick={() => setTab(null)}><Icon name="cross" flat size={13} /></button>
                   {tab === 'council' && <CouncilTab auto={auto} setAuto={setAuto} onSeal={() => ui.turnTo('seal')} />}
                   {tab === 'report' && <ReportTab />}
                   {tab === 'orders' && <OrdersTab />}

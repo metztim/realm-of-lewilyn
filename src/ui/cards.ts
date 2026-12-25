@@ -12,12 +12,13 @@ const OF: Record<string, string> = {
   M0: 'hearth', M1: 'sight-siege', M2: 'sight-burning', M3: 'sight-host', M4: 'sight-barrow', M5: 'watch', M6: 'sight-range', M7: 'drill', M8: 'forage', M9: 'sight-siege', M11: 'works', M12: 'purse', V1: 'sight-road',
 };
 /** What is studied, as things on a table. */
-const STUDY: Record<string, string> = { cmb: 'duel', tac: 'survey', inf: 'parley', arcana: 'spell', faith: 'shrine', lore: 'book', shadow: 'spy', steward: 'keys', commerce: 'market', engineer: 'works', wood: 'sight-wolves' };
+export const STUDY: Record<string, string> = { cmb: 'duel', tac: 'survey', inf: 'parley', arcana: 'spell', faith: 'shrine', lore: 'book', shadow: 'spy', steward: 'keys', commerce: 'market', engineer: 'works', wood: 'sight-wolves' };
 
 /** What the people are sent to do, by the trade that grows the most. */
-const TRADE: Record<string, string> = { farm: 'harvest', herd: 'forage', wood: 'works', quarry: 'works', mine: 'forge', smith: 'forge', armour: 'muster', craft: 'market', labour: 'works' };
+export const TRADE: Record<string, string> = { farm: 'harvest', herd: 'forage', wood: 'works', quarry: 'works', mine: 'forge', smith: 'forge', armour: 'muster', craft: 'market', labour: 'works' };
 
-const url = (n: string) => ART[n] || ART[`still-${n}`] || '';
+/** A picture of the studio by its name, whatever shelf it stands on. */
+export const url = (n: string) => ART[n] || ART[`still-${n}`] || '';
 /** The picture for one order, as an address the page can load. */
 export function cardArt(g: Game, o: Order | undefined): string {
   if (!o) return url('letter');
