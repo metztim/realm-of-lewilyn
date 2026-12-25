@@ -2,6 +2,7 @@ import {
   DEEDS, GUILDS, SPECS, STATNAME, TROOPS, allForces, deedLimit, defStr, dist, forceStr, forecast, forcesAt, fmt, hostile, locAt, openContests, ownChars, ownForces, soldiers, stat, stockWeight, capacity,
   type Character, type Force, type Game, type Job, type Order, type Position,
 } from '../engine';
+import { does, theyDo, type Role } from '../net/roles';
 import { blocked, settle } from './rules';
 import { BOLD, SEATS, SEAT_LIST, actsOf, counsel, first, follow, marchOf, milOf, plannedActs, seatsOf, weigh, type Advice, type Seat } from './counsel';
 
@@ -15,23 +16,23 @@ export { SEATS, SEAT_LIST, seatsOf, first, type Seat };
 
 // ---------- the course of the house ----------
 export type Tag = 'grow' | 'coin' | 'arms' | 'reach' | 'fame' | 'care';
-export interface Course { id: string; name: string; seat: Seat; blurb: string; means: string; persona: string; landed: boolean; w: Partial<Record<Tag, number>> }
+export interface Course { id: string; name: string; seat: Seat; blurb: string; means: (r: Role) => string; persona: string; landed: boolean; w: Partial<Record<Tag, number>> }
 export const COURSES: Course[] = [
   { id: 'tend', name: 'Tend the land', seat: 'land', landed: true, persona: 'builder', w: { grow: 3, coin: 2, reach: -3 },
     blurb: 'People, prosperity, and a full treasury first. The host keeps the walls and stays at home.',
-    means: 'The council puts public works, stewards, the market, and guilds of trade first, and proposes no march against anyone.' },
+    means: r => `${theyDo(r, 'put')} public works, stewards, the market, and guilds of trade first, and ${does(r, 'propose')} no march against anyone.` },
   { id: 'arm', name: 'Raise the host', seat: 'host', landed: true, persona: 'builder', w: { arms: 3, grow: 1 },
     blurb: 'More soldiers, better drilled, behind higher walls. Nobody is attacked yet, and nobody finds you weak.',
-    means: 'The council puts mustering, drill, walls, and the forges first. It still starts no fight on its own word.' },
+    means: r => `${theyDo(r, 'put')} mustering, drill, walls, and the forges first. A fight still needs your own word.` },
   { id: 'reach', name: 'Take new land', seat: 'host', landed: true, persona: 'conqueror', w: { reach: 3, arms: 2 },
-    blurb: 'Win holdings, by the sword or by swaying their elders. The council proposes the marches; you give the word.',
-    means: 'The council looks for holdings your host can take or your envoys can sway, and arms for it. Every attack stays your call.' },
+    blurb: 'Win holdings, by the sword or by swaying their elders. Marches are proposed; you give the word.',
+    means: r => `${theyDo(r, 'look')} for holdings your host can take or your envoys can sway, and ${does(r, 'arm')} for it. Every attack stays your call.` },
   { id: 'name', name: 'Win a name', seat: 'name', landed: false, persona: 'company', w: { fame: 3 },
     blurb: 'Deeds, lairs, learning, and contests. The house is spoken of, and its people grow.',
-    means: 'The council puts study, deeds, bounties, lairs, and the heralds’ contests first.' },
+    means: r => `${theyDo(r, 'put')} study, deeds, bounties, lairs, and the heralds’ contests first.` },
   { id: 'purse', name: 'Fill the purse', seat: 'purse', landed: false, persona: 'hero', w: { coin: 3, fame: 1 },
     blurb: 'Bounties, paid service, and purses. A band eats what it earns.',
-    means: 'The council puts paid service, bounties, and contests with a purse first.' },
+    means: r => `${theyDo(r, 'put')} paid service, bounties, and contests with a purse first.` },
 ];
 /** The courses this kind of house can set: a band without a hall has no land to tend. */
 export const coursesFor = (P: Position) => COURSES.filter(c => (P.arch === 'hero' ? !c.landed : c.id !== 'purse'));

@@ -5,7 +5,7 @@
   const $ = id => document.getElementById(id), game = $('game'), log = $('log');
   const KEEP = 'lewilyn-practice-chat', QUIET = ['send_letter', 'read_letters', 'suggest_improvement'];
   const DOING = {
-    sit_down: 'Sat down at the table', turn_to: 'Turned your screen', show: 'Showed you something', propose: 'Laid out plans', decide: 'Put it on the desk', fill_in: 'Left the rest to the council',
+    sit_down: 'Sat down at the table', turn_to: 'Turned your screen', show: 'Showed you something', propose: 'Laid out plans', decide: 'Put it on the desk', fill_in: 'Left the rest to your people', tell: 'Played a scene on your screen', listen: 'Listened', show_round: 'Showed you round',
     forecast: 'Reckoned the months ahead', seal_orders: 'Saw to the seal', set_strategy: 'Wrote down the strategy', look_at_table: 'Looked at your screen', read_report: 'Read the report', write_orders: 'Wrote orders', remove_orders: 'Took orders back',
   };
 
@@ -16,7 +16,7 @@
   async function call(name, args = {}) {
     const r = await rpc('tools/call', { name, arguments: args }), text = (r.content || []).map(c => c.text).join('\n');
     if (r.isError) throw new Error(text);
-    if (narrow() && !document.body.classList.contains('on-game') && ['turn_to', 'show', 'propose'].includes(name)) $('tab-game').querySelector('i').hidden = false;
+    if (narrow() && !document.body.classList.contains('on-game') && ['turn_to', 'show', 'propose', 'tell'].includes(name)) $('tab-game').querySelector('i').hidden = false;
     return { text, card: r.structuredContent || null, data: (() => { try { return JSON.parse(r.content[0].text); } catch { return null; } })() };
   }
 
@@ -50,7 +50,9 @@
   addEventListener('message', e => {
     const m = e.data; if (!m || typeof m !== 'object') return;
     if (e.source === game.contentWindow) {
-      if (m.method === 'practice/ready') { dress(); ready(); return; }
+      if (m.method === 'practice/ready') { dress(); game.contentWindow.postMessage({ method: 'practice/beside', on: true }, '*'); ready(); return; }
+      // what is said to somebody on the screen is said here, too
+      if (m.method === 'practice/said') { said(String(m.text || '').slice(0, 300)); return; }
       const w = waiting.get(m.id); if (w) { waiting.delete(m.id); m.error ? w.no(new Error(m.error.message)) : w.ok(m.result); }
       return;
     }
@@ -123,8 +125,9 @@
     t.facts = facts.join('\n').slice(0, 9000); t.text = r.text;
   }
 
+  let kept = '';
   async function said(text) {
-    text = text.trim(); if (!text || busy) return;
+    text = text.trim(); if (!text) return; if (busy) { kept = text; return; }
     busy = true; $('send').disabled = true; chips([]);
     talk.push({ role: 'you', text }); draw(talk[talk.length - 1]);
     const t = { role: 'them', text: '', did: [], card: null }, el = draw(t);
@@ -148,13 +151,14 @@
     }
     if (t.did.includes('seal_orders')) opening = '';
     wait.remove(); talk.push(t); save(); busy = false; stop = null; $('send').disabled = false; suggest(t); down();
+    if (kept) { const next = kept; kept = ''; said(next); }
   }
 
   // ---------- what one might say
   function chips(list) { $('chips').replaceChildren(...list.map(s => { const b = document.createElement('button'); b.type = 'button'; b.textContent = s; b.onclick = () => said(s); return b; })); }
   function suggest(t) {
     if (!t) return chips(['Just the big question', 'Walk me through it', 'Take the month for me', 'Freestyle: what should worry me?']);
-    if (t.did.includes('propose')) return chips(['Which would you take?', 'Do plan A', 'Let the council argue it out', 'Do the rest and seal it']);
+    if (t.did.includes('propose')) return chips(['Which would you take?', 'Do plan A', 'Hear the officers argue it out', 'Do the rest and seal it']);
     if (t.did.includes('seal_orders')) return chips(['What happened?', 'Just the big question', 'Walk me through it']);
     chips(['Go on', 'Do the rest', 'What if we saved every crown?', 'Seal it']);
   }
@@ -168,7 +172,7 @@
 
   function greet() {
     const el = document.createElement('div'); el.className = 'note';
-    el.textContent = 'This is a practice chronicle of its own. You are the head of House Brackwater, in the third month. The chat and the game share one table: say what you want here, or click it there. How shall we play the month?';
+    el.textContent = 'This is a practice chronicle of its own. You are the captain of House Brackwater, in the third month, and this is your squire. The chat and the game share one table: say what you want here, or say it or click it there. How shall we play the month?';
     log.append(el); suggest(null);
   }
   greet(); talk.forEach(draw); if (talk.length) suggest(talk[talk.length - 1]);

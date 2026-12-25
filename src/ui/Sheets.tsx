@@ -28,7 +28,7 @@ export function CourseSheet(p: { onClose: () => void }) {
     <aside class="sheet course-sheet noprint">
       <header><h3>Set a course</h3>{shut}</header>
       <div class="courses">{coursesFor(P).map(c => (
-        <button type="button" key={c.id} class={`course-pick ${course?.id === c.id ? 'on' : ''}`} title={c.blurb} disabled={ui.locked} onClick={() => { ui.setPlan({ course: c.id, goals: plan.goals }); setChoosing(false); if (ui.seats[c.seat]) ui.speak(ui.seats[c.seat]!.id, c.means.length <= 200 ? c.means : c.blurb); }}>
+        <button type="button" key={c.id} class={`course-pick ${course?.id === c.id ? 'on' : ''}`} title={c.blurb} disabled={ui.locked} onClick={() => { ui.setPlan({ course: c.id, goals: plan.goals }); setChoosing(false); if (ui.seats[c.seat]) ui.speak(ui.seats[c.seat]!.id, c.means(ui.role)); }}>
           <i style={`background-image:url(${ART[COURSE_ART[c.id]] || ''})`} /><Face who={ui.seats[c.seat]?.id || 0} size={34} /><b>{c.name}</b>
         </button>))}
       </div>
@@ -37,7 +37,7 @@ export function CourseSheet(p: { onClose: () => void }) {
   return (
     <aside class="sheet course-sheet noprint">
       <header>
-        <button type="button" class="course-now" title={`${course.means} Click to change course.`} onClick={() => setChoosing(true)}><Face who={ui.seats[course.seat]?.id || 0} size={44} /><h3>{course.name}</h3><i class="chev" /></button>{shut}
+        <button type="button" class="course-now" title={`${course.means(ui.role)} Click to change course.`} onClick={() => setChoosing(true)}><Face who={ui.seats[course.seat]?.id || 0} size={44} /><h3>{course.name}</h3><i class="chev" /></button>{shut}
       </header>
       <div class="goalbars">{pursued(g, P, plan).map(x => { const eta = ui.ahead.eta[x.id], done = x.now >= x.target; return (
         <button type="button" key={x.id} title={x.note} disabled={x.unit == null} onClick={() => x.unit != null && go(x.unit)}>

@@ -19,6 +19,7 @@ const open = (): Room => {
   return new Room({ game: openPractice({ seed: 412, arch: 'captain', house: 'Brackwater', months: 2 }) });
 };
 const room = open(), mcp = createMcp();
+room.spoke = text => parent.postMessage({ method: 'practice/said', text }, '*');
 let saving: ReturnType<typeof setTimeout> | undefined;
 const save = () => { clearTimeout(saving); saving = setTimeout(() => { try { localStorage.setItem(KEEP, JSON.stringify(room.keep())); } catch { /* it lasts as long as the page is open */ } }, 800); };
 
@@ -31,8 +32,9 @@ function Table() {
 
 addEventListener('message', e => {
   if (e.source !== parent || !e.data || typeof e.data !== 'object') return;
-  const m = e.data as { jsonrpc?: string; method?: string; mode?: string };
+  const m = e.data as { jsonrpc?: string; method?: string; mode?: string; on?: boolean };
   if (m.method === 'practice/theme') { applyMode(m.mode === 'dark' ? 'dark' : 'light'); return; }
+  if (m.method === 'practice/beside') { room.beside(!!m.on); return; }
   if (m.method === 'practice/fresh') { clearTimeout(saving); try { localStorage.clear(); } catch { /* nothing was kept */ } location.reload(); return; }
   if (m.jsonrpc !== '2.0') return;
   void Promise.resolve(mcp.answer(room.aide, m)).then(({ data }) => { if (data) parent.postMessage(data, '*'); });

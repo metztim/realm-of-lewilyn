@@ -91,7 +91,7 @@ export function TopBar(p: { now: number; timed: boolean; /** They have been show
       <span class="grow" />
       <Courier now={p.now} />
       <Seat />
-      <button type="button" class={`iconbtn t-books ${ui.tab ? 'on' : ''}`} aria-label="The books of the house" title="The books: council in full, reports, orders, the realm, heralds, letters, almanac" onClick={() => ui.setTab(ui.tab ? null : 'report')}><Icon name="book" flat size={19} />{news > 0 && <i class="ag-n">{news}</i>}</button>
+      <button type="button" class={`iconbtn t-books ${ui.tab ? 'on' : ''}`} aria-label="The books of the house" title="The books: reports, advice in full, orders, the realm, heralds, letters, almanac" onClick={() => ui.setTab(ui.tab ? null : 'report')}><Icon name="book" flat size={19} />{news > 0 && <i class="ag-n">{news}</i>}</button>
       <More onRound={p.onRound} shown={p.shown} timed={p.timed} onClose={p.onClose} minutes={Math.floor((g.spent[g.turn] || 0) / 60)} />
       {!g.over && (!net || P.alive) && <button type="button" class={`waxseal ${g.sealed ? 'pressed' : ''}`} title={g.sealed ? 'The month is sealed' : 'Look over the month and seal it'} onClick={() => ui.turnTo('seal')}><i class="wax"><Charge name={P.name} faction={P.faction} /></i><b>{g.sealed ? 'Sealed' : 'Seal'}</b></button>}
     </header>

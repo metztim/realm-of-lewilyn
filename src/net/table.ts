@@ -8,7 +8,7 @@ import type { Order, Race } from '../engine/types';
 /** How a player wants to spend this month. */
 export type Way = 'guided' | 'brief' | 'steward' | 'free';
 export const WAYS: { id: Way; name: string; line: string; icon: string }[] = [
-  { id: 'brief', name: 'Just the big question', line: 'One decision is yours. The council sees to the rest.', icon: 'star' },
+  { id: 'brief', name: 'Just the big question', line: 'One decision is yours. Your people see to the rest.', icon: 'star' },
   { id: 'guided', name: 'Walk me through it', line: 'Six stops, from the news to the seal.', icon: 'road' },
   { id: 'steward', name: 'Take the month for me', line: 'Everything peaceful, by the course you set.', icon: 'quill' },
   { id: 'free', name: 'Freestyle', line: 'Any order, any subject.', icon: 'talk' },

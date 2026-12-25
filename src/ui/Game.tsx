@@ -239,7 +239,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     ui.act(g => { if (auto) takeAll(g, g.pos[g.player], plan); g.sealed = true; });
     if (net) net.changed(0); else if (courierReady(g)) ride();
   };
-  const tabs: [Tab, string][] = [['report', 'Report'], ['council', 'Council'], ['orders', 'Orders'], ['reach', g.world ? 'World' : 'Realm'], ['heralds', `Heralds${heraldN ? ` ${heraldN}` : ''}`], ...(net ? [['letters', `Letters${net.unread ? ` ${net.unread}` : ''}`] as [Tab, string]] : []), ['almanac', 'Almanac']];
+  const tabs: [Tab, string][] = [['report', 'Report'], ['council', role.page], ['orders', 'Orders'], ['reach', g.world ? 'World' : 'Realm'], ['heralds', `Heralds${heraldN ? ` ${heraldN}` : ''}`], ...(net ? [['letters', `Letters${net.unread ? ` ${net.unread}` : ''}`] as [Tab, string]] : []), ['almanac', 'Almanac']];
 
   // a click on the map: the focused force marches there; otherwise the province is looked at, and a force in it takes the focus
   const march = (fid: number, x: number, y: number, more: boolean) => {

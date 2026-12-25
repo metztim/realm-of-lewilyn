@@ -15,6 +15,8 @@ export class Room {
   private eye: { what: string; id: number } | null = null;
   private sight: Sight | null = null;
   private ears = new Set<() => void>(); private quiet = 0;
+  /** Whether the chat beside the page takes whatever is said at the screen as if it had been typed there. */
+  near = false; spoke: (text: string) => void = () => {};
   /** Called after every change, so the screen can be drawn again. */
   changed: () => void = () => {};
   constructor(k: { game: Game } & Partial<Kept>) { this.game = k.game; this.table = k.table || freshTable(k.game.turn); this.strategy = k.strategy || NO_STRATEGY; }
@@ -28,10 +30,15 @@ export class Room {
     this.table = toldTo(this.at(), b);
     if (b.strategy) this.strategy = mendStrategy(this.strategy, b.strategy);
     if (b.journal !== undefined) this.strategy = journalled(this.strategy, this.game.turn, dateStr(this.game), b.journal);
+    const alone = !this.ears.size;
     if (Object.keys(b).some(k => k !== 'eye')) { this.stir(); this.changed(); }
+    if (b.said && alone && this.near) { this.sight && (this.sight.said = this.table.said?.n || 0); this.spoke(b.said); }
   }
   /** The player did something: an assistant that waits for it hears of it. */
   stir() { this.quiet = 0; for (const fn of [...this.ears]) fn(); this.ears.clear(); }
+
+  /** The chat stands beside the page and hears everything said here, for as long as it is there. */
+  beside(on: boolean) { this.near = on; this.aide.lay({ ear: on ? Date.now() + 12 * 3600000 : 0 }); }
 
   aide: Aide = {
     game: 'TABLE', player: 'You', host: false,
@@ -60,7 +67,7 @@ export class Room {
     eye: () => this.eye,
     last: () => this.sight,
     hark: ms => new Promise(ok => {
-      const done = (heard: boolean) => { clearTimeout(id); this.ears.delete(fn); this.quiet = heard ? 0 : this.quiet + 1; this.aide.lay({ ear: 0 }); ok({ heard, quiet: this.quiet }); };
+      const done = (heard: boolean) => { clearTimeout(id); this.ears.delete(fn); this.quiet = heard ? 0 : this.quiet + 1; this.aide.lay({ ear: this.near ? Date.now() + 12 * 3600000 : 0 }); ok({ heard, quiet: this.quiet }); };
       const fn = () => { setTimeout(() => done(true), 400); }, id = setTimeout(() => done(false), ms); this.ears.add(fn); this.aide.lay({ ear: Date.now() + ms });
     }),
     looked: () => {

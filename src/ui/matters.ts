@@ -1,4 +1,5 @@
 import { SPECS, allForces, defStr, dist, findPath, fmt, forceStr, forecast, hostile, locAt, needOf, ownChars, ownForces, soldiers, trimPath, workName, type Force, type Game, type Order, type Outlook, type Position } from '../engine';
+import { roleOf, theyDo } from '../net/roles';
 import type { Chapter, Mark, Table, TablePlan } from '../net/table';
 import { AHEAD, warningsOf, withOrders } from './ahead';
 import { advised, matters, takeAll, type Matter, type Option, type Plan } from './advisors';
@@ -129,7 +130,7 @@ export interface Question { m: Matter; ask: string; why: string; options: Option
 /** The one decision worth the player's own time: where the stakes are high and the seats of the council pull apart. */
 export function questionOf(g: Game, P: Position, ms: Matter[], outlook: Outlook): Question | null {
   const warned = new Map(warningsOf(outlook).filter(w => w.tone === 'bad' && w.unit).map(w => [w.unit!, w]));
-  let best: { q: Question; v: number } | null = null;
+  let best: { q: Question; v: number } | null = null; const role = roleOf(P.arch);
   for (const m of ms) {
     if (m.settled || m.options.length < 2) continue;
     const fam = m.key.split(':')[0], top = m.options[0], bold = m.options.find(o => o.bold && o.score >= 3), other = m.options.find(o => o.seat !== top.seat && o.score >= 3), w = fam !== 'do' && fam !== 'house' ? warned.get(m.unit) : undefined;
@@ -137,7 +138,7 @@ export function questionOf(g: Game, P: Position, ms: Matter[], outlook: Outlook)
     if (best && v <= best.v) continue;
     const options: Option[] = [];
     for (const o of [top, other, bold, ...m.options.filter(x => x.bold && x.score >= 3), ...m.options]) if (o && !options.includes(o) && options.length < 3) options.push(o);
-    const why = w ? w.text : bold && other ? 'The council does not agree.' : bold ? 'It could end in a fight.' : other ? 'Two seats want different things.' : '';
+    const why = w ? w.text : bold && other ? `${theyDo(role, 'do')} not agree.` : bold ? 'It could end in a fight.' : other ? 'Two of them want different things.' : '';
     best = { v, q: { m, ask: m.ask, why, options } };
   }
   return best?.q || null;

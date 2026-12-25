@@ -95,8 +95,8 @@ export function titleOf(g: Game, o: Order): [string, string] {
     case 'M7': return [`${f?.name} makes a training camp`, 'There is no enemy in reach worth the march.'];
     case 'M8': return [`${f?.name} forages`, 'The baggage holds less than a month of food.'];
     case 'M12': return [`${f?.name} takes service here`, 'A month’s pay, and the band eats at the settlement’s table.'];
-    case 'M1': return [`${f?.name} storms ${t?.name}`, 'The council judges the garrison weaker than your force.'];
-    case 'M2': return [`${f?.name} sacks ${t?.name}`, 'The council judges the garrison weaker than your force.'];
+    case 'M1': return [`${f?.name} storms ${t?.name}`, 'The garrison looks weaker than your force.'];
+    case 'M2': return [`${f?.name} sacks ${t?.name}`, 'The garrison looks weaker than your force.'];
     case 'M3': return [`${f?.name} attacks ${t?.name}`, 'An enemy force in reach, and weaker than yours.'];
     case 'M4': return [`${f?.name} goes in after ${t?.name}`, 'A lair your people can clear, with a hoard in it.'];
     case 'M9': return [`${f?.name} besieges ${t?.name}`, 'Too strong to storm, but a siege will wear it down.'];

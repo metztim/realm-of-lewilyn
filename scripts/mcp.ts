@@ -164,7 +164,7 @@ async function main() {
   ok((await call('GET', `/api/games/${id}/table`)).code === 401 && (await call('GET', `/api/games/${id}/table`, ka)).code === 401 && (await put(ka, { chapter: 'seal' })).code === 401, 'the table answers to the seat, not to the assistant\u2019s key');
   await tool(A, 'remove_orders', { all: true });
   const sit = (await tool(A, 'sit_down', { way: 'guided' })).out, t0 = await news(a.token);
-  ok(sit.way.id === 'guided' && sit.council.length && sit.last_month && t0.strategy.way === 'guided', 'sitting down gives the month to talk about, and the screen learns how it is played');
+  ok(sit.way.id === 'guided' && sit.advisers.length === 4 && sit.last_month && t0.strategy.way === 'guided', 'sitting down gives the month to talk about, and the screen learns how it is played');
   const waiting = call('GET', `/api/games/${id}/table?since=${t0.table.rev}`, a.token), began = Date.now();
   await new Promise(r => setTimeout(r, 150));
   const host = (await tool(A, 'turn_to', { chapter: 'host', say: 'Where do we march?' })).out, woke = (await waiting).data;
@@ -193,6 +193,42 @@ async function main() {
   ok(/takes no line/.test(strange), 'a tool says which particulars it left out');
   const card = (await rpc(A, 'resources/list')).data.result.resources[0], page = (await rpc(A, 'resources/read', { uri: card.uri })).data.result.contents[0];
   ok(page.mimeType === 'text/html;profile=mcp-app' && !/https?:\/\/(?!www\.w3\.org)/.test(page.text), 'the plans come with a card for the chat that loads nothing from elsewhere');
+
+  // ---- the part it plays, and the first months of a newcomer
+  const wordsA = (await rpc(A, 'initialize', {})).data.result.instructions as string, wordsB = (await rpc(B, 'initialize', {})).data.result.instructions as string;
+  ok(/You are the council of the house/.test(wordsA) && !/squire to Captain/.test(wordsA) && /squire to Captain/.test(wordsB) && !/You are the council/.test(wordsB), 'a warden is served by a council and a captain by a squire');
+  const firstOf = async (door: string) => (await rpc(door, 'prompts/list')).data.result.prompts[0];
+  ok((await firstOf(A)).name === 'begin' && (await firstOf(A)).title === 'Hold council' && (await firstOf(B)).title === 'Squire, what news?', 'and is called by the name of its part');
+  const sitB = (await tool(B, 'sit_down')).out, round = sitB.showing_round;
+  ok(/squire/.test(sitB.your_part.you_are) && sitB.your_part.the_player_is === 'Captain' && round?.scene && round.what_they_should_come_away_with, 'a newcomer\u2019s assistant is given the scene that is on, to lead');
+  const on = (await tool(B, 'show_round', { next: true })).out;
+  ok(on.scene && on.scene !== round.scene && (await news(b.token)).strategy.first.startsWith(`${round.scene}@`), 'and goes on to the next, on the screen too');
+  ok((await tool(B, 'show_round', { stop: true })).out.done && (await news(b.token)).strategy.first.startsWith('done') && !(await tool(B, 'sit_down')).out.showing_round, 'a player who would rather find their own way is left to it');
+  ok((await tool(B, 'show_round', { again: true })).out.scene && (await tool(B, 'show_round', { stop: true })).out.done, 'and can be shown the table again');
+
+  // ---- a scene played on the screen, and what is answered there
+  await put(a.token, { eye: { what: 'map', id: 0 } });
+  const cast = house.characters.slice(0, 3).map((c: any) => c.id);
+  ok((await tool(A, 'tell', { text: 'A word, Warden.', speaker: cast[1], place: 'room', cast, answers: ['Speak.', 'Not now.'] })).out.told, 'a scene is played on the screen');
+  const seen = (await news(a.token)).table;
+  ok(seen.show.what === 'stage' && !seen.show.art && seen.show.cast.length === 3 && seen.say.who === cast[1] && seen.say.talk.length === 2 && !(await news(b.token)).table.say, 'with a place, those who stand there, a voice, and what may be answered; on that screen and no other');
+  await tool(A, 'tell', { text: 'It burned for two nights.', place: 'burning' });
+  ok((await news(a.token)).table.show.art === 'burning', 'a far place can stand behind it');
+  const foreign = Object.values(truth.chars).find(c => c.pos === other.id)!.id;
+  ok((await tool(A, 'tell', { text: 'x', speaker: foreign })).isError && (await tool(A, 'tell', { text: 'x', place: 'the moon' })).isError && (await tool(A, 'tell', { text: ' ' })).isError && (await tool(A, 'tell', { text: 'x', as: 'teller', rumour: 999999 })).isError && (await tool(A, 'show', { what: 'word', id: 999999 })).isError, 'nobody of another house speaks in it, and it is not played where there is nothing');
+  ok(!(await tool(A, 'tell', { text: 'x', cast: [foreign, cast[0]] })).isError && !JSON.stringify((await news(a.token)).table).includes(`${foreign}`), 'and nobody of another house stands in it');
+  await tool(A, 'tell', { text: 'Will you hear them?', speaker: cast[1], answers: ['Yes.', 'No.'] });
+  await tool(A, 'look_at_table');
+  const hear = tool(A, 'listen', { seconds: 20 }), t2 = Date.now(); await new Promise(r => setTimeout(r, 120));
+  const ear = (await news(a.token)).table.ear; await put(a.token, { said: 'Let them come in.' });
+  const said1 = (await hear).out;
+  ok(ear > t2 && /Let them come in/.test(JSON.stringify(said1.heard)) && Date.now() - t2 < 4000 && !(await news(a.token)).table.ear, 'an assistant that listens hears what the player says at the screen at once, and the screen knows when somebody listens');
+  ok((await tool(A, 'listen', { seconds: 5 })).out.quiet_rounds === 1, 'and is told when nothing was said');
+  const hear2 = tool(A, 'listen', { seconds: 20 }), t3 = Date.now(); await new Promise(r => setTimeout(r, 80));
+  await call('PUT', `/api/games/${id}/desk`, a.token, { turn: 1, orders: [], sealed: true });
+  ok(/sealed the month/.test(JSON.stringify((await hear2).out.heard)) && Date.now() - t3 < 4000, 'it hears the seal go on, too');
+  await tool(A, 'seal_orders', { sealed: false });
+  await put(a.token, { said: 'y'.repeat(9000) }); ok(JSON.stringify((await news(a.token)).table.said).length < 700, 'an answer is held to its size');
 
   // ---- sealing, and the courier
   await tool(A, 'remove_orders', { all: true });

@@ -1,6 +1,6 @@
 import { useState } from 'preact/hooks';
 import { ownForces } from '../engine';
-import { stopsFor, type Role } from '../net/roles';
+import { stopsFor, waysFor, type Role } from '../net/roles';
 import { WAYS, type Chapter, type Way } from '../net/table';
 import { Btn, useUI } from './ctx';
 import { Icon } from './Act';
@@ -56,7 +56,7 @@ export function Ways(p: { onPick: (w: Way) => void; onClose: () => void }) {
       <div class="dialog ways-dialog" role="dialog" aria-label="How to play this month" onClick={e => e.stopPropagation()}>
         <h2>How shall we play?</h2>
         <div class="waygrid">
-          {WAYS.map(w => <button type="button" key={w.id} class={`waycard ${w.id === now ? 'on' : ''}`} onClick={() => p.onPick(w.id)}><Icon name={w.icon} size={44} tone={w.id === now ? 'gold' : ''} /><b>{w.name}</b><span>{w.line}</span></button>)}
+          {waysFor(role).map(w => <button type="button" key={w.id} class={`waycard ${w.id === now ? 'on' : ''}`} onClick={() => p.onPick(w.id)}><Icon name={w.icon} size={44} tone={w.id === now ? 'gold' : ''} /><b>{w.name}</b><span>{w.line}</span></button>)}
         </div>
         {link.seated && (
           <p class="saythis"><Icon name="talk" flat size={16} /><span>Then say to your assistant: <b>“{words}”</b></span>

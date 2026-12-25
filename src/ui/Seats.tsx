@@ -7,6 +7,7 @@ import { settle } from './rules';
 import { councilAuto, follow } from './counsel';
 import { Effects } from './Outlook';
 import { AHEAD, whenOf } from './ahead';
+import { does, type Role } from '../net/roles';
 import { SEATS, SEAT_LIST, pickOf, courseOf, coursesFor, first, goalsOf, opine, pursued, type Goal, type Matter, type Option, type Seat } from './advisors';
 
 // The council in full, as the books hold it: the faces of the four seats, the course and the goals of the house, every
@@ -30,13 +31,13 @@ const actLabel = (o: Option) => {
   return o.key.startsWith('levy:') && short !== o.title && short.length <= 22 ? `Order ${short[0].toLowerCase()}${short.slice(1)}` : 'Order this';
 };
 
-const whoOf = (c: Character | undefined, seat: Seat) => (c ? `${first(c)}, ${SEATS[seat].title}` : `The council, ${SEATS[seat].title}`);
+const whoOf = (c: Character | undefined, seat: Seat, role: Role) => `${c ? first(c) : role.They}, ${SEATS[seat].title}`;
 
 /** The face of whoever holds a seat. */
 export function SeatFace(p: { seat: Seat; size?: number }) {
   const ui = useUI(), c = ui.seats[p.seat];
   if (!c) return <Icon name="crown" size={p.size ?? 34} />;
-  return <Face c={c} g={ui.g} size={p.size ?? 34} title={whoOf(c, p.seat)} />;
+  return <Face c={c} g={ui.g} size={p.size ?? 34} title={whoOf(c, p.seat, ui.role)} />;
 }
 
 /** One choice: who offers it, what it is, why, and a button that gives the orders. */
@@ -48,12 +49,12 @@ export function OptionCard(p: { o: Option; pick?: boolean; show?: boolean }) {
     ui.say(`Ordered: ${o.title}.`, () => ui.act(g => { g.pos[g.player].orders = before; }));
   };
   return (
-    <div class={`advice seat ${o.bold ? 'bold' : ''} ${p.pick ? 'pick' : ''}`} title={p.pick && !o.bold && !ui.locked && councilAuto.get() ? 'If you leave this open, the council orders it when you seal the month.' : undefined}>
+    <div class={`advice seat ${o.bold ? 'bold' : ''} ${p.pick ? 'pick' : ''}`} title={p.pick && !o.bold && !ui.locked && councilAuto.get() ? `If you leave this open, ${ui.role.they} ${does(ui.role, 'order')} it when you seal the month.` : undefined}>
       <span class="seatmark"><SeatFace seat={o.seat} size={36} /><Icon name={ICON_OF[o.orders[o.orders.length - 1].code] || 'star'} size={18} tone={o.bold ? 'ruby' : ''} /></span>
       <div class="advice-text">
         <b>{o.title}</b>
         {o.why && <span>{o.why}</span>}
-        {o.bold && <i>A venture. The council will not order this for you.</i>}
+        {o.bold && <i>A venture. Only you can order this.</i>}
         <Effects orders={o.orders} />
       </div>
       <div class="advice-acts">{!ui.locked && <Btn small kind={p.pick && !o.bold ? 'seal' : undefined} title={`Give the order: ${o.title}`} onClick={take}>{actLabel(o)}</Btn>}{p.show && <Btn small kind="quiet" onClick={() => go(o.unit)}>Show me</Btn>}</div>
@@ -87,7 +88,7 @@ export function Counsel() {
     <div class="opinion">
       <SeatFace seat={op.seat} size={34} />
       <div class="opinion-text">
-        <em>{whoOf(ui.seats[op.seat], op.seat)}</em>
+        <em>{whoOf(ui.seats[op.seat], op.seat, ui.role)}</em>
         <span>{op.text}</span>
         {op.fit && <span class="fit">{op.fit}</span>}
       </div>
@@ -132,7 +133,7 @@ export function CourseCard() {
   if (!course || choosing) return (
     <div class="course">
       <span class="eyebrow">The course of the house</span>
-      <p class="course-means">Say where the house should be going, and the council advises towards it: every decision then comes with choices, the one that serves the course first. You can change course in any month, and nothing is lost by it.</p>
+      <p class="course-means">Say where the house should be going, and {ui.role.they} {does(ui.role, 'advise')} towards it: every decision then comes with choices, the one that serves the course first. You can change course in any month, and nothing is lost by it.</p>
       <div class="course-list">
         {coursesFor(P).map(c => (
           <button type="button" key={c.id} class={`course-opt ${course?.id === c.id ? 'on' : ''}`} disabled={ui.locked && !course} onClick={() => { ui.setPlan({ course: c.id, goals: plan.goals }); setChoosing(false); }}>
@@ -140,7 +141,7 @@ export function CourseCard() {
           </button>))}
       </div>
       {course && <div class="actions"><Btn small kind="quiet" onClick={() => setChoosing(false)}>Keep the course</Btn></div>}
-      {!course && <><h4>Your council</h4>{bench}</>}
+      {!course && <><h4>Who advises you</h4>{bench}</>}
     </div>
   );
   const all = goalsOf(g, P), mine = pursued(g, P, plan), others = all.filter(x => x.course !== course.id);
@@ -149,16 +150,16 @@ export function CourseCard() {
     <div class="course">
       <span class="eyebrow">The course of the house</span>
       <div class="course-head"><SeatFace seat={course.seat} size={40} /><h3>{course.name}</h3><Btn small kind="quiet" onClick={() => setChoosing(true)}>Change</Btn></div>
-      <p class="course-means">{course.means}</p>
+      <p class="course-means">{course.means(ui.role)}</p>
       <h4>Goals</h4>
       {mine.map(x => <GoalRow key={x.id} x={x} extra={x.course !== course.id} onDrop={() => flip(x.id)} />)}
       {others.some(x => !plan.goals.includes(x.id)) && (
         <details class="fold more">
           <summary>Add a goal from another course</summary>
-          <div class="goal-add">{others.filter(x => !plan.goals.includes(x.id)).map(x => <button type="button" key={x.id} class="opt" onClick={() => flip(x.id)}><b>{x.title}</b><span>{fmt(x.now)} of {fmt(x.target)}. The council gives it some weight.</span></button>)}</div>
+          <div class="goal-add">{others.filter(x => !plan.goals.includes(x.id)).map(x => <button type="button" key={x.id} class="opt" onClick={() => flip(x.id)}><b>{x.title}</b><span>{fmt(x.now)} of {fmt(x.target)}. It is given some weight.</span></button>)}</div>
         </details>
       )}
-      <h4>Your council</h4>
+      <h4>Who advises you</h4>
       {bench}
     </div>
   );

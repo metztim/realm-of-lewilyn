@@ -6,7 +6,7 @@ import { AHEAD, aheadOf, warningsOf, whenOf, withOrders } from '../src/ui/ahead'
 import { SEATS, SEAT_LIST, actsOf, idle, plannedActs, seatsOf, voiceOf } from '../src/ui/counsel';
 import { plain, slidesOf } from '../src/ui/stops';
 import { DONE, FIRSTS, ANEW, beatNow, hereOf, markOf, type Beat, type Here } from '../src/net/firsts';
-import { ROLES, roleOf } from '../src/net/roles';
+import { ROLES, roleOf, waysFor } from '../src/net/roles';
 import { ORDER_SCHEMA, bad, brief, checkOrder, eyeName, int, meanwhile, need, obj, orderOf, r0, type Aide, type Tool } from './clerk';
 import { partOf } from './parts';
 
@@ -25,8 +25,8 @@ const SPEAKER = { type: 'integer', description: 'The id of the character of the 
 
 // ---------------------------------------------------------------- how each way of playing goes
 const HOW: Record<Way, string> = {
-  guided: 'Go through the six chapters in order: past, course, host, people, land, seal. For each, call turn_to, say in the chat what matters in two to four sentences, and ask one question. Where there is a real choice, lay it out with propose and let two seats argue for different plans; where there is none, say so and move on. Take the host before the people and the people before the land: where the force goes decides who is free, and both decide what must be fed, armed, and paid. In people and land, offer the council\'s own choices as one plan and ask only what they would change; go into labour shares and taxes only if they want to. End with seal: what is still open, the months ahead, one line for the journal, and seal when they say so.',
-  brief: 'Five minutes. Tell last month in three sentences with show on its one most telling moment. Then lay the question of the month on the table with propose, two or three plans, each spoken for by the seat that wants it, and say which you would take and why. When they choose, decide, then fill_in for everything else, name in one sentence what the council filled in, write the journal line, and ask whether to seal.',
+  guided: 'Go through the six chapters in order: past, course, host, people, land, seal. For each, call turn_to, say in the chat what matters in two to four sentences, and ask one question. Where there is a real choice, lay it out with propose and let two of the house\'s people argue for different plans; where there is none, say so and move on. Take the host before the people and the people before the land: where the force goes decides who is free, and both decide what must be fed, armed, and paid. In people and land, offer what they would do unasked (they_would) as one plan and ask only what they would change; go into labour shares and taxes only if they want to. End with seal: what is still open, the months ahead, one line for the journal, and seal when they say so.',
+  brief: 'Five minutes. Tell last month in three sentences with show on its one most telling moment. Then lay the question of the month on the table with propose, two or three plans, each spoken for by the one who wants it, and say which you would take and why. When they choose, decide, then fill_in for everything else, name in one sentence what was filled in, write the journal line, and ask whether to seal.',
   steward: 'The player has no time this month and has given you leave for everything peaceful. Do not ask questions first. Read what you were given, decide by the strategy, fill_in the rest, and check the months ahead. Then report in three lines: what happened, what you ordered, and the one venture or danger you left for them. Start no fight and no march towards one, write no letters, and seal only if they told you to.',
   free: 'No order of business. Follow the player. Still turn the screen to whatever you are talking about, still lay choices out with propose, and if they ask what is left, look_at_table says which chapters are open.',
 };
@@ -34,7 +34,7 @@ const HOW: Record<Way, string> = {
 const signs = (g: Game, P: Position, base: Outlook, orders: Order[]) => marksFor(g, P, base, orders, 6).map(x => x.title);
 function choicesOf(g: Game, P: Position, base: Outlook, m: Matter, max = 6) {
   const seats = seatsOf(g, P);
-  return m.options.slice(0, max).map(o => ({ choice: choiceId(m, o), do: o.title, why: o.why, seat: `${o.seat}${seats[o.seat] ? `, ${seats[o.seat]!.name} (C${seats[o.seat]!.id})` : ''}`, changes: signs(g, P, base, o.orders), ...(o.bold ? { bold: true } : {}), ...(o.score >= 5 && !o.bold ? { council_would: true } : {}) }));
+  return m.options.slice(0, max).map(o => ({ choice: choiceId(m, o), do: o.title, why: o.why, seat: `${o.seat}${seats[o.seat] ? `, ${seats[o.seat]!.name} (C${seats[o.seat]!.id})` : ''}`, changes: signs(g, P, base, o.orders), ...(o.bold ? { bold: true } : {}), ...(o.score >= 5 && !o.bold ? { they_would: true } : {}) }));
 }
 const decision = (g: Game, P: Position, base: Outlook, m: Matter, max?: number) => ({ decision: m.ask, about: m.unitName, settled: m.settled, choices: choicesOf(g, P, base, m, max) });
 const planOf = (a: Aide): Plan => { const s = a.strategy(); return { course: s.course, goals: s.goals }; };
@@ -42,7 +42,7 @@ const planOf = (a: Aide): Plan => { const s = a.strategy(); return { course: s.c
 function strategyOf(a: Aide, g: Game, P: Position) {
   const s = a.strategy(), plan = planOf(a), c = courseOf(P, plan), ah = aheadOf(g, P), goals = goalsOf(g, P);
   return {
-    course: c ? { id: c.id, name: c.name, means: c.means } : 'none set yet', note: s.note || 'nothing written yet',
+    course: c ? { id: c.id, name: c.name, means: c.means(roleOf(P.arch)) } : 'none set yet', note: s.note || 'nothing written yet',
     goals: goals.filter(x => x.course === plan.course || plan.goals.includes(x.id)).map(x => ({ id: x.id, goal: x.title, now: x.now, target: x.target, ...(x.id in ah.eta ? { reached: whenOf(ah.eta[x.id]) } : {}) })),
     journal: s.journal.slice(-8).map(j => `${j.date}: ${j.text}`),
   };
@@ -121,7 +121,7 @@ function chapterFacts(a: Aide, ch: Chapter): Record<string, unknown> {
   return {
     orders: P.orders.map(o => { const c = checkOrder(g, P, o, P.orders); return { uid: o.uid, says: brief(g, o), ...(c.warnings ? { warnings: c.warnings } : {}) }; }),
     without_orders: idle(g, P).map(i => `${i.name}: ${i.note}`),
-    council_would_add: wouldAdd(g, P, plan).map(x => x.o.title),
+    they_would_add: wouldAdd(g, P, plan).map(x => x.o.title),
     months_ahead: base.months.map(m => ({ month: m.date.split(',')[0], crowns: r0(m.crowns), food: m.holdings.reduce((s, h) => s + h.food, 0) })), trouble: troubles(base),
     sealed: a.desk().sealed, then: 'fill_in for what is open, a journal line with seal_orders, and seal only at their word.',
   };
@@ -163,7 +163,7 @@ function roundOf(a: Aide, g: Game, P: Position) {
 }
 
 export const SITTING: Tool[] = [
-  { name: 'sit_down', title: 'Sit down to the month', write: true, inputSchema: obj({ way: { type: 'string', enum: WAYS.map(w => w.id), description: 'How the player wants to play this month: guided (step by step), brief (one big question, the council does the rest), steward (do it all for me), free (just talk). Leave out if they have not said: the answer gives the way they last chose.' } }),
+  { name: 'sit_down', title: 'Sit down to the month', write: true, inputSchema: obj({ way: { type: 'string', enum: WAYS.map(w => w.id), description: 'How the player wants to play this month: guided (step by step), brief (one big question, the house\'s people do the rest), steward (do it all for me), free (just talk). Leave out if they have not said: the answer gives the way they last chose.' } }),
     description: 'Start here whenever you and the player sit down to a month. One call gives you the part you play in this house, the strategy and the journal, what happened last month, who advises and how each speaks, the question of the month with its choices, what is open, and how to run the way of playing they chose. It also turns the player\'s screen to last month. For a player in their first months it gives the scene they are being shown round in, for you to lead.',
     run(a, x) {
       const info = a.info(); if (!a.view()) return { chronicle: info.name, status: info.status, note: 'The chronicle has not opened yet.' };
@@ -178,7 +178,7 @@ export const SITTING: Tool[] = [
         your_part: partOf(g, P),
         ...(round ? { showing_round: { ...round, how: 'They are new to this. Before anything else, lead them through these scenes, one at a time, in your part and in your own words: say it better than the screen does, answer what they ask, and never give them the rules in a lump. The screen turns to each place, points at what you speak of, and hides what nobody has explained yet. When they would rather find their own way, call show_round with stop. The rest of this answer can wait until they are through.' } } : {}),
         chronicle: info.name, date: dateStr(g), turn: g.turn, courier: info.paused ? 'the clock is stopped' : info.cadenceH > 0 ? `rides at ${new Date(info.nextAt).toISOString()} (UTC)` : 'rides when every desk has sealed', sealed: a.desk().sealed, orders_on_the_desk: P.orders.length, ...(a.desk().sealed ? { already_sealed: 'This month is sealed and waits for the courier. Say so first. They can still look back, talk strategy, or break the seal to change something.' } : {}),
-        way: { id: way, name: WAYS.find(w => w.id === way)!.name, chosen: !!s.way, ...(s.way ? {} : { ask: 'They have not said how they like to play. Unless their words already tell you, name the four ways in one line, say you would begin with this one, and pass their answer to sit_down.' }), how: HOW[way], others: s.way ? undefined : WAYS.map(w => `${w.id}: ${w.name}. ${w.line}`) },
+        way: { id: way, name: WAYS.find(w => w.id === way)!.name, chosen: !!s.way, ...(s.way ? {} : { ask: 'They have not said how they like to play. Unless their words already tell you, name the four ways in one line, say you would begin with this one, and pass their answer to sit_down.' }), how: HOW[way], others: s.way ? undefined : waysFor(roleOf(P.arch)).map(w => `${w.id}: ${w.name}. ${w.line}`) },
         strategy: strategyOf(a, g, P),
         house: { name: P.name, head: head?.name, crowns: r0(P.crowns), when_the_month_ends: r0(base.months[0]?.crowns ?? P.crowns), renown: P.renown, holdings: ownLocs(g, P.id).map(L => `${L.name} (F${L.id})`), forces: ownForces(g, P.id).filter(f => f.type === 'field').map(f => `${f.name} (F${f.id}), ${soldiers(f)} soldiers${forcesAt(g, f.x, f.y).some(z => z.type === 'location') ? ` at ${locAt(g, f.x, f.y)?.name}` : ''}`), people: ownChars(g, P.id).length },
         advisers: SEAT_LIST.map(k => ({ seat: k, cares_for: SEATS[k].cares, id: seats[k]?.id, voice: seats[k] ? voiceOf(seats[k]!, manners) : 'empty' })),
@@ -296,8 +296,8 @@ export const SITTING: Tool[] = [
       return { done: name || `${orders.length} orders`, desk: after.P.orders.map(o => { const c = checkOrder(after.g, after.P, o, after.P.orders); return { uid: o.uid, says: brief(after.g, o), ...(c.warnings ? { warnings: c.warnings } : {}) }; }), trouble: troubles(forecast(after.g, after.P.id, after.P.orders, AHEAD)) };
     } },
 
-  { name: 'fill_in', title: 'Let the council see to the rest', write: true, inputSchema: obj({ chapter: { type: 'string', enum: ['host', 'people', 'land'], description: 'Only this chapter. Leave out for everything still open.' } }),
-    description: 'The council gives its own peaceful orders for whatever is still open, by the course the house has set: study, drill, building, labour, sales. It never starts a fight or marches towards one, and it leaves every order already on the desk alone. Use it when the player says to do the rest, or has asked you to take the month.',
+  { name: 'fill_in', title: 'Let the house see to the rest', write: true, inputSchema: obj({ chapter: { type: 'string', enum: ['host', 'people', 'land'], description: 'Only this chapter. Leave out for everything still open.' } }),
+    description: 'Those who advise the house give their own peaceful orders for whatever is still open, by the course the house has set: study, drill, building, labour, sales. They never start a fight or march towards one, and they leave every order already on the desk alone. Use it when the player says to do the rest, or has asked you to take the month.',
     run(a, x) {
       const { g, P } = need(a); if (a.info().status !== 'running') bad('The chronicle is not open for orders.');
       const said = fillIn(g, P, planOf(a), isChapter(x.chapter) ? x.chapter : undefined);
@@ -306,8 +306,8 @@ export const SITTING: Tool[] = [
       return { filled_in: said, still_open: idle(after.g, after.P).map(i => `${i.name}: ${i.note}`), trouble: troubles(forecast(after.g, after.P.id, after.P.orders, AHEAD)) };
     } },
 
-  { name: 'set_strategy', title: 'Write down the strategy', write: true, inputSchema: obj({ course: { type: 'string', enum: COURSES.map(c => c.id), description: 'The course the council serves. The course chapter lists what each means.' }, goals: { type: 'array', items: { type: 'string' }, description: 'Goal ids to pursue beside those of the course. Replaces the list.' }, note: { type: 'string', maxLength: 600, description: 'The strategy in the player\'s own terms: what they are after, whom they trust, what they will not do. Replaces the note.' }, way: { type: 'string', enum: WAYS.map(w => w.id), description: 'How they like to play from now on.' }, journal: { type: 'string', maxLength: 300, description: 'One or two sentences for this month in the house journal: what was decided and why.' } }),
-    description: 'Keeps the strategy of the house: the course the council serves, the goals, a note in the player\'s own terms, and a journal with a line a month. It stays with the house from month to month, so the next conversation begins where this one ended. Write it when the player settles or changes something.',
+  { name: 'set_strategy', title: 'Write down the strategy', write: true, inputSchema: obj({ course: { type: 'string', enum: COURSES.map(c => c.id), description: 'The course the house serves. The course chapter lists what each means.' }, goals: { type: 'array', items: { type: 'string' }, description: 'Goal ids to pursue beside those of the course. Replaces the list.' }, note: { type: 'string', maxLength: 600, description: 'The strategy in the player\'s own terms: what they are after, whom they trust, what they will not do. Replaces the note.' }, way: { type: 'string', enum: WAYS.map(w => w.id), description: 'How they like to play from now on.' }, journal: { type: 'string', maxLength: 300, description: 'One or two sentences for this month in the house journal: what was decided and why.' } }),
+    description: 'Keeps the strategy of the house: the course it serves, the goals, a note in the player\'s own terms, and a journal with a line a month. It stays with the house from month to month, so the next conversation begins where this one ended. Write it when the player settles or changes something.',
     run(a, x) {
       const { g, P } = need(a);
       if (x.course !== undefined && !coursesFor(P).some(c => c.id === x.course)) bad(`This house can set one of these courses: ${coursesFor(P).map(c => c.id).join(', ')}.`);

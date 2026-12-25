@@ -5,8 +5,9 @@ import { alarms, idle } from './counsel';
 import { advised, takeAll, wouldAdd } from './advisors';
 import { CourseCard, MatterCards, OptionCard, useGo } from './Seats';
 import { OutlookCard } from './Outlook';
+import { theyDo } from '../net/roles';
 
-// The council: the course of the house, what needs the player's eye, the choices in every decision of the month,
+// The council, or whoever advises this kind of house: the course of the house, what needs the player's eye, the choices in every decision of the month,
 // and who still waits for orders. Nothing here has to be read. A player can take all of it, some of it, or none.
 
 export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; onSeal: () => void }) {
@@ -16,7 +17,7 @@ export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; on
   const all = () => {
     const before = P.orders.map(o => ({ ...o, p: { ...o.p } })), n = peace.length;
     ui.act(g => { takeAll(g, g.pos[g.player], ui.plan); });
-    ui.say(`The council’s ${n} peaceful ${n === 1 ? 'order is' : 'orders are'} given.`, () => ui.act(g => { g.pos[g.player].orders = before; }));
+    ui.say(`${n} peaceful ${n === 1 ? 'order' : 'orders'} given.`, () => ui.act(g => { g.pos[g.player].orders = before; }));
   };
   return (
     <div class="tabbody council">
@@ -34,7 +35,7 @@ export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; on
 
       {!ui.locked && (
         <>
-          <div class="council-head"><h3>The council advises</h3>{peace.length > 1 && <Btn small kind="seal" onClick={all}>Take all {peace.length}</Btn>}</div>
+          <div class="council-head"><h3>{theyDo(ui.role, 'advise')}</h3>{peace.length > 1 && <Btn small kind="seal" onClick={all}>Take all {peace.length}</Btn>}</div>
           {peace.length === 0 && ventures.length === 0 && <p class="muted">Nothing more for {dateStr(g)}. {P.orders.length ? 'The house is in order.' : 'The house will keep working as it is.'}</p>}
           {peace.map(({ m }) => <MatterCards key={m.key} m={{ ...m, options: m.options.filter(o => !o.bold) }} show />)}
           {ventures.length > 0 && <h4>Ventures: your call</h4>}
@@ -51,7 +52,7 @@ export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; on
       )}
 
       {!g.over && (
-        <label class="check council-auto"><input type="checkbox" checked={p.auto} onChange={e => p.setAuto((e.target as HTMLInputElement).checked)} /><span><b>Let the council fill in what I leave open</b> when the month ends. <span class="muted">It gives peaceful orders only: work, study, building, mustering, rest. It never starts a fight, and the only march it orders is the march home.</span></span></label>
+        <label class="check council-auto"><input type="checkbox" checked={p.auto} onChange={e => p.setAuto((e.target as HTMLInputElement).checked)} /><span><b>Let {ui.role.they} fill in what I leave open</b> when the month ends. <span class="muted">Peaceful orders only: work, study, building, mustering, rest. Never a fight, and no march but the march home.</span></span></label>
       )}
     </div>
   );
