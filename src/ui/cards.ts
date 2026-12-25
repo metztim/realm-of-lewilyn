@@ -14,11 +14,15 @@ const OF: Record<string, string> = {
 /** What is studied, as things on a table. */
 const STUDY: Record<string, string> = { cmb: 'duel', tac: 'survey', inf: 'parley', arcana: 'spell', faith: 'shrine', lore: 'book', shadow: 'spy', steward: 'keys', commerce: 'market', engineer: 'works', wood: 'sight-wolves' };
 
+/** What the people are sent to do, by the trade that grows the most. */
+const TRADE: Record<string, string> = { farm: 'harvest', herd: 'forage', wood: 'works', quarry: 'works', mine: 'forge', smith: 'forge', armour: 'muster', craft: 'market', labour: 'works' };
+
 const url = (n: string) => ART[n] || ART[`still-${n}`] || '';
 /** The picture for one order, as an address the page can load. */
 export function cardArt(g: Game, o: Order | undefined): string {
   if (!o) return url('letter');
   if (o.code === 'C1') return url(STUDY[String(o.p.what)] || 'book');
+  if (o.code === 'P1') { const now = g.forces[o.who]?.loc?.alloc || {}, to = (o.p.alloc || {}) as Record<string, number>, most = Object.keys(to).sort((a, b) => (to[b] - (now[b as keyof typeof now] || 0)) - (to[a] - (now[a as keyof typeof now] || 0)))[0]; return url(TRADE[most] || 'harvest'); }
   if (o.code === 'M4') { const t = g.forces[+o.p.target]; return url(t?.lair?.ruin ? 'sight-ruin' : t?.lair && /drake|wyvern/i.test(t.lair.monster || '') ? 'sight-drake' : 'sight-barrow'); }
   return url(OF[o.code] || 'letter');
 }

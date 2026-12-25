@@ -76,7 +76,7 @@ export function SealSheet(p: { auto: boolean; setAuto: (v: boolean) => void; onS
     <aside class="sheet seal-sheet noprint">
       <header><Shield name={P.name} faction={P.faction} size={34} /><h3>{dateStr(g)}</h3><button type="button" class="x" aria-label="Close" onClick={p.onClose}><Icon name="cross" flat size={12} /></button></header>
       <div class="decrees">
-        {rows.map(r => <div class="decree" key={r.who}><button type="button" class="did-who" title={r.name} onClick={() => go(r.who)}>{face(r)}<b>{r.kind === 'char' ? first(r) : r.name}</b></button><div>{r.given.map(x => mark(x, false))}{r.added.map(a => mark(a.o, a.title))}</div></div>)}
+        {rows.map(r => <div class="decree" key={r.who}><button type="button" class="did-who" title={r.name} onClick={() => go(r.who)}>{face(r)}<b>{first(r)}</b></button><div>{r.given.map(x => mark(x, false))}{r.added.map(a => mark(a.o, a.title))}</div></div>)}
         {!rows.length && <p class="muted">No orders. The house keeps working as it is.</p>}
       </div>
       {!g.sealed && <label class="check"><input type="checkbox" checked={p.auto} onChange={e => { p.setAuto((e.target as HTMLInputElement).checked); }} /><span>Let {role.they} fill in what I left open</span></label>}

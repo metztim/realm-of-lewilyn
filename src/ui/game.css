@@ -154,7 +154,7 @@ button.goal:hover b { color: var(--hi); }
 .scene-stage { flex: 1; position: relative; min-width: 0; overflow: hidden; background: #2a1c10; }
 .scene-empty { margin: auto; text-align: center; font: 400 17px/1.5 var(--serif); }
 .scene-bar { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; width: fit-content; max-width: calc(100% - var(--in-l) - 28px); margin: calc(var(--in-t) + 18px) 14px 14px calc(var(--in-l) + 14px); padding: 6px 18px 6px 8px; gap: 10px 18px; flex-wrap: wrap; }
-.scene.city .scene-bar, .scene.battle .scene-bar, .scene-title, .scene-sub { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
+.scene-title, .scene-sub { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
 .scene-title { font: 600 27px/1 var(--display); letter-spacing: .01em; color: var(--bright); }
 .scene-sub { font-size: 14px; line-height: 1; color: var(--soft); overflow: hidden; text-overflow: ellipsis; padding: .3em 0; margin: -.3em 0; }
 .plaque h3 { font-size: 24px; line-height: 1.15; }
