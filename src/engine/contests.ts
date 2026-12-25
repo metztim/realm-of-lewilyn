@@ -3,6 +3,7 @@ import { FREE } from './types';
 import { MONSTERS, SPELLS, DEEDS, ITEMS, TROOPS, START_MONTH, START_YEAR } from './data';
 import { rnd, ri, pick, shuffle, dist, clamp, stat, tough, say, sayE, tide, tideNear, ev, renown, feat, tally, add, fmt, coord, pname, cname, allForces, ownForces, ownLocs, ownChars, humans, fac } from './util';
 import { RW, RH } from './world';
+import { tale } from './rumour';
 
 
 // ---------------- the annals ----------------
@@ -60,6 +61,7 @@ export function callContest(g: Game, kind: Contest['kind'], at: Force, o: { by?:
   list.push(c);
   const reach = c.r > 0 ? `Houses with a banner within ${c.r} provinces of ${at.name} (${coord(at.x, at.y)}) may pledge` : 'Every house in the world may pledge';
   tideNear(g, c.x, c.y, c.r > 0 ? c.r + 8 : 0, `${o.by ? pname(g, o.by) + ' has' : 'The heralds have'} proclaimed ${c.name}. ${KIND[kind].what} ${reach} until ${monthName(g, c.close)}, for a fee of ${c.fee} crowns. The purse stands at ${fmt(c.purse)} crowns${c.relic ? ` and ${ITEMS[c.relic]?.name || 'a relic'}` : ''}. It ends in ${monthName(g, c.end)}.`);
+  if (c.r > 0) tale(g, { k: 'fair', x: at.x, y: at.y, f: at.id, name: c.name, told: Object.fromEntries(humans(g).filter(P => ownForces(g, P.id).some(f => dist(f.x, f.y, c.x, c.y) <= c.r + 8)).map(P => [P.id, 0])) });
   return c;
 }
 const MON = ['Frostwane', 'Thaw', 'Seedfall', 'Greening', 'Brightmoon', 'Highsun', 'Goldgrass', 'Reaping', 'Emberfall', 'Mistmoon', 'Darkening', 'Deepfrost'];

@@ -14,6 +14,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.server.json",
     "package": "vite build && electron-packager . \"The Realm of Lewilyn\" --platform=darwin --arch=arm64 --out=release --overwrite --app-bundle-id=local.realm-of-lewilyn --ignore=\"^/(src|scripts|release|docs|server|data|dist-server)\" --prune=true",
     "smoke": "tsx scripts/smoke.ts",
+    "rumours": "tsx scripts/rumours.ts",
     "server": "vite build && tsx server/main.ts",
     "server:dev": "tsx server/main.ts",
     "server:bundle": "vite build && esbuild server/main.ts --bundle --platform=node --format=esm --outfile=dist-server/server.mjs",

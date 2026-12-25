@@ -106,7 +106,44 @@ export interface Position {
   quest?: { lair: number; from: number; crowns: number };
   /** Yearly marks for the reckoning: the standing of some counters when the year began. */
   year?: Record<string, number>;
+  /** What travellers have told this house of far places, newest last. Some of it is wrong. */
+  rumours?: Rumour[];
+  /** Something that has come to the house's door this month and wants an answer. */
+  meeting?: Meeting;
 }
+
+export type TaleKind = 'battle' | 'fall' | 'sack' | 'siege' | 'host' | 'ash' | 'lair' | 'death' | 'end' | 'land' | 'fair' | 'risen'
+  | 'seat' | 'drake' | 'beast' | 'barrow' | 'ruin' | 'relic' | 'wander' | 'market' | 'hunger' | 'range' | 'sea' | 'wood' | 'waste';
+/** Something that happened, or stands, somewhere in the world. Kept in the full Game only: no desk is ever sent one. */
+export interface Tale {
+  id: number; k: TaleKind; turn: number; x: number; y: number;
+  /** The houses in it, how many there were, the force or holding it is about, and a name or a kind of goods. */
+  a?: number; b?: number; n?: number; f?: number; name?: string; what?: string;
+  /** Nobody ever saw it. It was made up on the road. */
+  lie?: 1;
+  /** Which houses have had word of it, and the number of the rumour it became there. 0 for a house that knew at once. */
+  told: Record<number, number>;
+}
+/** What one house was told of a far place, as it was told: late, and never quite exact. */
+export interface Rumour {
+  id: number; k: TaleKind;
+  /** The turn it was last heard, and how many months old the thing was by then. */
+  heard: number; ago: number;
+  /** It lies somewhere within `r` provinces of here. */
+  x: number; y: number; r: number;
+  /** The teller's own words, who the teller is, and which people they come of. */
+  t: string; by: string; race: Race;
+  /** 3: the teller saw it. 2: had it from someone who did. 1: talk. */
+  trust: 1 | 2 | 3;
+  /** How many have told it. */
+  voices: number;
+  /** Settled, and when: the house has seen for itself or asked until it was sure. */
+  state?: 'true' | 'false'; since?: number;
+}
+/** A chance meeting: who is at the door, and which of the house's people stands nearest. */
+export interface Meeting { k: string; turn: number; who: number; at: number; name: string; race: Race; n: number }
+/** One throw of the twenty-sided die for one of the house's people, kept so the table can roll it again. */
+export interface Roll { who: string; ref: number; what: string; need: number; d: number; ok: boolean; x: number; y: number }
 
 export interface Faction { id: number; name: string; short: string; color: string; race: Race; blurb: string }
 
@@ -121,7 +158,7 @@ export type Ev =
   | { k: 'march'; name: string; own: boolean; pts: number[][] }
   | { k: 'battle'; x: number; y: number; t: string; won: boolean }
   | { k: 'mark'; x: number; y: number; t: string; tone?: 'good' | 'bad' | 'info' };
-export interface Report { turn: number; date: string; sections: Section[]; /** Written for a player who took the house over in mid-chronicle. */ briefing?: boolean; events?: Ev[] }
+export interface Report { turn: number; date: string; sections: Section[]; /** Written for a player who took the house over in mid-chronicle. */ briefing?: boolean; events?: Ev[]; /** The dice thrown for this house's people this month, in the order they fell. */ rolls?: Roll[] }
 
 /** One block of a living world, made when the world was founded or when a house settled there. */
 export interface Region { rx: number; ry: number; name: string; founded: number; seat: number }
@@ -179,6 +216,8 @@ export interface Game {
   /** Set in a living world. A closed chronicle has none. */
   world?: World;
   contests?: Contest[];
+  /** What has happened in the world of late, true and false, on its way to those who have not heard. Never sent to a desk. */
+  tales?: Tale[];
 }
 
 export const FREE = 0;

@@ -1,4 +1,4 @@
-import type { Game, Force, Character, Position, Province, Entry, Seen, Troop, Section, Report } from './types';
+import type { Game, Force, Character, Position, Province, Entry, Seen, Troop, Section, Report, Roll } from './types';
 import { FREE, WILD } from './types';
 import { TERRAIN, TROOPS, RACES, ITEMS, MONTHS, START_MONTH, START_YEAR, LOCKIND, MONSTERS } from './data';
 
@@ -203,6 +203,15 @@ export function tally(g: Game, pos: number, k: string, n = 1) { const p = g.pos[
 
 export function oddsWord(p: number): string {
   return p <= 5 ? 'all but hopeless' : p < 20 ? 'a faint hope' : p < 35 ? 'unlikely' : p < 50 ? 'uncertain' : p < 65 ? 'a fair chance' : p < 80 ? 'likely' : p < 95 ? 'well in hand' : 'all but certain';
+}
+/** What the twenty-sided die must show for a chance in a hundred. Twenty always does it, and one never. */
+export const needOf = (chance: number) => clamp(21 - Math.round(chance / 5), 2, 20);
+/** One throw of the die for one of the house's people. It is kept in the month's report, so that the table can roll it again. */
+export function throwDie(g: Game, c: Character, chance: number, what: string): Roll {
+  const need = needOf(chance), d = 20 - Math.floor(rnd(g) * 20), f = g.forces[c.force];
+  const r: Roll = { who: c.name, ref: c.id, what, need, d, ok: d >= need, x: f?.x ?? -1, y: f?.y ?? -1 }, book = g.cur?.[c.pos];
+  if (book) (book.rolls ||= []).push(r);
+  return r;
 }
 export const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 export function approx(g: Game, n: number): number {

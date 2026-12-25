@@ -12,6 +12,8 @@ export { processTurn, initialReport, efficiency, stewardOf, councilLean, faction
 export { newWorld, settle, adopt, regionOf, regionAt, RW, RH, type WorldOpts } from './world';
 export { openContests, contestScore, contestWhat, contestUnit, inReach, monthName, knows, allLore, loreName, isYearEnd, CATS, regionsSeen } from './contests';
 export { viewFor, leanOf } from './view';
+export { TALES, HEAR, bearing, askOdds } from './rumour';
+export { atTheDoor, SCENES, type AtTheDoor, type Answer } from './meeting';
 export { eligible } from './deeds';
 export { trimPath, aiOrders } from './ai';
 export { forecast, type Outlook, type MonthOutlook, type HoldingOutlook, type ForceOutlook, type OutlookNote } from './forecast';

@@ -9,7 +9,9 @@ import { SPECS, exec, cleanup, declareWar, makePeace, takeLocation, sightR, work
 import { aiOrders } from './ai';
 import { adopt, regionOf } from './world';
 import { contests, reckon, isYearEnd, learn, tread } from './contests';
-import { deedLimit, tideNear } from './util';
+import { deedLimit } from './util';
+import { news, spread, tale, travellers } from './rumour';
+import { caller, callers } from './meeting';
 import { troop } from './worldgen';
 import { personName } from './data';
 
@@ -185,7 +187,10 @@ function upkeep(g: Game) {
       c.fee = 60 + 12 * (c.cmb + c.tac + c.inf + Object.values(c.skills).reduce((a, b) => a + (b || 0), 0));
     }
   }
-  for (const P of g.pos) if (P.id > 1 && P.alive && !ownLocs(g, P.id).length && !ownChars(g, P.id).some(c => c.state === 'ok')) { P.alive = false; tide(g, `${P.name} is no more. Its banners are struck and its people scattered.`); }
+  for (const P of g.pos) if (P.id > 1 && P.alive && !ownLocs(g, P.id).length && !ownChars(g, P.id).some(c => c.state === 'ok')) {
+    P.alive = false; const old = g.forces[P.home], cry = `${P.name} is no more. Its banners are struck and its people scattered.`;
+    if (g.world && old) news(g, cry, { k: 'end', x: old.x, y: old.y, a: P.id }); else { tide(g, cry); if (old) tale(g, { k: 'end', x: old.x, y: old.y, a: P.id, told: Object.fromEntries(humans(g).map(q => [q.id, 0])) }); }
+  }
 }
 
 function ashen(g: Game) {
@@ -202,7 +207,7 @@ function ashen(g: Game) {
     f.slots[0] = troop('orrok', 'raiders', Math.round(n * 0.6), 2 + Math.floor(age / 15)); f.slots[1] = troop('orrok', 'raiders', Math.round(n * 0.4), 2);
     f.stock.food = n * 4; f.enc = { resp: 'attack', max: 90 };
     newChar(g, { name: personName(() => rnd(g), 'orrok'), pos: P.id, force: f.id, race: 'orrok', role: 'Reaver', cmb: ri(g, 7, 10), tac: ri(g, 4, 7), slot: 9 });
-    tideNear(g, home.x, home.y, 30, `Smoke rises over the Ashwaste. A new warband of ${fmt(n)} has marched out of ${home.name}.`);
+    news(g, `Smoke rises over the Ashwaste. A new warband of ${fmt(n)} has marched out of ${home.name}.`, { k: 'ash', x: home.x, y: home.y, a: P.id, n }, 12);
   }
 }
 
@@ -332,8 +337,9 @@ export function initialReport(g: Game) {
       ? `Write your orders and seal them before the courier leaves. The courier keeps to its hour and waits for no house: whatever lies on your desk when it rides is carried out, sealed or not. Other houses have living hands at their desks too. Write to them.`
       : `Write your orders, seal them, and the courier will carry them when the month turns. Nothing happens in the Realm until then. Take your time.` });
   }
-  sight(g);
+  sight(g); spread(g);
   for (const P of humans(g)) { overview(g, P, true); learn(g, P, true); }
+  callers(g, true);
   endReport(g);
 }
 /** The first words a house reads in a living world. */
@@ -353,7 +359,7 @@ export function welcome(g: Game, id: number) {
   const P = g.pos[id]; if (!P) return;
   startReport(g, [id], g.turn - 1);
   g.cur![id].briefing = true;
-  opening(g, P); sightFor(g, P); overview(g, P, true); councilReport(g, P); learn(g, P, true);
+  opening(g, P); sightFor(g, P); travellers(g, P, 3); overview(g, P, true); councilReport(g, P); learn(g, P, true); caller(g, P, true);
   endReport(g);
 }
 
@@ -365,7 +371,7 @@ export function takeOver(g: Game, id: number, player = '') {
   startReport(g, [id], g.turn - 1);
   g.cur![id].briefing = true;
   sayE(g, id, 'overview', { k: 'p', t: `You take up the seals of ${P.name}, sworn to the ${FACTIONS[P.faction].name.slice(4)}. Its stewards have kept the house until now. What follows is how it stands. ${g.world ? 'This world has no last turn: the heralds reckon the houses at the end of every year, and proclaim contests in between.' : 'Your faction wins if it holds four of the seven Seats for three months together, or leads in renown when the chronicle closes.'}`, tone: 'info' });
-  sightFor(g, P); overview(g, P, true); councilReport(g, P); learn(g, P, true);
+  sightFor(g, P); travellers(g, P, 3); overview(g, P, true); councilReport(g, P); learn(g, P, true); caller(g, P, true);
   endReport(g);
   return true;
 }
@@ -398,9 +404,10 @@ export function processTurn(g: Game): boolean {
   for (const L of allForces(g)) if (L.type === 'location') produce(g, L);
   upkeep(g); ashen(g); cleanup(g); council(g); tread(g); contests(g);
   for (const P of g.pos) { P.income = P.crowns - ((P as any)._c0 ?? P.crowns); delete (P as any)._c0; P.orders = []; }
-  sight(g);
+  sight(g); spread(g);
   if (g.world) { if (isYearEnd(g)) reckon(g); } else victory(g);
   for (const P of humans(g)) { overview(g, P); learn(g, P); }
+  callers(g);
   endReport(g);
   g.turn++; g.sealed = false;
   return true;

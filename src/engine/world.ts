@@ -2,6 +2,7 @@ import type { Game, Force, Loc, Position, Province, Race, Terrain, Region, World
 import { FREE, WILD } from './types';
 import { FACTIONS, MONSTERS, RELICS, SEAT_NAMES, HOUSES, ITEMS, STATNAME, personName, placeName } from './data';
 import { rnd, ri, pick, shuffle, dist, prov, newForce, newChar, reveal, allForces, DIRS, tide } from './util';
+import { tale } from './rumour';
 import { troop, defaultAlloc, mkLoc, mkChar, raceFor, setupPosition, type HumanSeat } from './worldgen';
 
 // A living world is made of regions, each RW by RH provinces. It opens with four and gains one whenever a house settles.
@@ -310,6 +311,7 @@ export function addRegion(g: Game, human?: HumanSeat): number {
     const at = g.forces[p.home] || allForces(g).find(f => f.pos === p.id);
     if (at) reveal(g, p.id, at.x, at.y, 4, 2);
   }
+  if (k >= 4) tale(g, { k: 'land', x: g.forces[seat].x, y: g.forces[seat].y, f: seat, name: regName, told: humanId ? { [humanId]: 0 } : {} });
   if (k >= 4) tide(g, `The mapmakers have drawn a new country at the edge of the known world: ${regName}, about the Seat of ${g.forces[seat].name}.${humanId ? ` ${g.pos[humanId].name} has raised its banner there.` : ''}`);
   return humanId;
 }
