@@ -40,7 +40,7 @@ if __name__ == '__main__':
     out, H, spp = sys.argv[1], int(sys.argv[2]), int(sys.argv[3]); os.makedirs(out, exist_ok=True)
     for name in sys.argv[4:]:
         if os.path.exists(f'{out}/{name}.png') and not os.environ.get('AGAIN'): continue
-        t = time.time(); race, kind, gv = name.split('-'); S = cast.person(race, kind, gv[0] == 'm', int(gv[1])); tmp = f'/tmp/folk-{name}'
+        t = time.time(); race, kind, gv = name.split('-'); S = cast.own(name) if name in cast.OWN else cast.person(race, kind, gv[0] == 'm', int(gv[1])); tmp = f'/tmp/folk-{name}'
         try:
             face = shoot(S, H, spp, tmp); rgb, m, a = finish(tmp, face, S['seed']); cv2.imwrite(f'{out}/{name}.png', (np.dstack([rgb, a]) * 255).astype(np.uint8)); cv2.imwrite(f'{out}/{name}-m.png', (m * a * 255).astype(np.uint8)[..., 0]); open(f'{out}/{name}.txt', 'w').write(f'{face[0]:.4f} {face[1]:.4f}'); print('OK', name, round(time.time() - t), flush=True)
         except Exception as e: import traceback; print('FAIL', name, e, flush=True); traceback.print_exc()

@@ -18,7 +18,7 @@ const Ability = (p: { k: string; v: number }) => <div class="ability" title={STA
 const Orb = (p: { k: string; full: number; n: number; name: string; title: string }) => <div class={`orb ${p.k}`} title={p.title}><i style={`--full:${Math.max(0, Math.min(100, p.full)).toFixed(0)}%`}><b>{p.n}</b></i><span>{p.name}</span></div>;
 /** Where on a person each kind of gear is worn. */
 const WORN: [string, string, string][] = [['weapon', 'sword', 'Weapon'], ['armour', 'shield', 'Armour'], ['mount', 'horse', 'Mount'], ['trinket', 'ring', 'Trinket']];
-const STAT_SIGN: Record<string, string> = { cmb: 'sword', tac: 'flag', inf: 'talk', steward: 'key', arcana: 'staff', faith: 'sun', shadow: 'dagger', wood: 'bow', commerce: 'coin', engineer: 'hammer', lore: 'book' };
+export const STAT_SIGN: Record<string, string> = { cmb: 'sword', tac: 'flag', inf: 'talk', steward: 'key', arcana: 'staff', faith: 'sun', shadow: 'dagger', wood: 'bow', commerce: 'coin', engineer: 'hammer', lore: 'book' };
 
 /** What each attribute and skill is good for, as the rules have it. */
 const STAT_NOTE: Record<string, string> = {

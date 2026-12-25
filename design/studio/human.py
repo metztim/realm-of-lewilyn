@@ -49,11 +49,12 @@ class Human:
         return s
     def both(s, name, w):  # the same slider on the left and the right
         a, b = name.split('/'); s.add(f'{a}/l-{b}', w); s.add(f'{a}/r-{b}', w); return s
-    def macro(s, male=1.0, old=0.2, muscle=0.5, weight=0.5, eth=None):
+    def macro(s, male=1.0, old=0.2, muscle=0.5, weight=0.5, eth=None, kid=0.):
         eth = eth or {'caucasian': 1}
         def tri(x): return {'min': max(0, 1 - 2*x), 'average': 1 - abs(2*x - 1), 'max': max(0, 2*x - 1)}
         for sx, a in (('male', male), ('female', 1 - male)):
-            for ag, b in (('young', 1 - old), ('old', old)):
+            for ag, b in (('child', kid), ('young', (1 - kid) * (1 - old)), ('old', (1 - kid) * old)):
+                if b < 1e-3: continue
                 for e, c in eth.items(): s.add(f'macrodetails/{e}-{sx}-{ag}', a*b*c)
                 for m, d in tri(muscle).items():
                     for q, h in tri(weight).items(): s.add(f'macrodetails/universal-{sx}-{ag}-{m}muscle-{q}weight', a*b*d*h)

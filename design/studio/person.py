@@ -22,7 +22,7 @@ def eye_mat(col, gaze, c, r, S={}):
 
 def make(S):
     """S: a description of a person. Returns the posed Human and its surface."""
-    h = Human().macro(S.get('male', 1), S.get('old', .2), S.get('muscle', .55), S.get('weight', .5), S.get('eth'))
+    h = Human().macro(S.get('male', 1), S.get('old', .2), S.get('muscle', .55), S.get('weight', .5), S.get('eth'), S.get('kid', 0.))
     for k, w in S.get('shape', {}).items(): (h.both if '/~' in k else h.add)(k.replace('/~', '/'), w)
     X, Y, Z = (1, 0, 0), (0, 1, 0), (0, 0, 1); yaw, hy, hp, hr = S.get('yaw', 20), S.get('hyaw', -16), S.get('hpitch', 2), S.get('hroll', 2)
     R = {'root': rot(Y, yaw), 'neck01': rot(Y, hy * .25), 'neck02': rot(Y, hy * .2), 'neck03': rot(Y, hy * .2) @ rot(X, hp * .4), 'head': rot(Y, hy * .35) @ rot(X, hp * .6) @ rot(Z, hr), 'jaw': rot(X, S.get('jaw', 0)),

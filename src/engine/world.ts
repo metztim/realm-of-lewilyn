@@ -1,6 +1,7 @@
 import type { Game, Force, Loc, Position, Province, Race, Terrain, Region, WorldItem } from './types';
 import { FREE, WILD } from './types';
 import { FACTIONS, MONSTERS, RELICS, SEAT_NAMES, HOUSES, ITEMS, STATNAME, personName, placeName } from './data';
+import { applyLead } from './origins';
 import { rnd, ri, pick, shuffle, dist, prov, newForce, newChar, reveal, allForces, DIRS, tide } from './util';
 import { tale } from './rumour';
 import { troop, defaultAlloc, mkLoc, mkChar, raceFor, setupPosition, type HumanSeat } from './worldgen';
@@ -221,6 +222,7 @@ export function addRegion(g: Game, human?: HumanSeat): number {
     pr.fert = Math.max(pr.fert, 1.15); pr.iron = Math.max(pr.iron, 1); pr.timber = Math.max(pr.timber, 1); pr.stone = Math.max(pr.stone, 1);
     const home = mkLoc(g, placeName(() => rnd(g), used), p.id, c[0], c[1], 'town', 1000, 1, race);
     setupPosition(g, p, home, h.arch, race);
+    if (h.human) applyLead(g, p, h.human.lead);
     if (p.kind === 'ai') p.persona = h.arch === 'company' ? 'company' : pick(g, ['conqueror', 'builder', 'builder']);
   }
   // ----- the Ashen Host -----
@@ -276,6 +278,7 @@ export function addRegion(g: Game, human?: HumanSeat): number {
     const c = (p as any)._start as number[]; delete (p as any)._start;
     const inn = freeHere.slice().sort((a, b) => dist(a.x, a.y, c[0], c[1]) - dist(b.x, b.y, c[0], c[1]))[0] || g.forces[seat];
     setupHero(g, p, inn.x, inn.y, FACTIONS[p.faction].race);
+    if (p.id === humanId) applyLead(g, p, human!.lead);
   }
   // wanderers for hire
   const roles: [string, any][] = [['Sellsword', { cmb: 8, tac: 4 }], ['Hedge mage', { sk: { arcana: 5 }, spells: ['farsight', 'mend'] }], ['Mendicant', { inf: 5, sk: { faith: 5 }, spells: ['bless', 'heal'], battleSpell: 'bless' }], ['Cutpurse', { cmb: 4, sk: { shadow: 6 } }],

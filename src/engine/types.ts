@@ -71,6 +71,8 @@ export interface Character {
   feats: Record<string, number>;
   role: string;
   fee: number;
+  /** The head of a house as the player made them: the painted likeness they chose, and what is said of them. */
+  look?: string; origin?: string;
 }
 
 export interface Seen {

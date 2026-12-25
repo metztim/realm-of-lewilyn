@@ -1,4 +1,5 @@
 import type { Game, Order } from '../engine/types';
+import type { Lead } from '../engine/origins';
 
 // What the game server and a desk say to each other. Plain JSON over HTTP; a desk asks, the server answers.
 
@@ -59,15 +60,16 @@ export interface NewGame {
   /** The hour the courier leaves, and the creator's offset from UTC in minutes (as Date.getTimezoneOffset gives it). */
   hour: number; tzOffset: number;
   word?: string; seed?: number; adminKey?: string;
-  player: string; house: string; faction: number; arch: string;
+  player: string; house: string; faction: number; arch: string; lead?: Lead;
   world?: boolean; days?: number[];
   /** A living world opened with no house of the opener's own. Whoever founds the first house becomes its host. */
   unfounded?: boolean;
 }
-export interface JoinLobby { player: string; house: string; faction: number; arch: string; word?: string }
+/** `lead` is the head of the house as the player made them up: a name, a painted likeness, and what is said of them. */
+export interface JoinLobby { player: string; house: string; faction: number; arch: string; lead?: Lead; word?: string }
 export interface JoinRunning { player: string; pos: number; word?: string }
 /** Founding a new house in a living world that is already running. */
-export interface JoinWorld { player: string; house: string; faction: number; arch: string; word?: string }
+export interface JoinWorld { player: string; house: string; faction: number; arch: string; lead?: Lead; word?: string }
 
 export interface Joined { id: string; token: string }
 export interface ServerInfo { name: string; version: number; needsKey: boolean; games: number; build?: string }

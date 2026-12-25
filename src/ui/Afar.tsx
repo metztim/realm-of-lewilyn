@@ -88,7 +88,7 @@ export function DoorScene() {
     <div class="scene door-scene">
       <div class="scene-stage painted">
         {ROOMS[D.art] ? <Room kind={ROOMS[D.art]} faction={D.at === 'hall' ? P.faction : FREE} /> : <div class="room far" style={`background-image:url(${doorArt(D)})`} />}
-        {!/child/.test(D.folk) && <StrangerLikeness {...doorGuest(D)} />}
+        <StrangerLikeness {...doorGuest(D)} />
         <div class="scrim" />
         <div class="scene-bar"><span class="scene-title">{D.title}</span></div>
       </div>

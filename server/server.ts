@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import zlib from 'node:zlib';
-import { ARCHETYPES, SPECS, adopt, createWorld, dateStr, giveUp, initialReport, newGame, processTurn, settle, takeOver, viewFor, welcome, type Game, type Order } from '../src/engine/index';
+import { ARCHETYPES, SPECS, adopt, createWorld, dateStr, giveUp, initialReport, mendLead, newGame, processTurn, settle, takeOver, viewFor, welcome, type Game, type Lead, type Order } from '../src/engine/index';
 import { BLANK } from '../src/engine/view';
 import { PROTOCOL, courierAfter, type AideInfo, type Desk, type Full, type GameInfo, type JoinLobby, type JoinRunning, type Joined, type Letter, type NewGame, type ServerInfo, type Status, type Suggestion, type JoinWorld, WORLD_DESKS } from '../src/net/protocol';
 import { freshTable, isChapter, journalled, mendStrategy, NO_STRATEGY, type Strategy, type Table, type TableNews, type Told } from '../src/net/table';
@@ -20,6 +20,8 @@ interface Seat {
   player: string; house: string; faction: number; arch: string;
   pos: number; host: boolean; sealed: boolean; missed: number; regent: boolean;
   orders: Order[]; spent: Record<number, number>; budgetMin: number; seenAt: number;
+  /** Who the head of the house is, as the player made them up. Laid over the character when the house is founded. */
+  lead?: Lead;
   /** sha256 of the assistant's key, when the player has brought an assistant to the desk. It opens /mcp and nothing else. */
   aide?: string;
   /** Counts what the assistant has changed on the desk, so an open desk knows to read it again. */
@@ -218,6 +220,7 @@ export function createServer(opts: ServerOpts) {
     const faction = Math.floor(+body.faction), arch = String(body.arch);
     if (!(faction >= 1 && faction <= 4)) refuse(400, 'Choose one of the four factions.');
     if (!Object.prototype.hasOwnProperty.call(ARCHETYPES, arch) || (arch === 'hero' && !r.meta.world)) refuse(400, 'Choose a kind of house.');
+    seat.lead = mendLead(body.lead);
     if (r.game && r.game.pos.some(p => p.name.toLowerCase() === `house ${house}`.toLowerCase())) refuse(409, `There is already a House ${house} in this world.`);
     if (r.meta.world) { seat.house = house; seat.faction = faction; seat.arch = arch; return; }
     if (r.meta.seats.some(s => s.house.toLowerCase() === house.toLowerCase())) refuse(409, `There is already a House ${house} in this chronicle.`);
@@ -226,7 +229,7 @@ export function createServer(opts: ServerOpts) {
   }
   function open(r: Room) {
     const m = r.meta;
-    const g = newGame({ seed: m.seed, name: m.name, house: '', faction: 1, arch: 'warden', cadenceH: m.cadenceH, maxTurns: m.maxTurns, humans: m.seats.map(s => ({ house: s.house, faction: s.faction, arch: s.arch, player: s.player })) });
+    const g = newGame({ seed: m.seed, name: m.name, house: '', faction: 1, arch: 'warden', cadenceH: m.cadenceH, maxTurns: m.maxTurns, humans: m.seats.map(s => ({ house: s.house, faction: s.faction, arch: s.arch, player: s.player, lead: s.lead })) });
     initialReport(g);
     for (const s of m.seats) s.pos = g.pos.find(p => p.kind === 'player' && p.name === `House ${s.house}`)!.id;
     r.game = g; m.status = 'running'; m.nextAt = courierAfter(now(), m.cadenceH, m.hour, m.tzOffset, m.days); m.stamp++;
@@ -271,7 +274,7 @@ export function createServer(opts: ServerOpts) {
       meta.seats.push(seat); rooms.set(meta.id, r);
       if (world) {
         // A living world has no lobby: it is running from the day it is founded, and others settle when they come.
-        const g = createWorld({ seed: meta.seed, name: meta.name, cadenceH, founder: { house: seat.house, faction: seat.faction, arch: seat.arch, player: seat.player } }, now());
+        const g = createWorld({ seed: meta.seed, name: meta.name, cadenceH, founder: { house: seat.house, faction: seat.faction, arch: seat.arch, player: seat.player, lead: seat.lead } }, now());
         seat.pos = g.player; r.game = g; meta.status = 'running'; meta.nextAt = courierAfter(now(), cadenceH, meta.hour, meta.tzOffset, days);
         saveGame(r);
       }
@@ -294,7 +297,7 @@ export function createServer(opts: ServerOpts) {
       } else if (m.world && !(+q.body.pos > 0)) {
         if (m.seats.length >= WORLD_DESKS) refuse(409, `This world holds ${WORLD_DESKS} desks and all are taken. A house the stewards keep can still be taken over.`);
         lobbySeat(r, seat, q.body as JoinWorld);
-        const g = r.game!, id = settle(g, { house: seat.house, faction: seat.faction, arch: seat.arch, player: seat.player });
+        const g = r.game!, id = settle(g, { house: seat.house, faction: seat.faction, arch: seat.arch, player: seat.player, lead: seat.lead });
         if (!id) refuse(500, 'The mapmakers could not find room for a new house.');
         welcome(g, id); seat.pos = id;
         saveGame(r);

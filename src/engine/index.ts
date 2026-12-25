@@ -15,6 +15,7 @@ export { viewFor, leanOf } from './view';
 export { TALES, HEAR, bearing, askOdds } from './rumour';
 export { atTheDoor, SCENES, type AtTheDoor, type Answer } from './meeting';
 export { eligible } from './deeds';
+export { ORIGINS, originOf, mendLead, LOOKS, type Lead, type Origin } from './origins';
 export { trimPath, aiOrders } from './ai';
 export { forecast, type Outlook, type MonthOutlook, type HoldingOutlook, type ForceOutlook, type OutlookNote } from './forecast';
 

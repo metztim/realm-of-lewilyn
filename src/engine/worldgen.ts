@@ -1,11 +1,12 @@
 import type { Game, Force, Loc, Race, Terrain, Job, Province, Troop, Character, Position } from './types';
 import { FREE, WILD } from './types';
 import { FACTIONS, MONSTERS, RELICS, SEAT_NAMES, HOUSES, personName, placeName, JOBLIST, FARMMOD } from './data';
+import { applyLead, type Lead } from './origins';
 import { rnd, ri, pick, shuffle, dist, inb, prov, newForce, newChar, clamp, DIRS, reveal } from './util';
 
-export interface HumanSeat { house: string; faction: number; arch: string; player?: string }
+export interface HumanSeat { house: string; faction: number; arch: string; player?: string; lead?: Lead }
 /** `humans` opens a shared chronicle with several desks. Without it, one house is played: `house`, `faction`, `arch`. */
-export interface NewGameOpts { seed: number; name: string; house: string; faction: number; arch: string; cadenceH: number; maxTurns: number; humans?: HumanSeat[] }
+export interface NewGameOpts { seed: number; name: string; house: string; faction: number; arch: string; cadenceH: number; maxTurns: number; lead?: Lead; humans?: HumanSeat[] }
 
 const W = 44, H = 30;
 
@@ -188,7 +189,7 @@ export function newGame(o: NewGameOpts): Game {
   const score = (c: number[], race: Race) => land.filter(l => dist(l[0], l[1], c[0], c[1]) <= 5 && raceFor(prov(g, l[0], l[1]).t) === race).length;
   const freeC = centers.slice(); const fcenter: number[][] = [];
   for (const f of [2, 3, 4, 1]) { let bi = 0, bs = -1; freeC.forEach((c, i) => { const s = score(c, FACTIONS[f].race); if (s > bs) { bs = s; bi = i; } }); fcenter[f] = freeC.splice(bi, 1)[0]; }
-  const seats: HumanSeat[] = o.humans ?? [{ house: o.house, faction: o.faction, arch: o.arch }];
+  const seats: HumanSeat[] = o.humans ?? [{ house: o.house, faction: o.faction, arch: o.arch, lead: o.lead }];
   const taken = new Set(seats.map(h => h.house.toLowerCase()));
   const houses = shuffle(g, HOUSES).filter(h => !taken.has(h.toLowerCase()));
   const archs = ['warden', 'captain', 'company'];
@@ -207,6 +208,7 @@ export function newGame(o: NewGameOpts): Game {
     pr.fert = Math.max(pr.fert, 1.15); pr.iron = Math.max(pr.iron, 1); pr.timber = Math.max(pr.timber, 1); pr.stone = Math.max(pr.stone, 1);
     const home = mkLoc(g, placeName(() => rnd(g), used), p.id, c[0], c[1], 'town', 1000, 1, FACTIONS[f].race);
     setupPosition(g, p, home, p.arch, FACTIONS[f].race);
+    if (h) applyLead(g, p, h.lead);
   }
   // the Ashen Host
   {

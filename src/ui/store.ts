@@ -24,6 +24,8 @@ export const safeName = (name: string) => name.replace(/[^a-zA-Z0-9 _-]/g, '').t
 export interface Summary {
   file: string; name: string; house: string; faction: number; turn: number; maxTurns: number; date: string;
   cadenceH: number; nextAt: number; sealed: boolean; over: boolean;
+  /** The kind of house, and who leads it. */
+  arch: string; lead: string;
 }
 
 export async function listChronicles(): Promise<Summary[]> {
@@ -32,8 +34,8 @@ export async function listChronicles(): Promise<Summary[]> {
     try {
       const g = JSON.parse((await desk.read(file)) || 'null') as Game | null;
       if (!g || !g.pos) continue;
-      const P = g.pos[g.player];
-      out.push({ file, name: g.name, house: P.name, faction: P.faction, turn: g.turn, maxTurns: g.maxTurns, date: dateStr(g), cadenceH: g.cadenceH, nextAt: g.nextAt, sealed: g.sealed, over: !!g.over });
+      const P = g.pos[g.player], lead = Object.values(g.chars).find(c => c.pos === P.id && c.main);
+      out.push({ arch: P.arch, lead: lead?.name || '', file, name: g.name, house: P.name, faction: P.faction, turn: g.turn, maxTurns: g.maxTurns, date: dateStr(g), cadenceH: g.cadenceH, nextAt: g.nextAt, sealed: g.sealed, over: !!g.over });
     } catch { /* an unreadable file is left alone and not listed */ }
   }
   return out.sort((a, b) => a.name.localeCompare(b.name));

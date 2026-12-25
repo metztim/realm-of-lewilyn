@@ -46,6 +46,23 @@ def person(race, kind, male, var):
         if race == 'tidekin' and S['eth'].get('african', 0) > .5: S['style'] = pick(r, ['tied', 'crop'])
     if kind == 'crown' and S['style'] in ('none', 'crop') and race != 'orrok' and r.random() < .7: S['style'] = 'swept'
     S['name'] = key; return S
+# People with a part of their own: whoever sits beside the player, and strangers too old or too young for a calling.
+OWN = {
+ 'marchfolk-squire-f0': dict(kid=.5, old=0., hair='chestnut', eye='green', style='bob', freckles=1., skin=(.6, .37, .27), len=.7, wave=.5, hroll=5., hyaw=-15, brow=.9, shape={'nose/nose-point-up': .7, 'mouth/mouth-angles-up': .9, 'eyes/~eye-scale-incr': .4, 'cheek/~cheek-volume-incr': .4}),
+ 'marchfolk-squire-m0': dict(kid=.5, old=0., hair='fair', eye='blue', style='swept', freckles=.9, skin=(.62, .4, .3), wave=.55, hroll=-4., hyaw=-14, brow=1., shape={'nose/nose-hump-decr': .5, 'mouth/mouth-angles-up': .7, 'ears/~ear-wing-incr': .8, 'eyes/~eye-scale-incr': .35}),
+ 'marchfolk-bard-m0': dict(old=.36, hair='brown', grey=.25, eye='hazel', style='long', beard=('goatee', .42), stubble=.5, skin=(.56, .33, .225), wave=.5, hroll=5., hpitch=1., brow=1.3, shape={'mouth/mouth-angles-up': 1., 'nose/nose-hump-incr': .6, 'nose/nose-point-down': .4, 'cheek/~cheek-bones-incr': .6}),
+ 'marchfolk-bard-f0': dict(old=.24, hair='black', eye='brown', style='long', skin=(.44, .25, .16), wave=.6, len=1.1, hroll=-5., hpitch=1., brow=1., shape={'mouth/mouth-angles-up': 1., 'nose/nose-hump-incr': .4, 'cheek/~cheek-bones-incr': .7, 'eyes/~eye-corner2-up': .4}),
+ 'marchfolk-child-f0': dict(kid=1., old=0., hair='fair', eye='blue', style='braid', skin=(.62, .4, .3), freckles=.5, len=.7, wave=.3, hroll=4., brow=.7, shape={'cheek/~cheek-volume-incr': .5, 'eyes/~eye-scale-incr': .4}),
+ 'marchfolk-child-m0': dict(kid=1., old=0., hair='brown', eye='brown', style='short', skin=(.56, .33, .225), freckles=.9, wave=.4, hroll=-4., brow=.8, shape={'cheek/~cheek-volume-incr': .4, 'ears/~ear-wing-incr': .7, 'eyes/~eye-scale-incr': .35}),
+ 'marchfolk-elder-f0': dict(old=.97, hair='white', grey=.95, eye='blue', style='tied', skin=(.6, .37, .27), muscle=.3, weight=.42, wave=.3, hroll=3., hpitch=4., brow=.8, shape={'mouth/mouth-angles-up': .5, 'eyes/~eye-bag-incr': .6, 'nose/nose-point-down': .6}),
+ 'marchfolk-elder-m0': dict(old=.95, hair='white', grey=.95, eye='grey', style='short', recede=.75, beard=('full', 1.1), stubble=.8, skin=(.56, .33, .225), muscle=.3, weight=.4, wave=.35, hroll=-3., hpitch=4., brow=1.5, shape={'nose/nose-volume-incr': .5, 'eyes/~eye-bag-incr': .8, 'cheek/~cheek-volume-decr': .5}),
+}
+def own(key):
+    race, kind, gv = key.split('-'); male = gv[0] == 'm'; q = OWN[key]; S = person(race, 'quill', male, int(gv[1])); lip = (.8, .34, .32) if not male else None
+    for k in ('beard', 'freckles', 'recede', 'stubble', 'lipcol'): S.pop(k, None)
+    S.update(dict(kind=kind, name=key, muscle=.5, weight=.48, eth=dict(caucasian=1), grey=0., ruddy=.7, beard=None, stubble=0, recede=0, breast=0 if q.get('kid') else 1 - male)); S.update(q)
+    if lip and not q.get('kid') and q['old'] < .6: S['lipcol'] = lip
+    return S
 def everyone():
     out = []
     for race in ('marchfolk', 'durn', 'sylren', 'tidekin', 'orrok'):
