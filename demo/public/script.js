@@ -12,7 +12,7 @@
     const st = s.last_month.stops, purse = st.find(x => x.crowns !== undefined), fight = st.find(x => x.sides);
     const out = [];
     if (fight) out.push(`**${fight.title}** went well: ${fight.end}`);
-    if (purse) out.push(`We closed the month at ${n(purse.crowns)} crowns, ${purse.change < 0 ? `${n(-purse.change)} fewer than before. The pay of ${n(purse.pay)} is what weighs` : `${n(purse.change)} more than before`}.`);
+    if (purse) out.push(`We closed the month at ${n(purse.crowns)} crowns, ${purse.change < 0 ? `${n(-purse.change)} fewer than before. The pay of ${n(Math.abs(purse.pay))} is what weighs` : `${n(purse.change)} more than before`}.`);
     if (s.trouble_ahead?.length && !s.question_of_the_month?.why?.includes(s.trouble_ahead[0])) out.push(`What worries me: ${s.trouble_ahead[0]}`);
     return { text: out.join('\n\n'), fight };
   }

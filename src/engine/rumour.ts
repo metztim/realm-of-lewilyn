@@ -234,10 +234,12 @@ function blur(g: Game, R: { rng: number }, T: Tale, r: number) {
   return { x: clamp(Math.round(T.x + Math.cos(a) * m), 0, g.w - 1), y: clamp(Math.round(T.y + Math.sin(a) * m), 0, g.h - 1) };
 }
 const WAYS = ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'];
+/** The quarter of the sky that a road leads to. */
+export const wayOf = (dx: number, dy: number) => WAYS[Math.round(((Math.atan2(dy, dx) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
 /** The way a place lies from the house's own hearth or band, in words. */
 export function bearing(g: Game, P: Position, x: number, y: number): string {
   const h = g.forces[P.home]?.pos === P.id ? g.forces[P.home] : ownForces(g, P.id)[0]; if (!h || (h.x === x && h.y === y)) return 'close by';
-  return WAYS[Math.round(((Math.atan2(y - h.y, x - h.x) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI / 4)) % 8];
+  return wayOf(x - h.x, y - h.y);
 }
 const TRUSTED = { 3: 'who was there', 2: 'who had it from one who was there', 1: 'who heard it told' } as const;
 /** A rumour as it stands in the books: where it points, the words, and who spoke them. */

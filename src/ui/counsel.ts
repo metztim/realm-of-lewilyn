@@ -1,5 +1,5 @@
 import {
-  DIRS, FREE, GOODS, GUILDS, RACES, SPECS, STATNAME, TROOPS, WILD, aiOrders, charsIn, defStr, describe, findPath, forceStr, forcesAt, friendly, hostile, locAt, moveCost, ownChars, ownForces, pace, soldiers, stat, stockWeight, capacity,
+  DIRS, FREE, GOODS, GUILDS, RACES, SPECS, STATNAME, TROOPS, WILD, aiOrders, charsIn, defStr, describe, findPath, forceStr, forcesAt, friendly, hostile, locAt, moveCost, ownChars, ownForces, pace, soldiers, stat, stockWeight, capacity, wayOf,
   type Character, type Force, type Game, type Order, type Position,
 } from '../engine';
 
@@ -107,7 +107,7 @@ export function titleOf(g: Game, o: Order): [string, string] {
       const P = g.pos[f.pos], away = (x: Force, at: number[]) => Math.max(Math.abs(x.x - at[0]), Math.abs(x.y - at[1]));
       const ends = Object.values(g.forces).filter(x => (x.type === 'lair' || (x.type === 'location' && (x.pos === f.pos || !friendly(g, f.pos, x.pos)))) && x.x >= 0 && P.explored[x.y * g.w + x.x] && away(x, e) < away(x, [f.x, f.y])).sort((a, b) => away(a, e) - away(b, e));
       const goal = ends.slice(0, 8).find(x => findPath(g, f.x, f.y, x.x, x.y)?.path.startsWith(String(p.path || ''))) || ends[0];
-      return [`${f.name} marches ${goal ? `towards ${goal.name}` : `${String(p.path || '').length} provinces`}`, goal && goal.pos === f.pos ? 'The way home, to rest and refit.' : goal ? `The first leg of the road. ${goalLine(g, f, goal)}` : 'The first leg of the road.'];
+      return [`${f.name} marches ${goal ? `towards ${goal.name}` : wayOf(e[0] - f.x, e[1] - f.y)}`, goal && goal.pos === f.pos ? 'The way home, to rest and refit.' : goal ? `The first leg of the road. ${goalLine(g, f, goal)}` : P.explored[e[1] * g.w + e[0]] ? 'The first leg of the road.' : 'Past the edge of what anybody of ours has seen.'];
     }
   }
   const s = SPECS[o.code], d = describe(g, o);
