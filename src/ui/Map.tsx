@@ -579,7 +579,8 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
       // anything the player does is drawn at once; the sea and the clouds move at an easy pace while the player is
       // at the map, and slow to a few frames a second once it has been left alone, so an open tab does not keep the
       // graphics card working flat out. What walks and flies is drawn on a thin sheet by itself, which costs little
-      const awake = now - stir < AWAKE_MS, ground = moved || (!still.matches && now - last >= (awake ? 40 : 250)), stirs = ground || (!still.matches && now - breath >= (now - stir < 60000 ? 90 : 250));
+      // and while the player reads in the books beside it, it lies quite still
+      const awake = now - stir < AWAKE_MS, rests = still.matches || !!live.current.ui.tab, ground = moved || (!rests && now - last >= (awake ? 40 : 250)), stirs = ground || (!rests && now - breath >= (now - stir < 60000 ? 90 : 250));
       if (!stirs) return;
       const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
       // a city, a host, a person or the month's tale covers the map, which is only hidden beneath it: draw nothing

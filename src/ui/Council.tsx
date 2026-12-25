@@ -37,7 +37,7 @@ export function CouncilTab(p: { auto: boolean; setAuto: (v: boolean) => void; on
         <>
           <div class="council-head"><h3>{theyDo(ui.role, 'advise')}</h3>{peace.length > 1 && <Btn small kind="seal" onClick={all}>Take all {peace.length}</Btn>}</div>
           {peace.length === 0 && ventures.length === 0 && <p class="muted">Nothing more for {dateStr(g)}. {P.orders.length ? 'The house is in order.' : 'The house will keep working as it is.'}</p>}
-          {peace.map(({ m }) => <MatterCards key={m.key} m={{ ...m, options: m.options.filter(o => !o.bold) }} show />)}
+          {peace.map(({ m }, i) => <MatterCards key={`${m.key} ${i}`} m={{ ...m, options: m.options.filter(o => !o.bold) }} show />)}
           {ventures.length > 0 && <h4>Ventures: your call</h4>}
           {ventures.map(o => <OptionCard key={o.key} o={o} show />)}
         </>

@@ -147,7 +147,8 @@
 .books .tabs button:hover { width: 114px; color: #fff3d6; }
 .books .tabs button.on { width: 122px; margin-right: -9px; background: linear-gradient(180deg, #f6dfa2, #c4913f); box-shadow: 0 0 0 1px #3a210a, 0 4px 8px rgba(10,4,0,.5); color: #2a1507; }
 .books-x { position: absolute; z-index: 3; top: 9px; right: 12px; width: 32px; height: 32px; border-radius: 50%; background: var(--float-bg); box-shadow: 0 0 0 1px var(--came2); }
-.books .report-bar { top: -24px; margin: -24px -28px 0 -26px; padding: 11px 52px 11px 22px; }
+.books .report-bar { top: -24px; margin: -24px -28px 0 -26px; padding: 11px 52px 11px 22px; flex-wrap: wrap; }
+.books .report-bar select { flex: 0 0 236px; }
 .books .tabbody > h3:first-child, .books .tabbody > h2:first-child { padding-right: 40px; }
 .toast { bottom: calc(var(--low) + 56px); }
 .app:has(.hand.aside) .toast { bottom: calc(var(--in-b) + 292px); }
