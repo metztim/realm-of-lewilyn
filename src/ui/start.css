@@ -1,7 +1,7 @@
 /* The way in: the title over the realm, the tales on the table before it, the four doors, and the making of a character. */
 
 .begin { position: relative; height: 100%; overflow: hidden; container-type: size; }
-.begin h2 { font: 600 58px/1 var(--display); letter-spacing: .01em; color: #fbeccb; text-shadow: 0 2px 3px rgba(20,8,0,.8), 0 0 34px rgba(20,8,0,.7); }
+.begin h2:not(.dialog *) { font: 600 58px/1 var(--display); letter-spacing: .01em; color: #fbeccb; text-shadow: 0 2px 3px rgba(20,8,0,.8), 0 0 34px rgba(20,8,0,.7); }
 .begin-back { position: absolute; z-index: 5; left: 14px; top: 14px; height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 16px 0 11px; border: 1px solid #1a0d04; border-radius: 4px; background: linear-gradient(180deg, #5b3c20, #2f1d0e); box-shadow: inset 0 0 0 1px rgba(255,214,140,.2), 0 3px 8px rgba(10,4,0,.5); color: #f8e8c6; font: 700 14.5px/1 var(--sans); cursor: pointer; }
 .begin-back .chev { transform: scaleX(-1); background: #e8c078; }
 .begin-back:hover { color: #ffd27a; }
@@ -10,7 +10,6 @@
 /* ---------- the title ---------- */
 .title-pic { position: absolute; inset: 0 0 176px; background: 12% 50% / cover no-repeat; }
 .title-pic::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(16,14,34,.42), rgba(16,14,34,0) 36%), linear-gradient(0deg, rgba(20,8,0,.55), rgba(20,8,0,0) 16%); }
-:root[data-theme="dark"] .title-pic { filter: brightness(.5) saturate(.72) hue-rotate(8deg); }
 .begin.title header { position: absolute; z-index: 1; left: 0; right: 0; top: clamp(20px, 5cqh, 64px); text-align: center; pointer-events: none; }
 .title h1 { font: 600 clamp(92px, 19cqw, 190px)/.86 var(--display); letter-spacing: -.005em; color: #fff3d2; text-shadow: 0 1px 0 #d8a54a, 0 3px 0 #7c4a16, 0 5px 14px rgba(20,8,0,.75), 0 0 60px rgba(30,14,40,.55); }
 .title h1 span { display: block; margin-bottom: .1em; font: 500 .19em/1 var(--serif); letter-spacing: .06em; color: #ffe9b8; text-shadow: 0 2px 5px rgba(20,8,0,.9), 0 0 24px rgba(20,8,0,.6); }
@@ -19,9 +18,9 @@
 
 /* ---------- the tales on the table ---------- */
 .title-table { position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 176px; background: linear-gradient(180deg, rgba(255,220,160,.16), rgba(12,5,0,.42) 12%, rgba(12,5,0,.58)), var(--plank) 0 30% / 1280px 176px; box-shadow: 0 -1px 0 #1a0d04, 0 -2px 0 rgba(255,214,140,.32), 0 -10px 26px rgba(20,8,0,.6); }
-.tales { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: safe center; align-items: flex-end; gap: 16px; padding: 26px 22px 24px; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; }
+.tales { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: safe center; align-items: flex-end; gap: 16px; padding: 26px 22px 24px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 0 22px; scrollbar-width: none; }
 .tales::-webkit-scrollbar { display: none; }
-.talecard { position: relative; flex: 0 0 188px; height: 246px; scroll-snap-align: center; transition: transform .2s cubic-bezier(.2, .9, .3, 1.15); }
+.talecard { position: relative; flex: 0 0 188px; height: 246px; scroll-snap-align: start; transition: transform .2s cubic-bezier(.2, .9, .3, 1.15); }
 .talecard:nth-child(odd) { rotate: -.9deg; } .talecard:nth-child(even) { rotate: .8deg; }
 .talecard:hover { transform: translateY(-12px); }
 .tale-face { position: relative; width: 100%; height: 100%; display: grid; grid-template-rows: 136px auto auto 1fr; justify-items: center; align-content: start; padding: 0; overflow: hidden; border: 5px solid transparent; border-radius: 10px; background: linear-gradient(rgba(243,230,200,.62), rgba(228,207,159,.62)) padding-box, var(--grain) 0 0 / 420px padding-box, linear-gradient(#f3e6c8, #e4cf9f) padding-box, var(--brass) border-box; box-shadow: 0 0 0 1.2px #3a210a, 0 12px 26px rgba(20,8,0,.62); color: #3a2512; text-align: center; cursor: pointer; }
@@ -124,16 +123,17 @@
 
 @container (max-width: 760px) {
   .title-pic { background-position: 6% 50%; }
-  .begin h2 { font-size: 42px; }
+  .begin h2:not(.dialog *) { font-size: 42px; }
   .tales { justify-content: flex-start; }
   .begin.doors { overflow-y: auto; padding: 60px 12px 24px; }
   .doorrow { grid-template-columns: minmax(0, 1fr); max-height: none; gap: 12px; }
   .doorway { height: 172px; border-radius: 12px; }
   .dw-room { inset: 0 0 0 0; right: 46%; }
   .dw-who { left: 25%; bottom: 0; height: 100%; } .doorway.many .dw-who > * { height: 86%; bottom: 0 !important; }
-  .dw-says { left: 46%; height: auto; top: 0; border-top: 0; border-left: 1px solid #6b4a22; align-content: center; padding: 6px 12px 26px; box-shadow: -6px 0 16px rgba(20,8,0,.5); }
+  .dw-says { left: 46%; height: auto; top: 0; border-top: 0; border-left: 1px solid #6b4a22; align-content: center; gap: 5px; padding: 4px 12px 36px; box-shadow: -6px 0 16px rgba(20,8,0,.5); }
   .dw-says > b { font-size: 28px; } .dw-says > span { font-size: 14.5px; }
   .doorway > em { left: 23%; bottom: 8px; }
+  .worldrow { grid-template-columns: 62px minmax(0, 1fr); } .wr-pic { width: 62px; height: 56px; } .wr-do, .worldrow > .btn { grid-column: 1 / -1; } .wr-do { grid-auto-flow: column; grid-auto-columns: 1fr; }
   .you-stage { right: 0; bottom: 56cqh; }
   .you-who { height: 44cqh; }
   .you-turn { bottom: 8px; left: auto; right: 10px; translate: none; gap: 8px; flex-direction: column-reverse; } .you-turn .brassbtn { width: 40px; height: 40px; } .you-turn .big { width: 52px; height: 52px; }

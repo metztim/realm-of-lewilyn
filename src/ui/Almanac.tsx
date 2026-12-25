@@ -7,7 +7,7 @@ export function AlmanacTab() {
   const { g, P } = useUI(), world = !!g.world;
   const troops = Object.entries(TROOPS).filter(([, t]) => !t.monster);
   const lore = allLore(g), hid = (k: string) => lore.filter(x => x.startsWith(k) && !knows(g, P, x)).length;
-  const more = (n: number, what: string) => n > 0 ? <p class="muted small unknown">{n} more {what} {n === 1 ? 'is' : 'are'} spoken of in this world that your clerks have not written down. A house learns of them by meeting them, by owning them, from rumor (likelier with a lorekeeper in the hall), and from what other houses choose to tell.</p> : null;
+  const more = (n: number, what: string) => n > 0 ? <p class="muted small unknown">{n} more {what} {n === 1 ? 'is' : 'are'} spoken of in this world that your clerks have not written down. A house learns of them by meeting them, by owning them, from rumour (likelier with a lorekeeper in the hall), and from what other houses choose to tell.</p> : null;
   const beasts = Object.entries(MONSTERS).filter(([k]) => knows(g, P, `m:${k}`));
   return (
     <div class="tabbody almanac">

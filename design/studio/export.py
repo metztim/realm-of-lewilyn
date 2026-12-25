@@ -95,9 +95,9 @@ if 'sights' in only:
     for p in sorted(glob.glob(f'{LAB}/sights/*.png')):
         n = os.path.basename(p)[:-4]
         if n.endswith(('-raw', '-m', '-d')): continue
-        im = rd(p)[..., :3]; room = n in ('tent', 'fire', 'way'); w = 1800 if room else 2000 if n == 'title' else 960; h = im.shape[0] * w // im.shape[1]; im = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA) if w < im.shape[1] else im
+        im = rd(p)[..., :3]; room = n in ('tent', 'fire', 'way'); w = 1800 if room else 2000 if n.startswith('title') else 960; h = im.shape[0] * w // im.shape[1]; im = cv2.resize(im, (w, h), interpolation=cv2.INTER_AREA) if w < im.shape[1] else im
         to = f'{ART}/rooms/{n}.webp' if room else f'{ART}/sights/{n}.webp'
-        if fresh(p, to): Image.fromarray(im).save(to, 'WEBP', quality=76 if room or n == 'title' else 72, method=6)
+        if fresh(p, to): Image.fromarray(im).save(to, 'WEBP', quality=76 if room or n.startswith('title') else 72, method=6)
         if room: m = rd(p[:-4] + '-m.png'); m = m if m.ndim == 2 else m[..., 0]; mask(cv2.resize(cv2.GaussianBlur(m, (0, 0), 1.2), (900, 900 * h // w), interpolation=cv2.INTER_AREA), f'{ART}/rooms/{n}-m.webp', 50)
 if 'stills' in only:
     # the pictures on the cards of the hand

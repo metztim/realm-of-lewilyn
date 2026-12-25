@@ -4,7 +4,7 @@ import { Btn, useNarrow, useUI, walk } from './ctx';
 import { glassOf } from './art';
 import { Face } from './paint';
 import { useDark } from './theme';
-import { Field, piece, rampart, ranks, useSoldiers } from './troops';
+import { Field, person, piece, rampart, ranks, useSoldiers } from './troops';
 import { Actions, Icon, Stepper } from './Act';
 import { marchOf } from './counsel';
 import { UnitAhead } from './Outlook';
@@ -12,8 +12,8 @@ import { Bar, Fact, Ordered, Plaque } from './Parts';
 import { GOOD_SIGN, Tokens, itemSign } from './Picks';
 
 // A force as something to look at: the host drawn up on a field as it will stand in battle, with its commander's
-// pavilion behind the line and its camp behind that. A leader is placed by dragging their face onto a company,
-// or by clicking the leader and then the company.
+// pavilion behind the line and its camp behind that. A leader stands before the company they lead, and is placed by
+// dragging their face onto another, or by clicking the leader and then the company.
 
 const label = (k: string) => GOODS[k]?.name || ITEMS[k]?.name || k;
 const figuresOf = (n: number, per: number) => Math.max(1, Math.min(24, Math.ceil(n / per)));
@@ -70,7 +70,7 @@ const f1 = (n: number) => n.toFixed(1);
 function Muster(p: { f: Force }) {
   const ui = useUI(), { g, P } = ui, f = p.f, mine = f.pos === P.id && !ui.locked, field = f.type === 'field', L = useNarrow() ? LAY.narrow : LAY.wide, MW = L.W, [CX, CAMP] = L.camp, [PX, BACK] = L.pav, q = L.q;
   const [held, setHeld] = useState<number | null>(null), [over, setOver] = useState<number | null>(null), night = useDark();
-  useSoldiers();
+  useSoldiers(); useSoldiers('mini');
   const cs = charsIn(g, f.id), glass = glassOf(g.pos[f.pos]?.faction ?? 0), per = perOf(f), art = { cloth: glass, night };
   const assign = (cid: number, slot: number) => {
     const c = g.chars[cid]; setHeld(null); setOver(null); if (!c || c.pos !== P.id) return;
@@ -87,31 +87,33 @@ function Muster(p: { f: Force }) {
   const cls = (slot: number, more = '') => `part slot ${more} ${over === slot ? 'over' : ''} ${held ? 'ready' : ''}`;
   const place = (c: Character) => { const s = slotOf(ui, c); return s === 9 ? 'commands the force' : s >= 1 && s <= 8 ? `leads slot ${s}` : field ? 'with the baggage' : 'in quarters'; };
   const names = (list: Character[]) => list.map(c => c.name.split(' ')[0]).join(' and ');
-  /** Where each leader's face is shown: over the company they lead, before the pavilion, or by the fire. */
+  /** Where each leader's face is shown: beside the name of the company they lead, before the pavilion, or by the fire. */
   const faces: { c: Character; x: number; y: number; s: number }[] = [];
-  const stand = (list: Character[], x: number, y: number, s: number) => list.forEach((c, k) => faces.push({ c, x: x + (k - (list.length - 1) / 2) * (s + 12), y, s }));
+  const stand = (list: Character[], x: number, y: number, s: number, gap = s + 12) => list.forEach((c, k) => faces.push({ c, x: x + (k - (list.length - 1) / 2) * gap, y, s }));
+  /** The leaders themselves, each on a foot of their own. */
+  const figures = (list: Character[], x: number, y: number, s: number, gap: number) => list.map((c, k) => person({ g, c, x: x + (k - (list.length - 1) / 2) * gap, y, s, ...art }));
   const slot = (i: number, x: number, y: number) => {
     const t = f.slots[i], n = i + 1, lead = cs.filter(c => slotOf(ui, c) === n), R = t ? ranks({ full: figuresOf(t.n, per), alive: 99, glass, up: true, night, what: TROOPS[t.kind].name }) : null;
     const depth = R ? (R.rows - 1) * R.RH * Q : 0, cy = y + depth / 2 - 12, ry = depth / 2 + 48, what = t ? `${fmt(t.n)} ${TROOPS[t.kind].name.toLowerCase()}` : lead.length ? 'no soldiers' : 'empty', ty = y + depth + 36;
-    stand(lead, x, R ? y - R.tall * Q - 26 : y - 8, 52);
+    const led = t && lead.length ? 28 : 0; if (t) stand(lead, x - 68, ty - 1, 42, 26); else stand(lead, x, y + 62, 48);
     return (
       <g key={i} class={cls(n, `${i >= 5 ? 'reserve' : ''} ${t ? '' : 'bare'}`)} role="button" tabIndex={0} aria-label={`Slot ${n}: ${what}${lead.length ? `, led by ${names(lead)}` : ''}`} {...drop(n)}>
         <title>{`Slot ${n}${i >= 5 ? ', in reserve: it steps up when a slot in front falls' : ', in the front line'}${t ? `. ${what}, level ${t.lvl}, morale ${Math.round(t.morale)}. Each figure stands for about ${per}.` : ''}`}</title>
         <ellipse class="glow" cx={x} cy={cy} rx="98" ry={ry + 8} />
         <ellipse class="plot" cx={x} cy={cy} rx="90" ry={ry} />
-        {R && <g transform={`translate(${x} ${y}) scale(${Q})`}>{R.figs}</g>}
-        <text class="slot-n" x={x} y={cy + 6}>{n}</text>
+        {R ? <>{figures(lead, x, y - 9, 2.05, 44)}<g transform={`translate(${x} ${y}) scale(${Q})`}>{R.figs}</g></> : figures(lead, x, cy + 20, 2.7, 58)}
+        {!lead.length && <text class="slot-n" x={x} y={cy + 6}>{n}</text>}
         {t && <g class="cap" pointer-events="none">
-          <text x={x} y={ty} class="cap-name sm">{what}</text>
-          {t.lvl <= 9 ? <g class="pips">{Array.from({ length: t.lvl }, (_, k) => <path key={k} d={`M${x + (k - (t.lvl - 1) / 2) * 12},${ty + 9} l4.5,5 l-4.5,5 l-4.5,-5 Z`} />)}</g> : <text x={x} y={ty + 21} class="cap-sub">level {t.lvl}</text>}
-          {t.morale < 60 && <text x={x} y={ty + 38} class="cap-sub low">morale {Math.round(t.morale)}</text>}
+          <text x={x + led} y={ty} class="cap-name sm">{what}</text>
+          {t.lvl <= 9 ? <g class="pips">{Array.from({ length: t.lvl }, (_, k) => <path key={k} d={`M${x + led + (k - (t.lvl - 1) / 2) * 12},${ty + 9} l4.5,5 l-4.5,5 l-4.5,-5 Z`} />)}</g> : <text x={x + led} y={ty + 21} class="cap-sub">level {t.lvl}</text>}
+          {t.morale < 60 && <text x={x + led} y={ty + 38} class="cap-sub low">morale {Math.round(t.morale)}</text>}
         </g>}
       </g>
     );
   };
   const line = [0, 1, 2, 3, 4, 5, 6, 7].map(i => slot(i, ...L.slot(i)));
   const cmd = cs.filter(c => slotOf(ui, c) === 9), loose = cs.filter(c => { const s = slotOf(ui, c); return !(s >= 1 && s <= 9); });
-  stand(cmd, PX - 4, BACK + 62, 64); stand(loose, CX + 20, CAMP + 66, 52);
+  stand(cmd, PX - 4, BACK + 72, 60); stand(loose, CX + 20, CAMP + 92, 48);
   const w = stockWeight(f), cap = capacity(g, f), wagons = field ? Math.max(1, Math.min(3, Math.ceil(w / Math.max(1, cap) * 3))) : 0, who = held ? g.chars[held] : undefined;
   return (
     <div class="muster-view"><Field g={g} x={f.x} y={f.y} at={0.13} /><div class="muster-in" style={`--w:${MW};--h:${L.H}`}>
@@ -125,6 +127,7 @@ function Muster(p: { f: Force }) {
           <title>The commander’s pavilion: whoever stands here leads the whole force</title>
           <ellipse class="glow" cx={PX} cy={BACK + 4} rx="112" ry="80" /><ellipse class="plot" cx={PX} cy={BACK + 4} rx="104" ry="70" />
           {piece({ n: 'pavilion', x: PX, y: BACK, s: 1.28, ...art })}
+          {figures(cmd, PX - 58, BACK + 30, 2.7, 58)}
         </g>
         <g class={cls(0, 'seat')} role="button" tabIndex={0} aria-label={`${field ? 'The baggage camp' : 'The quarters'}, out of the fight: ${loose.length ? names(loose) : 'nobody'}`} {...drop(0)}>
           <title>{field ? 'The camp, with the baggage: whoever stands here is out of the fight' : 'The quarters: whoever stands here is out of the fight'}</title>
@@ -135,6 +138,7 @@ function Muster(p: { f: Force }) {
           {night && <circle cx={CX + 20 * q} cy={CAMP - 6} r="120" fill="url(#mu-fire)" />}
           {[['spearmen-b', -44, 26], ['militia-f', 62, -14], ['archers-f', -22, -24]].map(([n, dx, dy]) => piece({ key: n, n: n as string, x: CX + +dx * q, y: CAMP + +dy, s: 1.3, ...art }))}
           {piece({ n: 'fire', x: CX + 20 * q, y: CAMP + 8, s: 1.3, ...art })}
+          {figures(loose, CX + 20, CAMP + 56, 2.05, 60)}
         </g>
         <defs><radialGradient id="mu-fire"><stop offset="0" stop-color="#ffb14a" stop-opacity="0.55" /><stop offset="1" stop-color="#ff8a2a" stop-opacity="0" /></radialGradient></defs>
       </svg>

@@ -101,6 +101,7 @@
 .price .short b { color: var(--bad); }
 .plaque .actions { align-items: center; justify-content: center; flex-wrap: wrap; }
 .plaque .actions > span { margin-top: 0; }
+.actions > .fact { display: inline-flex; }
 .plaque .actions .flames i { width: 11px; height: 16px; }
 .hands-n { justify-content: center; margin: 14px 0 4px; }
 .trade-n { justify-content: space-between; margin: 6px 0 0; }

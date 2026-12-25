@@ -220,11 +220,11 @@ export function learn(g: Game, P: Position, quiet = false) {
   for (const id of Object.keys(P.seen)) { const f = g.forces[+id]; if (f?.lair) got(`m:${f.lair.monster}`); if (f?.loc?.market) for (const k of Object.keys(f.loc.market)) if (ITEMS[k]) got(`i:${k}`); }
   for (const [d, who] of Object.entries(g.deeds)) if (who.length) got(`d:${d}`);
   if (quiet) return;
-  // a rumor: likelier with a lorekeeper in the house
+  // a rumour: likelier with a lorekeeper in the house
   const lore = Math.max(0, ...ownChars(g, P.id).filter(c => c.state === 'ok').map(c => stat(c, 'lore')));
   if (rnd(g) < clamp(0.3 + lore * 0.07, 0.3, 0.9)) {
     const un = allLore(g).filter(k => !(k in K));
-    if (un.length) { const k = pick(g, un); got(k); say(g, P.id, 'tidings', `A rumor reaches your hall, and your clerks have written it into the almanac: ${loreName(k)}.`, 'info'); }
+    if (un.length) { const k = pick(g, un); got(k); say(g, P.id, 'tidings', `A rumour reaches you, and your clerks have written it into the almanac: ${loreName(k).replace(/\.$/, '')}.`, 'info'); }
   }
 }
 /** Notes which regions each house has set foot in. */

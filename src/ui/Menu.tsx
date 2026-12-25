@@ -8,7 +8,7 @@ import { Btn, Pill } from './ctx';
 import { Icon } from './Act';
 import { ART } from './pictures';
 import { roomUrl } from './paint';
-import { ModeSwitch } from './theme';
+import { ModeSwitch, useDark } from './theme';
 import { Doors, Maker, type Made } from './Maker';
 import { Refused, api, cleanServer, homeServer, lastServer, myName, parseSeatKey, seats, type SeatRef } from './remote';
 import { cadenceName, desk, fmtWhen, isDesktop, listChronicles, loadChronicle, safeName, type Summary } from './store';
@@ -129,7 +129,7 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
   const [server, setServer] = useState(lastServer.get()), [conn, setConn] = useState<Conn | null>(null), [connErr, setConnErr] = useState(''), [asking, setAsking] = useState(false), [home, setHome] = useState(false);
   const [taking, setTaking] = useState<string | null>(null), [key, setKey] = useState(''), [keyErr, setKeyErr] = useState(''), [err, setErr] = useState(''), [busy, setBusy] = useState(false);
 
-  const refresh = () => { listChronicles().then(setList); setHeld(seats.list()); };
+  const dark = useDark(), refresh = () => { listChronicles().then(setList); setHeld(seats.list()); };
   const connect = async (addr = server): Promise<Conn | null> => {
     const s = cleanServer(addr); if (!s) return null;
     setAsking(true); setConnErr(''); let c: Conn | null = null;
@@ -192,18 +192,18 @@ export function Menu(p: { onOpen: (g: Game) => void; onSeat: (s: SeatRef) => voi
   );
   return (
     <div class="begin title">
-      <div class="title-pic" style={`background-image:url(${ART['sight-title']})`} />
+      <div class="title-pic" style={`background-image:url(${(dark && ART['sight-title-night']) || ART['sight-title']})`} />
       <header><h1><span>The Realm of</span>Lewilyn</h1></header>
       <div class="title-mode"><ModeSwitch /></div>
       <div class="title-table">
-        <div class="tales">
+        <div class="tales">{list && <>
           {held.map(s => <SeatCard key={s.server + s.id} seat={s} onOpen={() => p.onSeat(s)} onChange={refresh} />)}
-          {(list || []).map(s => <TaleCard key={s.file} art={roomUrl(roleOf(s.arch).room)} title={s.house} sub={s.date} line={s.over ? 'Closed' : s.cadenceH <= 0 ? s.lead : s.sealed ? (now >= s.nextAt ? 'A report is waiting' : `Sealed. Courier ${fmtWhen(s.nextAt)}`) : `Orders are due ${fmtWhen(s.nextAt)}`} house={s.house} faction={s.faction} onOpen={async () => { const g = await loadChronicle(s.file); if (g) p.onOpen(g); }}
+          {list.map(s => <TaleCard key={s.file} art={roomUrl(roleOf(s.arch).room)} title={s.house} sub={s.date} line={s.over ? 'Closed' : s.cadenceH <= 0 ? s.lead : s.sealed ? (now >= s.nextAt ? 'A report is waiting' : `Sealed. Courier ${fmtWhen(s.nextAt)}`) : `Orders are due ${fmtWhen(s.nextAt)}`} house={s.house} faction={s.faction} onOpen={async () => { const g = await loadChronicle(s.file); if (g) p.onOpen(g); }}
             away={{ word: 'Burn', sure: 'This burns the whole chronicle. Nothing brings it back.', go: async () => { await desk.remove(s.file); refresh(); } }} />)}
           <TaleCard art={ART['sight-road']} title="A new tale" seal onOpen={() => setPage({ k: 'doors' })} />
           {here.filter(g => canFound(g) && !mineOn(g)).slice(0, 3).map(g => <TaleCard key={g.id} art={ART['sight-city']} title={g.name} sub={g.status === 'lobby' ? `${g.seats.length} at the table` : `${g.date}`} line={g.seats.length ? g.seats.map(s => s.player).slice(0, 4).join(', ') : 'Nobody has settled here yet'} onOpen={() => setPage({ k: 'doors', at: g })} />)}
           <TaleCard art={ART['sight-inn']} title="With others" line="Join a table that is already laid" onOpen={() => { setPage({ k: 'join' }); if (server && !conn) connect(); }} />
-        </div>
+        </>}</div>
       </div>
       {page.k === 'join' && (
         <div class="veil" onClick={() => setPage({ k: 'title' })}>

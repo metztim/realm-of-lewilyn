@@ -44,7 +44,7 @@ export function figure(n: string, cloth: string, night: Night, bare = false): HT
 const dressed = new Map<string, string>();
 /** The same figure as a picture for a drawing in the page. */
 function dress(n: string, cloth: string, night: boolean): string {
-  const key = `${n} ${cloth} ${night}`; let url = dressed.get(key);
+  const key = `${sheetOf(n)} ${n} ${cloth} ${night}`; let url = dressed.get(key);
   if (!url) { url = figure(n, cloth, night)?.toDataURL('image/webp', 0.9) ?? ''; if (url) dressed.set(key, url); }
   return url;
 }
@@ -101,6 +101,8 @@ export function alone(g: Game, c: Character | undefined, up: boolean, down: bool
   const n = c ? heroOf(g, c, up) : `mini-${['sword', 'dagger', 'bow', 'hammer'][salt % 4]}-${up ? 'b' : 'f'}`, [wide, s] = BUILD[c?.race ?? ''] || [1, 1], out = reach(n, s);
   return { figs: [{ i: 0, k: 0, n, x: 0, y: 0, s, wide: wide / s, dead: down }] as Fig[], rows: 1, cols: 1, CW: 20, RH: 15, tall: 30 * s, width: 20, out };
 }
+/** The same person as a picture in a drawing. */
+export const person = (p: { g: Game; c: Character; x: number; y: number; s: number; cloth: string; night: boolean }) => piece({ key: `who${p.c.id}`, n: heroOf(p.g, p.c, true), x: p.x, y: p.y, s: p.s * (BUILD[p.c.race]?.[1] ?? 1), cloth: p.cloth, night: p.night });
 /** The same company as pictures in a drawing. */
 export function ranks(p: { full: number; alive: number; glass: string; up: boolean; night: boolean; what: string }) {
   const R = placed(p);

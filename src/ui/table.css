@@ -50,10 +50,11 @@
 .menu3 > button:hover { background: rgba(255,214,140,.12); color: var(--hi); }
 .menu3-t { font-size: 13px; line-height: 1.35; color: var(--soft); padding: 2px 8px; }
 .seatchip { height: 34px; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; padding: 0 14px 0 11px; border: 1px dashed var(--came2); border-radius: 17px; background: none; color: var(--soft); font: 700 14px/1 var(--sans); cursor: pointer; }
-.seatchip span { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
+.seatchip > span:last-child { display: block; text-box: trim-both cap alphabetic; white-space: nowrap; }
 .seatchip:hover { color: var(--hi); border-color: var(--hi); }
 .seatchip.taken { border-style: solid; background: var(--well); color: var(--text); }
 .seatchip.lively { border-color: #ffd27a; color: var(--hi); box-shadow: 0 0 14px rgba(255,205,96,.35); }
+.seatchip.hears { border: 1px solid #ffe6a6; color: var(--hi); box-shadow: 0 0 0 2px rgba(255,210,122,.5), 0 0 22px rgba(255,205,96,.6); }
 .ag-n { position: absolute; top: -5px; right: -6px; min-width: 17px; height: 17px; padding: 0 4px; display: flex; align-items: center; justify-content: center; border-radius: 9px; background: var(--wax); box-shadow: 0 0 0 1px #4d0c08; color: #ffeeda; font: 700 11px/1 var(--sans); font-style: normal; }
 /* the seal hangs over the edge of the beam, so that the way out of the month is always in sight */
 .waxseal { align-self: flex-start; display: flex; align-items: center; gap: 0; flex-direction: column; margin: 4px 2px 0 4px; padding: 0; border: 0; background: none; color: #ffe9cf; cursor: pointer; }
@@ -325,8 +326,8 @@ aside.seal-sheet { left: 50%; top: calc(var(--in-t) + 20px); max-height: calc(10
   .app { --in-t: 126px; --in-l: 0px; --in-b: 56px; }
   .app:has(.hand.up) { --hand: 236px; }
   .top { gap: 9px; padding: 0 8px; }
-  .top .due .ico, .top .date > span, .seatchip span, .trend { display: none; }
-  .seatchip { padding: 0 9px; }
+  .top .due .ico, .top .date > span, .seatchip > span:last-child, .trend { display: none; }
+  .seatchip { padding: 0 3px; } .seatchip > svg { margin: 0 6px; }
   .rail { right: 0; bottom: auto; width: auto; height: 82px; flex-direction: row; gap: 9px; padding: 12px 70px 4px 12px; overflow-x: auto; overflow-y: hidden; background: linear-gradient(180deg, rgba(28,14,5,.6), rgba(28,14,5,0)); }
   .rail .medal { width: 48px; height: 48px; border-width: 3px; }
   .rail-item > b { max-width: 64px; font-size: 10.5px; }
