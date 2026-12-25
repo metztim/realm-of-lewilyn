@@ -39,6 +39,8 @@ Other ways to run it:
 | `npm run test:mp` | Plays shared chronicles over HTTP with a controlled clock: lobby, views, orders, the courier's hour, letters, takeovers, absences, host powers, and a restart. |
 | `npm run fuzz` | Throws malformed and hostile orders at the order desk and fails if one of them breaks the game state. |
 | `npm run advice` | Plays houses of every kind on the council's advice alone, under each course, and counts the advised orders the field refused. Add `-v` to list them. |
+| `npm run rumours` | Lets two worlds run for years and checks the news that travels in them: when it arrives, how blurred it is, how often it proves true, and that no desk is ever sent the tale behind it. |
+| `npm run table` | Opens a practice chronicle on port 5190 for trying the game with an assistant (see below). |
 | `npm run outlook` | Plays houses on peaceful orders and compares what the clerks forecast for the month (treasury, granaries) with what the month then brings. Add `-v` to list the misses. |
 
 ## Playing with others
@@ -67,7 +69,7 @@ HOST=0.0.0.0 npm run server
 | `REALM_DIST` | `./dist` | The built game the server hands to browsers. |
 | `REALM_ADMIN_KEY` | none | When set, only someone who knows this key can open a new chronicle on the server. |
 
-Open the server's address in a browser, choose "With others" under "Begin a chronicle", and open the lobby. You set the pace, the courier's hour, the length, and an optional word that people need to join. Then give the others the server's address, the chronicle's code, and the word.
+Open the server's address in a browser, pick up "A new tale", choose who you are, and press the line at the foot of the sheet that says how it is played. There you choose "With others", the pace, the courier's hour, the length, and an optional word that people need to join. Then give the others the server's address, the chronicle's code, and the word.
 
 The server has no accounts and no encryption of its own. For play over the internet, put it behind a reverse proxy or tunnel that serves HTTPS, set `REALM_ADMIN_KEY`, and give every chronicle a word.
 
@@ -114,7 +116,7 @@ The game's site shows the servers in [`servers.json`](servers.json) and asks eac
 
 ### Joining
 
-Open the address the host gave you in a browser, or start the desktop app and type the address under "Join a shared chronicle". Pick the chronicle, name your house, and choose a faction and a kind of house. At most three houses in a faction can have a player.
+Open the address the host gave you in a browser, or start the desktop app, take the card "With others", and type the address there. Pick the chronicle and make your character. At most three houses in a faction can have a player.
 
 - **Return link:** taking a seat gives you a personal return link, shown when you sit down and under Letters. The link is your seat. Open it in any browser, on any device, to sit down there again, and keep it to yourself. If you lose it, the host can issue a new one, and the old link stops working.
 - **Late arrivals:** the host opens the chronicle when the table is ready. Houses nobody took are run by their stewards, and a newcomer can take one over at any point. They get a briefing on the house in place of the reports they never read.
@@ -133,7 +135,20 @@ Open the address the host gave you in a browser, or start the desktop app and ty
 
 The game is made to be played with an AI assistant such as Claude open beside it. The two share one table. The assistant is the voice: it says what happened and what it means, lets the council argue, and keeps the forecasts, the charts, and the long reports in its own chat. The game is the stage: it shows the land, the people, and what moved, and it turns to whatever the assistant is talking about. A decision can be made on either side, with a word in the chat or a click on the screen, and the other side knows at once.
 
-Without an assistant the same month can be played alone. The council then puts the questions on the screen, and the reports, the forecast, and the reckoning are in the books (the book at the top of the screen).
+Without an assistant the same month can be played alone. Your own people then put the questions on the screen, and the reports, the forecast, and the reckoning are in the book of the house (the book at the top of the screen).
+
+### A part that fits your house
+
+Who the assistant is depends on who you are. `src/net/roles.ts` holds the four parts, and the screen, the server, and the skill all read them from there.
+
+| You are | The assistant is | What that is like |
+|---|---|---|
+| **A warden** | your council | Four advisers in the hall who do not always agree. You hear them out and decide. |
+| **A captain** | your squire | One pair of quick feet in the war tent: brings the reports, says what the soldiers say, and carries your orders. |
+| **A company** | the fellowship | Your own people round the fire, each with a voice, a grudge, and an idea. |
+| **A hero** | your bard | Tells your story as it happens, sets the scene, asks what you do, and lets the dice answer. |
+
+It can play a scene on your screen: a painted place, whoever stands in it, one of them speaking, and answers to choose from. What you click or type there is what it hears, so the two of you can go through a month without leaving the picture. It also reads you the rumours of the month in the voice of whoever brought them.
 
 ### A month at the table
 
@@ -169,6 +184,8 @@ To send the assistant away, press "Send the assistant away" in the same place. M
 | Tool | What it does |
 |---|---|
 | `sit_down` | Opens a sitting: how the player wants to play, the strategy and the journal, what happened, what lies ahead, and the question of the month. |
+| `tell`, `listen` | Play a scene on the player's screen, with someone of the house, the stranger at the door, or the teller of a rumour speaking, and wait for what the player answers there. |
+| `show_round` | Leads a newcomer through the first months, scene by scene, in the part that fits the house. |
 | `turn_to`, `show` | Turn the player's screen to a stop of the month, or to a place, a force, a person, or a moment of last month, with a line spoken by someone of the house. |
 | `propose`, `decide` | Lay up to three plans on the table, as cards on the screen and side by side over six months in the chat, and carry out the one the player takes. |
 | `fill_in` | The council gives its peaceful orders for whatever is still open. It passes over anything that would empty the chest. |
@@ -186,7 +203,7 @@ To send the assistant away, press "Send the assistant away" in the same place. M
 
 In a chat that shows MCP apps, a proposal comes with a card that draws the plans side by side.
 
-The server also offers ready-made prompts (walk me through it, just the big question, take the month for me, hold a council, speak as one of my people, what if), and [`assistant/lewilyn-advisor`](assistant/lewilyn-advisor/SKILL.md) is a skill for Claude with the same working method, for players who want to install it.
+The server also offers ready-made prompts (begin, walk me through it, just the big question, take the month for me, hold a council, speak as one of my people, what if), and [`assistant/lewilyn-advisor`](assistant/lewilyn-advisor/SKILL.md) is a skill for Claude with the same working method, for players who want to install it.
 
 ### Why it cannot cheat
 
@@ -206,32 +223,44 @@ A living world is one persistent map that never closes. It differs from a closed
 - **A house knows only its corner.** The map shows what the house has explored, houses it has not met have no name, and the almanac holds only the beasts, relics, spells, and deeds the house has seen, owned, or heard of, with a count of what is still unknown. The rest comes by scouting, rumor, and letters.
 - **The pace is set by weekdays.** A world on a server turns on Monday and Thursday mornings by default; the host can choose every day or every Monday. A world kept on your own computer uses the same paces as a closed chronicle, untimed included.
 
-## The map, the playback, and paper
+## The table, and word from afar
 
-The map is the main stage: the land in lit relief, by day or by night, the arms of each house on its forces and holdings, region names across the land, and mist where nobody of your house has been. It zooms and pans with the mouse or with two fingers, and a right drag turns it. The turn packet prints a flat painted sheet of the same land, and a machine without WebGL 2 shows that sheet as its map.
+The game is laid out as a table by candlelight. On it lies the great chart, a sheet of vellum far larger than the land you know. What your people have explored stands up out of the sheet in lit relief, in the colours of the season, by day or by night. Beyond it is only ink, guessed at by whoever drew it. Hosts, monsters, and companies stand on the land as painted miniatures. The chart zooms and pans with the mouse or with two fingers, and a right drag turns it.
 
-When the courier returns, **Watch the month** plays the month back on the map: the marches your house made or witnessed, then each battle, capture, and cleared lair in turn, with a line of text for each. **Watch the battle** shows one battle as two lines of figures, round by round, with the losses the report recorded. The written report is still the full account, and any past report can be played again from the Report tab.
+- **Rumours.** Most of what happens, happens far from you. A battle, a burning town, a great death, or a beast on the move sets out on foot, and reaches your house a month or a season late, told by someone who saw it, had it from a cousin, or made it up. You get a picture in the smoke, a voice, and a ring on the chart instead of a place. Some of it is wrong. Three flames say how sure the teller was. A second voice narrows the ring. Going there to look, or sending somebody to ask (order C26), settles it, and the picture is stamped as proved or never so.
+- **A stranger at the door.** Now and then somebody waits for an answer: a pedlar, a deserter, a widow with a map. Each answer names the one of your people best fitted to give it and what the die must show.
+- **An honest d20.** Whatever is uncertain is a throw of a twenty-sided die that needs a number or better. The throw is made when the month turns, written in the report, and rolled again before your eyes when you read it.
+- **The month told back.** When the courier returns, the month is told in pictures: the marches on the chart, the battles, the throws, what the smoke showed, and who is at the door. Battles between armies are fought on painted fields with your leaders in the line. A party against monsters is fought in miniature. Any past month can be told again from the Report page in the book.
+- **The written report** is still the full account. It lies in the book with the officers, the orders, the realm, the heralds, and the almanac.
 
-**Turn packet** (Report tab) prints the turn on paper: the map as your house knows it with numbered columns and rows, your forces and characters, what you have sighted, and an order sheet in the sequence the orders are carried out, with the orders you have already written filled in. It is for planning away from the screen. Orders are still written and sealed at the desk; reading a filled-in sheet back from a photo is not built.
+The turn packet prints a flat painted sheet of the same land, and a machine without WebGL 2 shows that sheet as its map.
+
+**Turn packet** (Report page) prints the turn on paper: the map as your house knows it with numbered columns and rows, your forces and characters, what you have sighted, and an order sheet in the sequence the orders are carried out, with the orders you have already written filled in. It is for planning away from the screen. Orders are still written and sealed at the desk; reading a filled-in sheet back from a photo is not built.
 
 ## How it plays
 
 You head one house of twelve, sworn to one of four factions in the Realm of Lewilyn. The High Warden is dead, seven walled Seats stand free, and a fifth power, the Ashen Host, raids out of the eastern waste. A faction that holds four Seats for three months together wins. Otherwise the highest score wins when the chronicle closes, and your own house is ranked among all houses by renown.
 
-A new chronicle is set up in four steps (the table, your house, its kind, and the pace), each a choice between cards. "Play now" on the start screen skips them and opens a practice chronicle: a Captain's house, played alone and without a clock.
+### The first months
+
+"A new tale" on the title page asks one thing first: who are you? Four doors stand open, for a warden, a captain, a company, and a hero. Behind each you make a character: a painted face, a name, a people, arms, and what they say about you, which gives a gift and a flaw. A die picks for you if you would rather not. How it is played (alone or with others, in a living world or among twelve houses, and how fast) has an answer that suits a newcomer and can be changed under one line at the foot of the sheet.
+
+Then somebody of your own takes you in hand. A captain meets a squire at the chart, a warden the steward and the council in the hall, a company its fellows at the fire, and a hero a bard on the road. The table is almost empty at first. What lies on it is put there one thing at a time, when you need it, over about four months of short scenes that follow what you really do: `src/net/firsts.ts` holds them. "I know my way about" ends it at once. With an assistant at the table, the assistant leads the same scenes in the same part. A house from before the overhaul is shown only what is new.
+
+### A month
 
 A turn is one month in the Realm and one sitting for you:
 
 1. Read the turn report. It covers your treasury, holdings, forces, characters, battles round by round, sightings, the faction council, deeds, and the tidings of the Realm.
-2. Give your orders on the picture. The roster on the left lists your holdings, your forces, and your people, and each opens as a view of its own:
-   - A holding is a drawn town that grows with its people. Click the fields, the mine, the keep, the walls, the barracks, the square, or a guild to set the people's labour, rations and taxes, building, mustering, and trade.
+2. Give your orders on the picture. The medals on the left are the chart, your people together in their hall, tent, camp, or on the road, word from afar, the door, and then your holdings, your forces, and your people one by one. Each opens as a scene of its own:
+   - A holding is a painted town that grows with its people. Click the fields, the mine, the keep, the walls, the barracks, the square, or a guild to set the people's labour, rations and taxes, building, mustering, and trade.
    - A force is its battle line. Place leaders in its slots and set how it marches, what it does when it meets an enemy, and when it gives ground.
-   - A march is made on the map. Pick a force, then click a province or drag from its banner; the dots show the month's reach, and on arrival the bar under the map offers what the force can do there (storm, sack, besiege, assail a lair).
-   - A character is a portrait with the deeds open to them this month.
-   There are 66 orders in all: assignments and transfers, building, character actions (study, muster, drill, parley, spy, sabotage, cast, claim a deed), trade, military orders, marches, and production settings. Any of them can still be given by name from the Plan tab, which also holds the month's plan in the sequence it is carried out.
-3. Hear the council. Four of your own people sit on it and speak for the land, the host, the purse, and the name. Set a course for the house (tend the land, raise the host, take new land, or win a name; a hero band wins a name or fills the purse) and the council weighs its advice by it and shows the goals the course sets, with how far along each one is. For every decision the Council tab gives the council's choice and the other choices, each with who speaks and why. Take one, take all, or take none. The same council can be asked in every holding, force, and character view, and it gives its opinion on any order you pick up. When the month ends the council can fill in what you left open. It gives peaceful orders only: it never starts a fight, and the only march it orders is the march home. A first chronicle opens with a five-step list for the first month.
-4. Or walk the inspection. It takes the month in a fixed order: the report, the course, every holding, every person, every force, the house, and the seal, with the council's choices at each stop and one button to take them.
-5. End the month and seal the orders. In a timed chronicle the courier leaves at four in the morning. When you play alone and you are not ready, the courier waits. Nothing in the Realm moves until your orders are sealed, so an absence costs you nothing. In a shared chronicle the courier keeps its hour.
+   - A march is made on the chart. Pick a force, then click a province or drag from its banner; the dots show the month's reach, and on arrival the bar under the map offers what the force can do there (storm, sack, besiege, assail a lair).
+   - A character stands in their room with a character sheet, their wounds and gear, and the deeds open to them this month. The candles beside each face are the hours they have left.
+   There are 66 orders in all: assignments and transfers, building, character actions (study, muster, drill, parley, spy, sabotage, cast, claim a deed), trade, military orders, marches, and production settings. Any of them can still be given by name from the Orders page of the book, which also holds the month's plan in the sequence it is carried out.
+3. Hear the council. Four of your own people sit on it and speak for the land, the host, the purse, and the name. Set a course for the house (tend the land, raise the host, take new land, or win a name; a hero band wins a name or fills the purse) and the council weighs its advice by it and shows the goals the course sets, with how far along each one is. For every decision they lay cards on the table, their own choice first, each with the face of the one who speaks for it. Take one, take all, or take none. A captain hears this from officers, a company from its fellows, and a hero from companions; the rules are the same. The same council can be asked in every holding, force, and character view, and it gives its opinion on any order you pick up. When the month ends the council can fill in what you left open. It gives peaceful orders only: it never starts a fight, and the only march it orders is the march home. A first chronicle opens with a five-step list for the first month.
+4. The road along the foot of the screen takes the month in a fixed order: last month, the course, the host, the people, the land, and the seal, with what is still open at each stop. Walk it or ignore it.
+5. Press the wax seal. In a timed chronicle the courier leaves at four in the morning. When you play alone and you are not ready, the courier waits. Nothing in the Realm moves until your orders are sealed, so an absence costs you nothing. In a shared chronicle the courier keeps its hour.
 
 An order that cannot be carried out is not refused at the desk. It fails in the field and the report says why, as in the postal games.
 
@@ -254,14 +283,17 @@ The game follows the play-by-mail tradition: orders are written in advance and c
 
 Everything in it was made for this game: the setting, factions, peoples, names, orders, deeds, spells, items, map generator, combat formulas, economy, computer-run houses, the faction council that votes on war and peace, the waiting courier, the stewards who keep an absent player's house, the candle, the living world with its regions, yearly reckoning, and contests, the hero band, the hidden almanac, the playback of the month, and the turn packet.
 
-The people, towns, and hosts are painted pictures made for this game. They are modelled and lit in Blender through its Python module, painted over by a small brush-stroke program, and shipped as WebP files in `src/art/`; the scripts are in `design/studio/`. The human figures start from the MakeHuman base mesh and its targets, which their authors released under CC0. While a scene stands open nothing in it is drawn again.
+The people, towns, hosts, far-off sights, and miniatures are painted pictures made for this game. They are modelled and lit in Blender through its Python module, painted over by a small brush-stroke program, and shipped as WebP files in `src/art/`; the scripts are in `design/studio/`. The human figures start from the MakeHuman base mesh and its targets, which their authors released under CC0. While a scene stands open nothing in it is drawn again.
 
 ## Layout of the code
 
 | Path | Contents |
 |---|---|
 | `src/engine/` | The whole game as pure TypeScript with a seeded random generator. A save is the game object as JSON. |
-| `src/art/` | The painted pictures: `people` and `faces`, `rooms`, `town` and `land` for the holdings, `host` for soldiers and fields. |
+| `src/art/` | The painted pictures: `people` and `faces`, `rooms`, `town` and `land` for the holdings, `host` for soldiers, miniatures, tokens, and lairs, `war` for battlefields, `sights` for the title page and what is told of far places, `stills` for the still lifes on the cards, `stuff` for oak and vellum. |
+| `src/engine/rumour.ts` | Tales and rumours: what is worth telling, how word of it travels, and how it goes wrong. |
+| `src/engine/meeting.ts` | Chance meetings: who waits at the door, what can be answered, and what comes of it. |
+| `src/engine/origins.ts` | Who the head of a house was before the first month, with the gift and the flaw. |
 | `src/engine/orders.ts` | Every order as data: its fields, help text, odds, and effect. The interface builds each order's particulars from this list, and every order's fields are cleaned here before the order runs. |
 | `src/engine/turn.ts` | Turn processing, production, upkeep, the council, sighting, victory, and one report per house with a player. |
 | `src/engine/world.ts` | The living world: regions, how a new one is made and joined to the map, and the hero band. |
@@ -275,7 +307,10 @@ The people, towns, and hosts are painted pictures made for this game. They are m
 | `server/sitting.ts`, `server/clerk.ts`, `server/card.ts` | The tools for playing a month together, what the assistant's tools share, and the card that draws plans side by side in the chat. |
 | `src/net/table.ts`, `src/ui/link.ts` | The table a player and an assistant share, and the desk's side of it. |
 | `demo/` | The practice page: the game beside a chat in one browser page, with no server (`npm run table:page` builds it into `dist-demo/`). |
-| `src/ui/` | The interface in Preact: start screen, lobby, relief map with playback and marching, the views of a holding, a force, a character, the house, and a battle, the council, the report, the month's plan, the world, heralds, letters, the almanac, the turn packet, and the arms and seals drawn from names. |
+| `src/net/roles.ts`, `src/net/firsts.ts` | The part played by whoever sits beside the player, and the scenes of the first months. |
+| `design/living-table.md` | What the game should feel like and the rules its look keeps, for whoever works on it next. |
+| `src/ui/` | The interface in Preact: title page, doors and character making, lobby, the great chart with playback and marching, the scenes of a holding, a force, a character, the house, and a battle, the cards and the hand they are dealt to, the month told back, the book of the house, letters, the turn packet, and the arms and seals drawn from names. |
+| `src/ui/relief.ts`, `src/ui/chart.ts`, `src/ui/overland.ts`, `src/ui/life.ts` | The chart: the land in relief, the inked vellum beyond it, what stands and moves on both. |
 | `src/ui/counsel.ts` | The council's advice, built on the same code that writes a steward-run house's orders, and the helpers that place and describe orders given from the picture. |
 | `src/ui/advisors.ts` | The council's seats, the courses and their goals, the choices in each decision, the opinion on an order in hand, and the stops of the inspection. |
 | `electron/` | The desktop shell. The page runs sandboxed and reaches save files through a four-call bridge. |
@@ -298,7 +333,8 @@ The people, towns, and hosts are painted pictures made for this game. They are m
 - A war for a vacant Seat is not a contest kind yet. The kinds are hunt, crusade, fair, tourney, and wager.
 - In a living world kept on your own computer, the save file holds the whole world, so the fog is a courtesy there. On a server each desk receives only what its house knows.
 - The Mac app is built for Apple silicon and is unsigned.
-- The interface is laid out for a desktop window. A phone gets a stacked layout that suits reading the report, watching the playback, letters, contests, sealing, and small changes to orders. Playing a full turn is easier on a desktop or tablet.
+- The interface is laid out for a window of about 900 points beside a chat first, then for a wide one, then for a phone. A whole month can be played on a phone, but reading a battle line or a long report is easier on something larger.
+- The rumours, the chance meetings, and the first months are tested by simulation and by hand on a handful of seeds.
 
 ## License
 
