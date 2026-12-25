@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import { SPECS, courierReady, locAt, ownForces, runCourier, openContests, verdictFor, type Ev, type Game, type Order } from '../engine';
+import { SPECS, courierReady, locAt, ownChars, ownForces, runCourier, openContests, verdictFor, type Ev, type Game, type Order } from '../engine';
 import { roleOf } from '../net/roles';
 import type { Show, Way } from '../net/table';
 import { Btn, UICtx, type Net, type Pick, type Scene, type Tab, type TableLink, type UI } from './ctx';
@@ -36,6 +36,7 @@ import { CourseSheet, SealSheet } from './Sheets';
 import { Hand, type Said } from './Hand';
 import { useLocalLink } from './link';
 import { MonthCard, StageScene, eyeFor, useShowing, useStage } from './First';
+import { greet } from './paint';
 import { aheadOf } from './ahead';
 import './game.css';
 import './table.css';
@@ -222,6 +223,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
     window.addEventListener('beforeunload', bye);
     return () => { clearInterval(id); window.removeEventListener('beforeunload', bye); };
   }, [g]);
+  useEffect(() => { const id = setTimeout(() => greet(g, P, role.room), 700); return () => clearTimeout(id); }, [P.id, ownChars(g, P.id).length]);
   // In a shared chronicle the month turns on the server. When a new one arrives, the desk is cleared for it.
   const seenTurn = useRef(g.turn);
   useEffect(() => { if (g.turn !== seenTurn.current) fresh(); seenTurn.current = g.turn; }, [g.turn]);

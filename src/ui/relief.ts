@@ -519,7 +519,7 @@ export function createRelief(canvas: HTMLCanvasElement): Relief | null {
   // the pictures the shaders read: the lie of the land, whose it is, the chart, and the table under it
   const flat = (rgba: number[]) => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); return t; };
   const tex = flat([0, 0, 0, 0]), ownTex = flat([0, 0, 0, 0]), chartTex = flat([229, 209, 166, 255]), oakTex = flat([88, 56, 30, 255]);
-  let sheet: Sheet = { x: -9, z: -9, w: 60, h: 48 }, table: WebGLVertexArrayObject | null = null;
+  let sheet: Sheet = { x: -9, z: -9, w: 60, h: 48 }, table: WebGLVertexArrayObject | null = null, top = 0;
   const soft = (t: WebGLTexture, src: TexImageSource, wrap: number) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); const fine = gl.getExtension('EXT_texture_filter_anisotropic'); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 4); };
   const setSheet = (cv: HTMLCanvasElement, at: Sheet) => { sheet = at; soft(chartTex, cv, gl.CLAMP_TO_EDGE); };
   const setTable = (im: HTMLImageElement) => soft(oakTex, im, gl.REPEAT);
@@ -530,7 +530,11 @@ export function createRelief(canvas: HTMLCanvasElement): Relief | null {
 
   const setWorld = (inp: ReliefInput) => {
     free(); W = buildWorld(inp); if (!W) return;
-    const cx = W.X0 + W.EW / 2, cz = W.Z0 + W.EH / 2; table = vao(new Float32Array([[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, z]) => [cx + x * 900, -0.004, cz + z * 900])), [3]);
+    const cx = W.X0 + W.EW / 2, cz = W.Z0 + W.EH / 2; 
+    // the table runs out of sight on every side. It is laid in pieces, small ones in the middle: one great sheet, half of it behind the eye, is measured too roughly by some machines, and shows a seam
+    const cuts = [-900, -320, -140, -80, -54, -36, -18, 0, 18, 36, 54, 80, 140, 320, 900], at: number[] = [];
+    for (let i = 1; i < cuts.length; i++) for (let j = 1; j < cuts.length; j++) for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) at.push(cx + cuts[i - a], -0.004, cz + cuts[j - b]);
+    top = at.length / 3; table = vao(new Float32Array(at), [3]);
     parts = { terrain: vao(W.tv, [3, 3, 3, 4, 2], W.ti), objects: vao(W.ob, [3, 3, 3, 4, 2]), water: vao(W.wb, [3, 2]), glow: vao(W.glow, [3, 3]), con: trees(treeShape(true), W.con), leaf: trees(treeShape(false), W.leaf) };
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W.GW, W.GH, 0, gl.RGBA, gl.FLOAT, W.field);
     // the colours are laid in by the reach of a house: thinned where its country ends
@@ -569,7 +573,7 @@ export function createRelief(canvas: HTMLCanvasElement): Relief | null {
       common(wood); gl.uniform1f(wood.u.uTree, Math.min(1.7, Math.max(1, 30 / cam.s)));
       for (const t of [parts.con, parts.leaf]) if (t.count) { gl.uniform1f(wood.u.uLeaf, t === parts.leaf ? 1 : 0); gl.bindVertexArray(t.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, t.verts, t.count); }
     }
-    if (table) { common(desk); gl.bindVertexArray(table); gl.drawArrays(gl.TRIANGLES, 0, 6); }
+    if (table) { common(desk); gl.bindVertexArray(table); gl.drawArrays(gl.TRIANGLES, 0, top); }
     common(water); gl.uniform3fv(water.u.uDeep, L('deep')); gl.uniform3fv(water.u.uShallow, L('shallow')); gl.uniform3fv(water.u.uSky, L('sky'));
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(parts.water); gl.drawArrays(gl.TRIANGLES, 6, W.wb.length / 5 - 6); // rivers first, and they keep their depth so no reach is laid twice

@@ -93,7 +93,8 @@ function Own(p: { onSay: (t: string) => void }) {
 /** The cards, and the one who speaks: whoever shows the player round, the question while nobody has said anything else, or the last line said at the table. */
 export function Hand(p: { voice: Said | null; onGone: () => void; /** Says something to the assistant at the table. */ onSay: (text: string) => void; talk: Talk | null; /** Somebody waits in another place, and this leads there. */ wait: { l: string; go: () => void } | null }) {
   const ui = useUI(), { g, P, link, role, mate } = ui, v = p.voice, [hushed, setHushed] = useState(''), talk = p.talk && p.talk.key !== hushed ? p.talk : null;
-  const decks = useMemo(() => (!talk || talk.cards === 'place' ? decksOf(ui) : talk.cards ? argued(ui, talk.cards) : []), [ui.ver, ui.ms, ui.scene, ui.focus, ui.chapter, ui.person, ui.recap, ui.draft, ui.playing, ui.pick, ui.locked, link.table, talk?.key, talk?.cards]);
+  // shown round among the people of the house, somebody has to be picked before there is anything to choose
+  const unpicked = !!talk && ui.scene.k === 'people' && ui.person == null, decks = useMemo(() => (unpicked ? [] : !talk || talk.cards === 'place' ? decksOf(ui) : talk.cards ? argued(ui, talk.cards) : []), [ui.ver, ui.ms, ui.scene, ui.focus, ui.chapter, ui.person, ui.recap, ui.draft, ui.playing, ui.pick, ui.locked, link.table, talk?.key, talk?.cards]);
   const [at, setAt] = useState(0), [from, setFrom] = useState(0), [lifted, setLifted] = useState<string | null>(null), [put, setPut] = useState<Record<string, boolean>>({});
   const i = Math.min(at, Math.max(0, decks.length - 1)), d = decks[i] as Deck | undefined;
   const cards = useMemo(() => (d ? d.cards.slice(from, from + SHOWN).map(c => (c.marks.length || d.theirs || d.door ? c : { ...c, marks: marksFor(g, P, ui.ahead.outlook, c.orders, 3) })) : []), [d, from, ui.ahead]);

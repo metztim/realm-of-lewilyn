@@ -69,7 +69,6 @@ details.fx-box > .fx { margin-top: 10px; }
 
 /* ---------- orders as signs ---------- */
 .actions-of > h3 { font-size: 21px; margin-bottom: 12px; }
-.ask-faces .face + .face { margin-left: -9px; }
 .seatmark .face { width: 36px; height: 36px; }
 .face img { filter: brightness(1.16); }
 

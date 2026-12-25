@@ -42,7 +42,6 @@
 .told-row b, .told-row i { display: block; }
 .told-row b { font: italic 600 16.5px/1.2 var(--serif); color: var(--bright); }
 .told-row i { font: 400 13.5px/1.35 var(--sans); font-style: normal; color: var(--soft); }
-.chips { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; }
 .chip { font-size: 13.5px; font-weight: 700; color: var(--hi); text-decoration: none; border-bottom: 1px solid var(--came2); }
 .chip:hover { border-color: var(--hi); }
 

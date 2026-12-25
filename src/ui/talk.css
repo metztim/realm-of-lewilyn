@@ -125,7 +125,8 @@
   .answers > .answer:not(.quiet) { flex: 1 1 100%; }
   .gathered.cast { --up: 150px; --rise: 17cqh; --less: 3cqh; }
   .gathered.cast.n1 { --h: min(72cqh, 170cqw); --up: 90px; }
-  .gathered.cast:is(.n4, .n5, .n6, .n7) { --h: min(42cqh, 96cqw); }
+  .gathered.cast:is(.n4, .n5) { --h: min(42cqh, 96cqw); }
+  .gathered.cast:is(.n6, .n7) { --h: min(37cqh, 84cqw); --rise: 12.5cqh; --less: 2cqh; }
   .dialog.invite { grid-template-columns: minmax(0, 1fr); }
   .iv-who { min-height: 0; height: 190px; margin-bottom: 16px; } .iv-who .likeness { height: 116%; bottom: -30%; }
   .iv-steps li { grid-template-columns: 48px minmax(0, 1fr) auto; } .iv-pic { width: 48px; height: 48px; }

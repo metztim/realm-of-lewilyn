@@ -136,7 +136,7 @@
 .store i { display: block; text-box: trim-both cap alphabetic; font: 700 13px/1 var(--sans); font-style: normal; color: var(--good); }
 .store i.less { color: var(--bad); }
 .fold > summary { font: 600 18px/1 var(--display); letter-spacing: .02em; }
-.fold > .actions-of, .fold > .ahead-strip { margin-top: 12px; }
+.fold > .actions-of { margin-top: 12px; }
 
 /* ---------- the books of the house: a leaf lies open, and its ribbons hang over the edge ---------- */
 .panel.books { position: absolute; z-index: 8; right: 0; top: calc(var(--beam) + 5px); bottom: calc(var(--in-b) + 2px); width: min(660px, calc(100% - var(--in-l) - 112px)); display: block; border: solid #4a1c12; border-width: 9px 0 9px 9px; border-radius: 9px 0 0 9px; background: var(--vellum); box-shadow: 0 0 0 1.2px #1f0a05, inset 0 0 0 1px rgba(255,214,140,.35), inset 0 0 26px rgba(90,50,14,.32), -10px 8px 30px rgba(10,4,0,.6); }

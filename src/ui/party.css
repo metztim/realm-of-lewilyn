@@ -164,5 +164,7 @@ aside.seal-sheet { width: min(640px, calc(100% - var(--in-l) - 28px)); left: cal
   .gathered { left: 0; right: 0; bottom: 44%; }
   .gathered { --h: 34cqh; }
   .decrees { grid-template-columns: minmax(0, 1fr); }
+  .fb-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .sealing { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 8px; } .bigseal { padding: 0 14px; } .bigseal .wax { width: 78px; height: 78px; } .sum b { font-size: 21px; } .sum .ico { display: none; }
   .fk-pic { height: 128px; } .fk-pic .likeness { height: 260px; top: -28px; }
 }

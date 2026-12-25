@@ -318,7 +318,7 @@ aside.seal-sheet { left: 50%; top: calc(var(--in-t) + 20px); max-height: calc(10
   .hand-rest b { font-size: 11px; }
 }
 @media (max-width: 860px) { .agenda:has(.round-dots) li:not(.at) .ag-stop b { display: none; } }
-@media (max-width: 760px) { .house b { display: none; } }
+@media (max-width: 760px) { .app:not([data-veiled~="purse"]) .house .t { display: none; } }
 
 /* ---------- a phone ---------- */
 @media (max-width: 640px) {
@@ -350,12 +350,9 @@ aside.seal-sheet { left: 50%; top: calc(var(--in-t) + 20px); max-height: calc(10
   .agenda > .btn .go-on { display: inline; }
   .waygrid { grid-template-columns: 1fr; }
   .folkboard { padding: calc(var(--in-t) + 14px) 10px 20px; }
-  .fb-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .aslot i { font-size: 11.5px; }
 }
 @media print { .rail, .hand, .agenda, aside.sheet, .books, .caption, .cmdbar, .scene, .toast, .inhand.float { display: none !important; } }
-
-/* ---------- the hall of the house ---------- */
 
 /* ---------- a battle in half a window ---------- */
 .scene.battle .scene-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

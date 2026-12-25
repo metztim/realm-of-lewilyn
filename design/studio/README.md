@@ -23,7 +23,10 @@ Each script writes PNG files into a working folder, here `lab/`. No graphics car
 | The land round a holding | `land.py lab/land/plains-summer.png plains summer` |
 | Open fields for hosts | `FIELD=1 SCALE=.75 land.py lab/field/plains-summer.png plains summer` |
 | Soldiers and camp gear | `troop.py lab/troop all` |
-| Everything into the game | `export.py lab ../..` |
+| Far places as travellers tell of them, the war tent, the camp fire, the road, the title | `sights.py lab/sights all` |
+| Still lifes for the cards: one for every kind of order | `stills.py lab/stills all` |
+| The oak of the table, the beam and the grain of vellum | `textures.py lab/textures` |
+| Everything into the game | `export.py lab ../..`, or only some of it: `export.py lab ../.. sights stills` |
 
 `THREADS` sets how many processor threads a render uses, `SPP` how many samples, and `AGAIN=1` makes a picture that exists already once more.
 
@@ -31,4 +34,6 @@ Each script writes PNG files into a working folder, here `lab/`. No graphics car
 
 - `bl.py`, `build.py`: shorthand for Blender, building materials, houses, towers, trees, the camera and the sun.
 - `human.py`, `person.py`, `hair.py`, `wear.py`, `outfit.py`, `cast.py`: a person from bones to buttons, and who there is.
+- `cast.OWN` holds the few who are nobody's character: the steward, the squire and the bards who stand beside a new player. They are rendered like everyone else, by name.
+- `sights.py` and `stills.py` are lists of small scenes, each a function that builds the place and says where the light, the air and the eye are. A new one is a new function; `SIZE=.5` gives a quick look at it.
 - `town.py` and `Town.tsx` share one ground plan: a step on the ground is three points of the picture, and the wall stands 130 steps out.
