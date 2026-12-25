@@ -1,7 +1,8 @@
-// The relief map: the known world modelled as lit terrain in WebGL 2.
-// Heights, forests, settlements, roads, and water are all generated here from the provinces a house has mapped;
-// no image or model is loaded. Land the house has not mapped is never read: what shows dimly under the mist
-// there is invented from the edge of the known land, so the mist gives nothing away.
+// The relief map: the known world modelled as lit terrain in WebGL 2, standing up out of the great chart on the table.
+// Heights, forests, settlements, roads, and water are all generated here from the provinces a house has mapped; no
+// model is loaded. Land the house has not mapped is never read: there the sheet lies flat, and shows what the chart
+// shows, which is hearsay (see chart.ts).
+import type { Sheet } from './chart';
 
 export interface ReliefCell { t: string; river: boolean; road: boolean; vis: boolean }
 export interface ReliefSite { x: number; y: number; kind: string; mine: boolean; color: string; lair?: boolean; ruin?: boolean }
@@ -10,11 +11,21 @@ export interface ReliefInput {
   /** A province the house has mapped, or null when it has not. */
   cell: (x: number, y: number) => ReliefCell | null;
   sites: ReliefSite[];
+  /** Whose country a province is, as far as the house can tell: a colour, or nothing. */
+  owner?: (x: number, y: number) => string | null;
 }
 export interface Camera { x: number; z: number; s: number; yaw: number }
-export interface Marks { time: number; night: number; hover: [number, number] | null; sel: [number, number] | null; spot: [number, number] | null }
+export interface Marks {
+  time: number; night: number; hover: [number, number] | null; sel: [number, number] | null; spot: [number, number] | null;
+  /** How much of the winter's snow lies, and how far the leaves have turned, each from 0 to 1. */
+  snow: number; fall: number;
+}
 export interface Relief {
   setWorld: (inp: ReliefInput) => void;
+  /** The inked sheet the land stands on, and where it lies on the table. */
+  setSheet: (cv: HTMLCanvasElement, at: Sheet) => void;
+  /** The top of the table round the sheet. */
+  setTable: (im: HTMLImageElement) => void;
   /** Sets the eye without drawing, so a point can be found under the new view. */
   aim: (cam: Camera) => void;
   render: (cam: Camera, m: Marks) => void;
@@ -79,7 +90,7 @@ const DIR8 = [[1, 0], [0, 1], [1, 1], [-1, 1], [-1, 0], [0, -1], [-1, -1], [1, -
 
 interface World {
   X0: number; Z0: number; EW: number; EH: number; N: number; GW: number; GH: number; cols: number[];
-  tv: Float32Array; ti: Uint32Array; field: Float32Array; ob: Float32Array; wb: Float32Array; glow: Float32Array; con: Float32Array; leaf: Float32Array;
+  tv: Float32Array; ti: Uint32Array; field: Float32Array; own: Uint8Array; ob: Float32Array; wb: Float32Array; glow: Float32Array; con: Float32Array; leaf: Float32Array;
   sun: V3; heightAt: (x: number, z: number) => number;
 }
 
@@ -94,7 +105,7 @@ function buildWorld(inp: ReliefInput): World | null {
   const cells: (ReliefCell | null)[] = new Array(EW * EH).fill(null), kind: (string | null)[] = new Array(EW * EH).fill(null);
   for (let iz = Z0; iz < Z0 + EH; iz++) for (let ix = X0; ix < X0 + EW; ix++) { const c = ix >= 0 && iz >= 0 && ix < inp.w && iz < inp.h ? inp.cell(ix, iz) : null; if (c && T[c.t]) { cells[id(ix, iz)] = c; kind[id(ix, iz)] = c.t; } }
   const known = (ix: number, iz: number) => inside(ix, iz) && !!cells[id(ix, iz)];
-  // land nobody has seen still has a shape under the mist: it carries on from the known land, then goes its own way
+  // the slope down to the sheet is made of the last land that was seen, carried on a little way
   for (let pass = 0; pass < 2; pass++) {
     const add: [number, string][] = [];
     for (let iz = Z0; iz < Z0 + EH; iz++) for (let ix = X0; ix < X0 + EW; ix++) { if (kind[id(ix, iz)]) continue; for (const [dx, dz] of DIR8) { const t = inside(ix + dx, iz + dz) && kind[id(ix + dx, iz + dz)]; if (t) { add.push([id(ix, iz), t]); break; } } }
@@ -119,7 +130,8 @@ function buildWorld(inp: ReliefInput): World | null {
       h += w * tt.h(x, z); c[0] += w * cc[0]; c[1] += w * cc[1]; c[2] += w * cc[2];
       if (kn) e += w; if (kn && t === 'plains') ARA[k] += w; if (t === 'water') WAT[k] += w; if (t === 'mountain') { ROCK[k] += w; SNOW[k] += w; } if (t === 'hills') ROCK[k] += 0.45 * w;
     }
-    H[k] = h; E[k] = e; C[k * 3] = c[0]; C[k * 3 + 1] = c[1]; C[k * 3 + 2] = c[2];
+    // what is known rises out of the sheet; the rest lies flat on it
+    H[k] = h * sstep(0.28, 0.86, e); E[k] = e; C[k * 3] = c[0]; C[k * 3 + 1] = c[1]; C[k * 3 + 2] = c[2];
   }
   const at = (A: Float32Array, x: number, z: number) => {
     const gx = Math.min(GW - 1.001, Math.max(0, (x - X0) * N)), gz = Math.min(GH - 1.001, Math.max(0, (z - Z0) * N)), i = Math.floor(gx), j = Math.floor(gz), u = gx - i, v = gz - j, k = j * GW + i;
@@ -258,8 +270,6 @@ function buildWorld(inp: ReliefInput): World | null {
       for (let q = 0; q < 44; q++) for (const p of [ring[q][0], ring[q][1], ring[q + 1][1], ring[q][0], ring[q + 1][1], ring[q + 1][0]]) ob.push(p[0], p[1], p[2], 0, 1, 0, 0, 0, 0, 1, 1, 6, 0, 0, 0);
     }
   }
-  // a floor of mist far past the modelled land, so the land does not sit in a box of cloud
-  for (const [x, z] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) ob.push(X0 + EW / 2 + x * 600, -0.45, Z0 + EH / 2 + z * 600, 0, 1, 0, 0.5, 0.5, 0.5, 0, 1, 0, 0, 0, 0);
   // roads: ribbons laid over the ground
   const ROAD = lin('#b9a176');
   for (const pts of roads) {
@@ -291,7 +301,7 @@ function buildWorld(inp: ReliefInput): World | null {
   const ti = new Uint32Array((GW - 1) * (GH - 1) * 6); let q = 0;
   for (let j = 0; j < GH - 1; j++) for (let i = 0; i < GW - 1; i++) { const a = j * GW + i, b = a + 1, c = a + GW, d = c + 1; ti[q++] = a; ti[q++] = c; ti[q++] = b; ti[q++] = b; ti[q++] = c; ti[q++] = d; }
   // heights, what is known (upper half of the second channel) and how near it is (lower half), where the sea is, and what is in sight this month, as a texture
-  // how near known land is, province by province: the mist thins only close to it, and is whole farther off
+  // how near known land is, province by province: the ink has run a little into the vellum round it
   const far = new Float32Array(EW * EH).fill(9);
   for (let k = 0; k < EW * EH; k++) if (cells[k]) far[k] = 0;
   for (let pass = 1; pass <= 3; pass++) for (let iz = Z0; iz < Z0 + EH; iz++) for (let ix = X0; ix < X0 + EW; ix++) { if (far[id(ix, iz)] < pass) continue; for (const [dx, dz] of DIR8) if (inside(ix + dx, iz + dz) && far[id(ix + dx, iz + dz)] === pass - 1) { far[id(ix, iz)] = pass; break; } }
@@ -301,6 +311,9 @@ function buildWorld(inp: ReliefInput): World | null {
   const sight = (x: number, z: number) => { const fx = x - 0.5, fz = z - 0.5, ix = Math.floor(fx), iz = Math.floor(fz), u = sstep(0.1, 0.9, fx - ix), v = sstep(0.1, 0.9, fz - iz); return (lit(ix, iz) * (1 - u) + lit(ix + 1, iz) * u) * (1 - v) + (lit(ix, iz + 1) * (1 - u) + lit(ix + 1, iz + 1) * u) * v; };
   const field = new Float32Array(n * 4);
   for (let j = 0; j < GH; j++) for (let i = 0; i < GW; i++) { const k = j * GW + i; field[k * 4] = H[k]; field[k * 4 + 1] = 0.5 * E[k] + 0.5 * (E[k] > 0 ? 1 : nearAt(wx(i), wz(j))); field[k * 4 + 2] = Math.min(1, WAT[k] * 3); field[k * 4 + 3] = sight(wx(i), wz(j)); }
+  // whose country it is, one point to a province
+  const own = new Uint8Array(EW * EH * 4);
+  if (inp.owner) for (let iz = Z0; iz < Z0 + EH; iz++) for (let ix = X0; ix < X0 + EW; ix++) { const c = known(ix, iz) ? inp.owner(ix, iz) : null; if (c) own.set([1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).concat(255), id(ix, iz) * 4); }
   // water: the sea as one sheet at height 0, and each river as a ribbon in its valley
   const wb: number[] = [], ex = [X0, Z0, X0 + EW, Z0 + EH];
   for (const [x, z] of [[ex[0], ex[1]], [ex[2], ex[1]], [ex[2], ex[3]], [ex[0], ex[1]], [ex[2], ex[3]], [ex[0], ex[3]]]) wb.push(x, 0, z, -1, 0);
@@ -309,7 +322,7 @@ function buildWorld(inp: ReliefInput): World | null {
     const vert = (i: number, k: number) => { wb.push(pts[i][0] + side[i][0] * k, Math.max(0.002, beds[r][i] + 0.014), pts[i][1] + side[i][1] * k, 0.085, k); };
     for (let i = 0; i < pts.length - 1; i++) { vert(i, -1); vert(i, 1); vert(i + 1, 1); vert(i, -1); vert(i + 1, 1); vert(i + 1, -1); }
   });
-  return { X0, Z0, EW, EH, N, GW, GH, cols: [ax, ay, bx + 1, by + 1], tv, ti, field, ob: new Float32Array(ob), wb: new Float32Array(wb), glow: new Float32Array(glow), con: new Float32Array(con), leaf: new Float32Array(leaf), sun: SUN, heightAt: (x, z) => at(H, x, z) };
+  return { X0, Z0, EW, EH, N, GW, GH, cols: [ax, ay, bx + 1, by + 1], tv, ti, field, own, ob: new Float32Array(ob), wb: new Float32Array(wb), glow: new Float32Array(glow), con: new Float32Array(con), leaf: new Float32Array(leaf), sun: SUN, heightAt: (x, z) => at(H, x, z) };
 }
 
 // ---------- shaders ----------
@@ -330,57 +343,89 @@ const VS = `#version 300 es
 // trees are one small shape drawn many times
 const TVS = `#version 300 es
   layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec2 aS; layout(location=3) in vec4 iPos; layout(location=4) in vec2 iDim; layout(location=5) in vec3 iCol;
-  uniform mat4 uVP; uniform float uTime, uTree;
+  uniform mat4 uVP; uniform float uTime, uTree, uSnow, uFall, uLeaf;
   out vec3 vW; out vec3 vN; out vec3 vC; out vec4 vM; out vec2 vUV;
   void main(){
     vec3 p = iPos.xyz + vec3(aP.x * iDim.x, aP.y * iPos.w, aP.z * iDim.x) * uTree; float sway = aS.y;
     ${SWAY}
-    vW = p; vN = aN; vC = iCol * mix(.62, 1.22, aS.x); vM = vec4(1., iDim.y, 4., sway); vUV = vec2(0.); gl_Position = uVP * vec4(p, 1.);
+    // the leaves turn with the year, some trees before others, and in winter the snow lies on whatever is left
+    float own = fract(iPos.x * 7.13 + iPos.z * 3.77); vec3 c = mix(iCol, mix(vec3(.42, .1, .025), vec3(.62, .33, .05), own), uLeaf * smoothstep(own * .7, own * .7 + .3, uFall));
+    c = mix(c, vec3(.13, .1, .08), uLeaf * uSnow * .85); c = mix(c * mix(.62, 1.22, aS.x), vec3(.78, .84, .92), uSnow * smoothstep(.1, .9, aS.x) * mix(.8, .5, uLeaf));
+    vW = p; vN = aN; vC = c; vM = vec4(1., iDim.y, 4., sway); vUV = vec2(0.); gl_Position = uVP * vec4(p, 1.);
   }`;
-const VEIL = `
-    float fogN = fbm(g * .7 + uTime * vec2(.016, -.011)), vis = smoothstep(.3, .7, known + (fogN - .5) * .7);
-    float wisp = fbm(g * .34 - uTime * vec2(.02, .008) + 11.);
-    vec2 q = min(g - uExt.xy, uExt.xy + uExt.zw - g);
-    float rim = smoothstep(.2, 3.2, min(q.x, q.y) * (.35 + 1.3 * wisp)), veil = max((1. - vis) * mix(1., mix(.7, .97, smoothstep(.3, .68, wisp)), min(1., f.g * 2.)), 1. - rim);
-    col = mix(col, vec3(dot(col, vec3(.3, .5, .2))) * .88, (1. - f.a) * .4 * vis);
-    col = mix(col, uFog * (.94 + .1 * fbm(g * .3 - uTime * .012)), veil);`;
+// The light on the table: even by day, and by night a pool of candlelight about the place being looked at.
+const LAMP = `
+  uniform vec3 uPool; uniform vec4 uSheet; uniform sampler2D uChart; uniform vec3 uDesk;
+  float lamp(vec2 g){ vec2 d = (g - uPool.xy) / uPool.z; return mix(1.04 - .2 * min(1., dot(d, d) * .5), .1 + 1.12 * exp(-dot(d, d) * .95), uNight); }`;
+// Where the known land ends: how much of it shows, and the ink that was drawn round it.
+const EDGE = `
+    float wob = noise(g * 2.9) * .62 + noise(g * 8.7) * .38, e = known + (wob - .5) * .36, vis = smoothstep(.47, .53, e);`;
 const FS = `#version 300 es
   precision highp float;
   in vec3 vW; in vec3 vN; in vec3 vC; in vec4 vM; in vec2 vUV; out vec4 o;
-  uniform sampler2D uField; uniform vec3 uSun, uSunCol, uAmb, uFog, uCam, uGrid; uniform float uTime, uNight, uCloud, uGridA, uDist; uniform vec2 uHover, uSel, uSpot; uniform vec4 uExt, uCols;
+  uniform sampler2D uField, uOwn; uniform vec3 uSun, uSunCol, uAmb, uFog, uCam, uGrid; uniform float uTime, uNight, uCloud, uGridA, uDist, uSnow, uFall; uniform vec2 uHover, uSel, uSpot; uniform vec4 uExt, uCols;
+  ${LAMP}
   ${NOISE}
   void main(){
-    int kind = int(vM.z + .5); vec3 n = normalize(vN); vec2 g = vW.xz; float known = vM.x;
-    vec4 f = texture(uField, (g - uExt.xy) / uExt.zw);
-    if (kind == 6) { vec3 c = vec3(.95, .68, .14) * (1. + uNight) * (.9 + .1 * sin(uTime * 1.5 + g.x * 3. + g.y * 5.)); o = vec4(pow(c, vec3(1. / 2.2)), 1.); return; }
+    int kind = int(vM.z + .5); vec3 n = normalize(vN); vec2 g = vW.xz; float known = vM.x, pool = lamp(g);
+    vec4 f = texture(uField, (g - uExt.xy) / uExt.zw), own = texture(uOwn, (g - uExt.xy) / uExt.zw);
+    vec3 skin = pow(texture(uChart, (g - uSheet.xy) / uSheet.zw).rgb, vec3(2.2)) * uDesk * pool;
+    if (kind == 6) { vec3 c = vec3(.95, .68, .14) * (1. + .4 * uNight) * (.9 + .1 * sin(uTime * 1.5 + g.x * 3. + g.y * 5.)); o = vec4(pow(c, vec3(1. / 2.2)), 1.); return; }
+    if (kind == 0 && known < .02) { // the open sheet: the wash runs out a little way from the inked line
+      skin *= mix(vec3(1.), vec3(.8, .72, .6), min(1., f.g * 2.) * .5); o = vec4(pow(skin, vec3(1. / 2.2)), 1.); return;
+    }
+    ${EDGE}
     vec3 alb = vC;
     if (kind == 0) {
-      alb *= .9 + .2 * fbm(g * 16.);
+      float fine = fbm(g * 16.); alb *= .88 + .24 * fine;
       float m = vUV.y; // tilled fields round a holding, where the land is plain
       if (m > .01) {
-        vec2 u = mat2(.94, .34, -.34, .94) * (g + .16 * vec2(fbm(g * 1.3), fbm(g * 1.3 + 9.))) * 5.2; float strip = floor(u.x);
+        vec2 u = mat2(.94, .34, -.34, .94) * (g + .16 * vec2(noise(g * 2.1), noise(g * 2.1 + 9.))) * 5.2; float strip = floor(u.x);
         u.y = u.y * (.55 + .9 * hash(vec2(strip, 3.))) + 9. * hash(vec2(strip, 7.)); vec2 id = vec2(strip, floor(u.y)), fr = fract(u);
         float pick = hash(id), furrow = .94 + .06 * sin(u.x * 50.);
         vec3 crop = pick < .3 ? vec3(.62, .47, .12) : pick < .52 ? vec3(.2, .36, .08) : pick < .74 ? vec3(.36, .25, .13) : pick < .9 ? vec3(.4, .46, .12) : vec3(.5, .5, .22);
+        crop = mix(crop, vec3(.3, .2, .11), uFall * step(.3, pick) * .75); // after harvest the plough goes in
         float hedge = 1. - smoothstep(.02, .07, min(min(fr.x, 1. - fr.x), min(fr.y, 1. - fr.y) * .5));
         alb = mix(alb, mix(crop * furrow, vec3(.07, .15, .05), hedge * .8), min(1., m * 1.4) * .72);
       }
+      alb = mix(alb, alb * vec3(1.32, .92, .56), uFall * .5);
+      alb = mix(alb, vec3(.74, .8, .89), clamp(uSnow * 1.7 - .55 * fine - .5 * wob, 0., .93) * smoothstep(.42, .8, n.y));
     }
     float ndl = kind == 3 ? .8 : clamp((dot(n, uSun) + .18) / 1.18, 0., 1.);
     float cloud = smoothstep(.5, .74, fbm(g * .3 + uTime * vec2(.024, .01)));
     float light = ndl * mix(1., vM.y, .82) * (1. - uCloud * cloud);
-    vec3 col = alb * (uAmb * (.72 + .28 * n.y) + uSunCol * light);
+    vec3 col = alb * (uAmb * (.72 + .28 * n.y) + uSunCol * light) * pool;
     if (kind == 1) col += uNight * vec3(1., .66, .3) * .5 * (.82 + .18 * sin(uTime * 2.7 + g.x * 31. + g.y * 17.));
-    ${VEIL}
+    // out of sight, the land is as it was last painted: browned, and duller than what is seen this month
+    float grey = dot(col, vec3(.3, .55, .15)); col = mix(col, mix(mix(col, vec3(grey) * vec3(1.16, .98, .66), .5) * 1.06, vec3(.78, .6, .34) * uDesk * pool * (.35 + 1.1 * grey), .42), (1. - f.a) * .86);
+    if (kind == 0) { // the colours of whoever holds the country, laid along its bounds
+      float a = clamp(own.a + (wob - .5) * .3, 0., 1.), line = smoothstep(.36, .46, a) * (1. - smoothstep(.54, .68, a)); vec3 tint = pow(own.rgb / max(own.a, .01), vec3(2.2));
+      col = mix(col, tint * (.35 + .9 * light) * pool, min(1., own.a * 3.) * (line * .62 + step(.5, a) * .07) * (1. - .5 * uSnow));
+      vec3 bare = skin * mix(vec3(1.), vec3(.74, .64, .5), .55 + .45 * smoothstep(.1, .5, e)); float pen = smoothstep(.36, .46, e) * (1. - .55 * smoothstep(.5, .62, e)), pen2 = smoothstep(.17, .2, e) * (1. - smoothstep(.22, .25, e));
+      col = mix(mix(bare, vec3(.045, .022, .01), pen2 * .5), col, vis); col = mix(col, vec3(.045, .022, .01) * (.4 + .6 * pool), pen * (1. - smoothstep(.54, .62, e)) * .9);
+    }
     if (kind == 0 && g.x > uCols.x - .02 && g.x < uCols.z + .02 && g.y > uCols.y - .02 && g.y < uCols.w + .02) {
       vec2 d = min(fract(g), 1. - fract(g)), fw = fwidth(g), cell = floor(g); float px = min(d.x / fw.x, d.y / fw.y);
-      col = mix(col, uGrid, (1. - smoothstep(0., 1.3, px)) * uGridA * (1. - smoothstep(.1, .75, veil)) * (1. - smoothstep(.12, .3, max(fw.x, fw.y))));
+      col = mix(col, uGrid, (1. - smoothstep(0., 1.3, px)) * uGridA * vis * (1. - smoothstep(.12, .3, max(fw.x, fw.y))));
       if (cell == uHover) col = mix(col, vec3(1., .86, .4), .1 + .55 * (1. - smoothstep(0., 3., px)));
       if (cell == uSpot) col = mix(col, vec3(.95, .68, .14), .22 + .7 * (1. - smoothstep(1.5, 3.5, px)));
-      if (cell == uSel) { col = mix(col, vec3(1., .97, .9), 1. - smoothstep(2.5, 4., px)); col = mix(col, vec3(.01, .014, .03), 1. - smoothstep(.8, 1.6, px)); }
+      if (cell == uSel) { col = mix(col, vec3(1., .97, .9), 1. - smoothstep(2.5, 4., px)); col = mix(col, vec3(.04, .02, .01), 1. - smoothstep(.8, 1.6, px)); }
     }
-    col = mix(col, uFog, clamp((distance(uCam, vW) - uDist) / uDist, 0., 1.) * .5);
+    col = mix(col, uFog * pool, clamp((distance(uCam, vW) - uDist) / uDist, 0., 1.) * .3 * vis);
     o = vec4(pow(col, vec3(1. / 2.2)), 1.);
+  }`;
+// the table: oak, and the sheet lying on it with its shadow under the torn edge
+const DVS = `#version 300 es
+  layout(location=0) in vec3 aPos; uniform mat4 uVP; out vec2 vG;
+  void main(){ vG = aPos.xz; gl_Position = uVP * vec4(aPos, 1.); }`;
+const DFS = `#version 300 es
+  precision highp float;
+  in vec2 vG; out vec4 o; uniform float uNight; uniform sampler2D uOak;
+  ${LAMP}
+  void main(){
+    vec2 s = (vG - uSheet.xy) / uSheet.zw; vec4 c = texture(uChart, s); float under = textureLod(uChart, s + vec2(.0035, -.006), 4.6).a, deep = textureLod(uChart, s + vec2(.007, -.012), 6.).a;
+    vec3 oak = pow(texture(uOak, vG * .07).rgb, vec3(2.2)) * mix(1.25, 1.5, uNight) * (1. - .55 * under) * (1. - .4 * deep), skin = pow(c.rgb / max(c.a, .01), vec3(2.2)) * (.9 + .1 * textureLod(uChart, s, 5.).a);
+    o = vec4(pow(mix(oak, skin, c.a) * uDesk * lamp(vG), vec3(1. / 2.2)), 1.);
   }`;
 const WVS = `#version 300 es
   layout(location=0) in vec3 aPos; layout(location=1) in vec2 aD; uniform mat4 uVP; out vec3 vW; out vec2 vD;
@@ -388,12 +433,14 @@ const WVS = `#version 300 es
 const WFS = `#version 300 es
   precision highp float;
   in vec3 vW; in vec2 vD; out vec4 o;
-  uniform sampler2D uField; uniform vec4 uExt; uniform vec3 uSun, uSunCol, uAmb, uFog, uCam, uDeep, uShallow, uSky; uniform float uTime, uNight, uCloud;
+  uniform sampler2D uField; uniform vec4 uExt; uniform vec3 uSun, uSunCol, uAmb, uCam, uDeep, uShallow, uSky; uniform float uTime, uNight, uCloud, uSnow;
+  ${LAMP}
   ${NOISE}
   void main(){
     vec4 f = texture(uField, (vW.xz - uExt.xy) / uExt.zw); vec2 p = vW.xz, g = p; float t = uTime;
     float depth = vD.x >= 0. ? vD.x : -f.r, known = vD.x >= 0. ? 1. : max(0., f.g * 2. - 1.);
-    if (depth <= 0.) discard;
+    if (depth <= 0. || known < .3 || (vD.x < 0. && f.b < .06)) discard;
+    ${EDGE}
     float n1 = fbm(p * 6. + vec2(t * .22, t * .1)), n2 = fbm(p * 11. - vec2(t * .16, -t * .19));
     vec3 n = normalize(vec3((n1 - .5) * .55 + (n2 - .5) * .3, 1., (n2 - .5) * .55 - (n1 - .5) * .3)), V = normalize(uCam - vW);
     float cloud = smoothstep(.5, .74, fbm(p * .3 + t * vec2(.024, .01)));
@@ -401,11 +448,12 @@ const WFS = `#version 300 es
     col = mix(col, uSky, pow(1. - max(dot(n, V), 0.), 3.) * .55);
     float seen = smoothstep(.5, .9, known);
     float glint = smoothstep(.6, .72, noise(p * 26. + vec2(t * .7, -t * .5)) * noise(p * 19. - vec2(t * .45, t * .6)) + (n1 - .5) * .2);
-    col += uSunCol * glint * (.4 - .27 * uNight) * (1. - cloud * .7) * seen * (1. - smoothstep(.04, .09, fwidth(p.x)));
+    col += uSunCol * glint * .13 * (1. - cloud * .7) * seen * (1. - smoothstep(.04, .09, fwidth(p.x)));
     float foam = 1. - smoothstep(0., .011, depth - .003 - .004 * sin(t * 1.4 + n1 * 9.));
     col = mix(col, vec3(.93, .96, .97) * (1. - .55 * uNight), foam * .45 * step(vD.x, 0.) * seen * f.b);
-    ${VEIL}
-    o = vec4(pow(col, vec3(1. / 2.2)), smoothstep(0., .012, depth) * mix(.6, .96, smoothstep(0., .09, depth)));
+    col = mix(col, uAmb + uSunCol * .5, uSnow * .62 * (1. - smoothstep(.02, .13, depth))) * lamp(g); // ice along the shore
+    float grey = dot(col, vec3(.3, .55, .15)); col = mix(col, mix(col, vec3(grey) * vec3(1.02, .98, .82), .6) * 1.05 + vec3(.05, .04, .02) * lamp(g), (1. - f.a) * .85);
+    o = vec4(pow(col, vec3(1. / 2.2)), smoothstep(0., .012, depth) * mix(.6, .96, smoothstep(0., .09, depth)) * smoothstep(.55, .66, e));
   }`;
 // hearths by night and the red of a lair: soft lights laid over the land
 const GVS = `#version 300 es
@@ -420,8 +468,8 @@ const GFS = `#version 300 es
     o = vec4(c * a, 1.);
   }`;
 
-const DAY = { sunCol: [1.3, 1.2, 1.02], amb: [0.37, 0.43, 0.53], fog: lin('#dfe5ea'), grid: [0.03, 0.04, 0.08], gridA: 0.21, cloud: 0.34, deep: lin('#1c4c98'), shallow: lin('#3d8ea6'), sky: lin('#cfe3f5') };
-const NIGHT = { sunCol: [0.2, 0.27, 0.46], amb: [0.05, 0.065, 0.12], fog: lin('#151a27'), grid: [0.55, 0.65, 0.9], gridA: 0.075, cloud: 0.25, deep: lin('#0a1d4a'), shallow: lin('#17506a'), sky: lin('#2a3a66') };
+const DAY = { sunCol: [1.36, 1.2, 0.96], amb: [0.4, 0.42, 0.46], fog: lin('#e6d7b4'), grid: [0.05, 0.03, 0.015], gridA: 0.17, cloud: 0.32, deep: lin('#2b5d78'), shallow: lin('#63a19b'), sky: lin('#d8e4ea'), desk: [1.0, 0.98, 0.94] };
+const NIGHT = { sunCol: [0.98, 0.62, 0.29], amb: [0.13, 0.1, 0.1], fog: lin('#1c120a'), grid: [0.02, 0.012, 0.006], gridA: 0.2, cloud: 0.14, deep: lin('#24506a'), shallow: lin('#4f8078'), sky: lin('#8a6a40'), desk: [0.66, 0.42, 0.22] };
 type Light = keyof typeof DAY;
 
 // one tree of each habit, a unit tall and a unit wide: position, normal, shade, sway
@@ -452,7 +500,7 @@ export function createRelief(canvas: HTMLCanvasElement): Relief | null {
     for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const name = gl.getActiveUniform(p, i)!.name.replace('[0]', ''); u[name] = gl.getUniformLocation(p, name); }
     return { p, u };
   };
-  const land = prog(VS, FS), wood = prog(TVS, FS), water = prog(WVS, WFS), lights = prog(GVS, GFS);
+  const land = prog(VS, FS), wood = prog(TVS, FS), desk = prog(DVS, DFS), water = prog(WVS, WFS), lights = prog(GVS, GFS);
   const made: { buf: WebGLBuffer[]; vao: WebGLVertexArrayObject[] } = { buf: [], vao: [] };
   const buffer = (data: Float32Array | Uint32Array, target: number = gl.ARRAY_BUFFER) => { const b = gl.createBuffer()!; gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); made.buf.push(b); return b; };
   const vao = (data: Float32Array, layout: number[], index?: Uint32Array) => {
@@ -468,20 +516,29 @@ export function createRelief(canvas: HTMLCanvasElement): Relief | null {
     [4, 2, 3].reduce((off, size, i) => { gl.enableVertexAttribArray(3 + i); gl.vertexAttribPointer(3 + i, size, gl.FLOAT, false, 36, off * 4); gl.vertexAttribDivisor(3 + i, 1); return off + size; }, 0);
     gl.bindVertexArray(null); return { v, verts: shape.length / 8, count: inst.length / 9 };
   };
-  const tex = gl.createTexture();
+  // the pictures the shaders read: the lie of the land, whose it is, the chart, and the table under it
+  const flat = (rgba: number[]) => { const t = gl.createTexture()!; gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(rgba)); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); return t; };
+  const tex = flat([0, 0, 0, 0]), ownTex = flat([0, 0, 0, 0]), chartTex = flat([229, 209, 166, 255]), oakTex = flat([88, 56, 30, 255]);
+  let sheet: Sheet = { x: -9, z: -9, w: 60, h: 48 }, table: WebGLVertexArrayObject | null = null;
+  const soft = (t: WebGLTexture, src: TexImageSource, wrap: number) => { gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.generateMipmap(gl.TEXTURE_2D); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, wrap], [gl.TEXTURE_WRAP_T, wrap]]) gl.texParameteri(gl.TEXTURE_2D, k, v); const fine = gl.getExtension('EXT_texture_filter_anisotropic'); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 4); };
+  const setSheet = (cv: HTMLCanvasElement, at: Sheet) => { sheet = at; soft(chartTex, cv, gl.CLAMP_TO_EDGE); };
+  const setTable = (im: HTMLImageElement) => soft(oakTex, im, gl.REPEAT);
   let W: World | null = null, parts: { terrain: WebGLVertexArrayObject; objects: WebGLVertexArrayObject; water: WebGLVertexArrayObject; glow: WebGLVertexArrayObject; con: ReturnType<typeof trees>; leaf: ReturnType<typeof trees> } | null = null;
   let VP = new Float32Array(16), eye: V3 = [0, 0, 0], basis: { f: V3; s: V3; u: V3 } = { f: [0, -1, 0], s: [1, 0, 0], u: [0, 0, -1] }, cw = 1, ch = 1, pitchNow = 0.8;
   const FOV = 30 * Math.PI / 180, TH = Math.tan(FOV / 2);
-  const free = () => { for (const b of made.buf) gl.deleteBuffer(b); for (const v of made.vao) gl.deleteVertexArray(v); made.buf = []; made.vao = []; parts = null; };
+  const free = () => { for (const b of made.buf) gl.deleteBuffer(b); for (const v of made.vao) gl.deleteVertexArray(v); made.buf = []; made.vao = []; parts = null; table = null; };
 
   const setWorld = (inp: ReliefInput) => {
     free(); W = buildWorld(inp); if (!W) return;
+    const cx = W.X0 + W.EW / 2, cz = W.Z0 + W.EH / 2; table = vao(new Float32Array([[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, z]) => [cx + x * 900, -0.004, cz + z * 900])), [3]);
     parts = { terrain: vao(W.tv, [3, 3, 3, 4, 2], W.ti), objects: vao(W.ob, [3, 3, 3, 4, 2]), water: vao(W.wb, [3, 2]), glow: vao(W.glow, [3, 3]), con: trees(treeShape(true), W.con), leaf: trees(treeShape(false), W.leaf) };
     gl.bindTexture(gl.TEXTURE_2D, tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W.GW, W.GH, 0, gl.RGBA, gl.FLOAT, W.field);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    // the colours are laid in by the reach of a house: thinned where its country ends
+    const own = W.own; for (let k = 0; k < own.length; k += 4) for (let i = 0; i < 3; i++) own[k + i] = own[k + i] * own[k + 3] / 255;
+    for (const t of [tex, ownTex]) { gl.bindTexture(gl.TEXTURE_2D, t); if (t === ownTex) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, W.EW, W.EH, 0, gl.RGBA, gl.UNSIGNED_BYTE, own); for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v); }
   };
   // the eye tips over as it comes down: nearly a plan from far off, a hillside view close in
-  const pitchFor = (s: number) => mix(64, 43, sstep(12, 52, s)) * Math.PI / 180;
+  const pitchFor = (s: number) => mix(mix(72, 62, sstep(4, 14, s)), 43, sstep(12, 52, s)) * Math.PI / 180;
   let dist = 10;
   const aim = (cam: Camera) => {
     cw = canvas.clientWidth || 1; ch = canvas.clientHeight || 1; pitchNow = pitchFor(cam.s); dist = ch / (2 * cam.s * TH);
@@ -496,10 +553,11 @@ export function createRelief(canvas: HTMLCanvasElement): Relief | null {
     const fog = L('fog'), fs = fog.map(c => Math.pow(c, 1 / 2.2));
     gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(fs[0], fs[1], fs[2], 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     if (!W || !parts) return;
-    gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.enable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE); [tex, ownTex, chartTex, oakTex].forEach((t, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); });
     const common = (p: ReturnType<typeof prog>) => {
       gl.useProgram(p.p); gl.uniformMatrix4fv(p.u.uVP, false, VP); gl.uniform1f(p.u.uTime, m.time); gl.uniform1f(p.u.uNight, m.night); gl.uniform1f(p.u.uCloud, L('cloud')[0]); gl.uniform3fv(p.u.uSun, W!.sun); gl.uniform3fv(p.u.uSunCol, L('sunCol')); gl.uniform3fv(p.u.uAmb, L('amb')); gl.uniform3fv(p.u.uFog, fog); gl.uniform3fv(p.u.uCam, eye);
-      gl.uniform4f(p.u.uExt, W!.X0, W!.Z0, W!.EW, W!.EH); gl.uniform1f(p.u.uDist, dist); gl.uniform1i(p.u.uField, 0);
+      gl.uniform4f(p.u.uExt, W!.X0, W!.Z0, W!.EW, W!.EH); gl.uniform1f(p.u.uDist, dist); gl.uniform1i(p.u.uField, 0); gl.uniform1i(p.u.uOwn, 1); gl.uniform1i(p.u.uChart, 2); gl.uniform1i(p.u.uOak, 3);
+      gl.uniform4f(p.u.uSheet, sheet.x, sheet.z, sheet.w, sheet.h); gl.uniform3f(p.u.uPool, cam.x, cam.z, Math.max(5, Math.hypot(cw, ch) / cam.s * 0.52)); gl.uniform3fv(p.u.uDesk, L('desk')); gl.uniform1f(p.u.uSnow, m.snow); gl.uniform1f(p.u.uFall, m.fall);
       gl.uniform4fv(p.u.uCols, W!.cols); gl.uniform3fv(p.u.uGrid, L('grid')); gl.uniform1f(p.u.uGridA, L('gridA')[0]);
       gl.uniform2fv(p.u.uHover, m.hover || [-9, -9]); gl.uniform2fv(p.u.uSel, m.sel || [-9, -9]); gl.uniform2fv(p.u.uSpot, m.spot || [-9, -9]);
     };
@@ -509,8 +567,9 @@ export function createRelief(canvas: HTMLCanvasElement): Relief | null {
     gl.bindVertexArray(parts.objects); gl.drawArrays(gl.TRIANGLES, 0, W.ob.length / 15);
     if (cam.s > 11) { // from far off a wood is its colour on the ground; closer in, its trees, drawn a little large until the eye is near
       common(wood); gl.uniform1f(wood.u.uTree, Math.min(1.7, Math.max(1, 30 / cam.s)));
-      for (const t of [parts.con, parts.leaf]) if (t.count) { gl.bindVertexArray(t.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, t.verts, t.count); }
+      for (const t of [parts.con, parts.leaf]) if (t.count) { gl.uniform1f(wood.u.uLeaf, t === parts.leaf ? 1 : 0); gl.bindVertexArray(t.v); gl.drawArraysInstanced(gl.TRIANGLES, 0, t.verts, t.count); }
     }
+    if (table) { common(desk); gl.bindVertexArray(table); gl.drawArrays(gl.TRIANGLES, 0, 6); }
     common(water); gl.uniform3fv(water.u.uDeep, L('deep')); gl.uniform3fv(water.u.uShallow, L('shallow')); gl.uniform3fv(water.u.uSky, L('sky'));
     gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindVertexArray(parts.water); gl.drawArrays(gl.TRIANGLES, 6, W.wb.length / 5 - 6); // rivers first, and they keep their depth so no reach is laid twice
@@ -527,5 +586,5 @@ export function createRelief(canvas: HTMLCanvasElement): Relief | null {
     for (let t = t0; t <= t1 + 0.05; t += 0.03) { const x = eye[0] + d[0] * t, y = eye[1] + d[1] * t, z = eye[2] + d[2] * t; if (y <= Math.max(0, h(x, z))) return [Math.floor(x), Math.floor(z)]; }
     return [Math.floor(eye[0] + d[0] * t1), Math.floor(eye[2] + d[2] * t1)];
   };
-  return { setWorld, aim, render, unit: w => ch / (2 * TH * w), project, ground, pick, heightAt: (x, z) => (W ? Math.max(0, W.heightAt(x, z)) : 0), pitch: () => pitchNow, dispose: () => { free(); gl.deleteTexture(tex); } };
+  return { setWorld, setSheet, setTable, aim, render, unit: w => ch / (2 * TH * w), project, ground, pick, heightAt: (x, z) => (W ? Math.max(0, W.heightAt(x, z)) : 0), pitch: () => pitchNow, dispose: () => { free(); for (const t of [tex, ownTex, chartTex, oakTex]) gl.deleteTexture(t); } };
 }

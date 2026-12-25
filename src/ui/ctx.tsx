@@ -51,6 +51,8 @@ export interface UI {
   sel: [number, number] | null;
   select: (x: number, y: number, center?: boolean) => void;
   center: { x: number; y: number; n: number } | null;
+  /** Which of the things told of far places is being looked at on the chart. */
+  word: number | null; hear: (id: number | null) => void;
   /** The page the books of the house are open at, or null while they are shut. */
   tab: Tab | null; setTab: (t: Tab | null) => void;
   draft: Order | null; setDraft: (o: Order | null) => void;

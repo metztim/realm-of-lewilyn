@@ -10,7 +10,10 @@ export const ART = named<string>({
   ...import.meta.glob('../art/town/*.webp', { eager: true, query: '?url', import: 'default' }),
   ...import.meta.glob('../art/land/*.webp', { eager: true, query: '?url', import: 'default' }),
   ...import.meta.glob('../art/host/*.webp', { eager: true, query: '?url', import: 'default' }),
+  ...import.meta.glob('../art/stuff/*.webp', { eager: true, query: '?url', import: 'default' }),
 });
+// Far places, as travellers tell of them. They go by names of their own: a sight called "host" is not the sheet of soldiers.
+for (const [k, v] of Object.entries(import.meta.glob('../art/sights/*.webp', { eager: true, query: '?url', import: 'default' }))) ART[`sight-${base(k)}`] = v as string;
 export const CUTS = named<Record<string, Cut>>({ ...import.meta.glob('../art/town/*.json', { eager: true, import: 'default' }), ...import.meta.glob('../art/host/*.json', { eager: true, import: 'default' }) });
 
 const shelf = new Map<string, Promise<HTMLImageElement | null>>();

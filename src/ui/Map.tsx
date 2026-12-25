@@ -6,8 +6,15 @@ import {
 } from '../engine';
 import { Btn, Pill, useUI, walk, sponsorForce, type UI } from './ctx';
 import { Shield, armsFor, drawShield, type Arms } from './art';
-import { createRelief, reliefAble, type Camera, type Relief, type ReliefInput, type ReliefSite } from './relief';
+import { createRelief, reliefAble, type Camera, type Relief } from './relief';
+import { BEAT_MS, MARCH_MS, along, beats, crossed, playLen } from './playback';
+import { drawOver, isDark, clampN, worldOf, type Aim, type Hit } from './overland';
 import { reachOf } from './counsel';
+import { LETTERS, inkChart, sheetOf } from './chart';
+import { createLife, seasonOf, type Life } from './life';
+import { muster } from './troops';
+import { picture } from './pictures';
+import { whenSightsCome } from './word';
 import './map.css';
 
 const INK = '#151a28', RUBY = '#c2262e', EMERALD = '#1f8a5b', AMBER = '#f0b429', STAIN = '#f7d774', PARCH = [223, 229, 234];
@@ -22,8 +29,6 @@ const PAINT: Record<string, number[]> = {
 };
 
 interface View { s: number; ox: number; oy: number }
-/** What the map shows for the force it takes commands for: this month's reach, and the route being dragged out. */
-export interface Aim { fid: number; reach: Map<number, number> | null; ghost: { x: number; y: number; path: string } | null }
 type MapProps = { onCell: (x: number, y: number, shift: boolean) => void; onDrag: (fid: number, x: number, y: number) => void };
 function useAim(ui: UI): Aim | null {
   const { g, P } = ui, f = ui.focus != null ? g.forces[ui.focus] : undefined;
@@ -121,22 +126,6 @@ function drawLair(c: CanvasRenderingContext2D, ruin: boolean, cx: number, cy: nu
   const u = s * 0.2; c.strokeStyle = INK; c.lineWidth = Math.max(1, s * 0.04);
   if (ruin) { c.fillStyle = '#d9d2c3'; for (const dx of [-u * 0.8, 0, u * 0.8]) { const h = u * (dx === 0 ? 1.4 : 0.9); c.beginPath(); c.rect(cx + dx - u * 0.2, cy + u * 0.7 - h, u * 0.4, h); c.fill(); c.stroke(); } }
   else { c.fillStyle = '#4a4038'; c.beginPath(); c.arc(cx, cy + u * 0.5, u, Math.PI, 0); c.closePath(); c.fill(); c.stroke(); c.fillStyle = '#16120f'; c.beginPath(); c.arc(cx, cy + u * 0.5, u * 0.5, Math.PI, 0); c.closePath(); c.fill(); }
-}
-function crossed(c: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
-  c.strokeStyle = '#fffaf0'; c.lineCap = 'round';
-  for (const pass of [0, 1]) { c.lineWidth = pass ? r * 0.2 : r * 0.42; c.strokeStyle = pass ? color : '#fffaf0'; c.beginPath(); c.moveTo(x - r, y - r); c.lineTo(x + r, y + r); c.moveTo(x + r, y - r); c.lineTo(x - r, y + r); c.stroke(); }
-  c.lineCap = 'butt';
-}
-
-// ---------- the month played back ----------
-const MARCH_MS = 3600, BEAT_MS = 1500;
-export interface Playing { evs: Ev[]; n: number }
-const beats = (evs: Ev[]) => evs.filter(e => e.k !== 'march') as Exclude<Ev, { k: 'march' }>[];
-const playLen = (evs: Ev[]) => (evs.some(e => e.k === 'march') ? MARCH_MS : 0) + beats(evs).length * BEAT_MS + 900;
-function along(pts: number[][], f: number): { x: number; y: number; i: number } {
-  if (pts.length < 2) return { x: pts[0][0], y: pts[0][1], i: 0 };
-  const t = Math.max(0, Math.min(1, f)) * (pts.length - 1), i = Math.min(pts.length - 2, Math.floor(t)), r = t - i;
-  return { x: pts[i][0] + (pts[i + 1][0] - pts[i][0]) * r, y: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * r, i };
 }
 function drawPlay(c: CanvasRenderingContext2D, v: View, ui: UI, evs: Ev[], t: number) {
   const { g, P } = ui, s = v.s, X = (x: number) => x * s - v.ox + s / 2, Y = (y: number) => y * s - v.oy + s / 2;
@@ -510,243 +499,53 @@ function HomeBtn() {
 }
 
 // ---------- the relief: the same world as lit land, with its names and banners drawn over it ----------
-const SANS = '"Alegreya Sans", "Trebuchet MS", system-ui, sans-serif', DISPLAY = '"Grenze Gotisch", "Texturina", Georgia, serif';
-const TOP: Record<string, number> = { hamlet: 0.08, village: 0.13, town: 0.21, castle: 0.3, city: 0.27 };
-const MAJOR: Record<string, boolean> = { town: true, castle: true, city: true };
-const isDark = () => document.documentElement.dataset.theme === 'dark';
-const clampN = (a: number, b: number, v: number) => Math.max(a, Math.min(b, v));
-
-interface Holding { x: number; y: number; kind: string; name: string; pos: number; mine: boolean; seat: boolean; stale: boolean; lair: boolean; ruin: boolean }
-/** Every holding and lair the house keeps or has seen, one to a province. */
-function holdings(g: Game, P: Position): Holding[] {
-  const out: Holding[] = [], at = new Set<number>();
-  const add = (h: Holding) => { const k = h.y * g.w + h.x; if (!at.has(k)) { at.add(k); out.push(h); } };
-  for (const f of ownForces(g, P.id)) if (f.type === 'location') add({ x: f.x, y: f.y, kind: f.loc!.kind, name: f.name, pos: f.pos, mine: true, seat: f.loc!.seat, stale: false, lair: false, ruin: false });
-  for (const [id, sn] of Object.entries(P.seen) as [string, Seen][]) {
-    if (sn.type === 'field') continue;
-    const f = g.forces[+id];
-    add({ x: sn.x, y: sn.y, kind: f?.loc?.kind || sn.kind.toLowerCase(), name: sn.name, pos: sn.pos, mine: false, seat: !!f?.loc?.seat, stale: sn.turn < g.turn - 1, lair: sn.type === 'lair', ruin: !!f?.lair?.ruin });
-  }
-  return out;
-}
-/** The world as the relief wants it: only what the house has mapped, and where that lies. */
-function worldOf(g: Game, P: Position): { key: string; inp: ReliefInput; box: number[]; sites: Holding[] } {
-  let seen = 0, ax = g.w, ay = g.h, bx = -1, by = -1;
-  for (let y = 0; y < g.h; y++) for (let x = 0; x < g.w; x++) if (P.explored[y * g.w + x]) { seen++; ax = Math.min(ax, x); bx = Math.max(bx, x); ay = Math.min(ay, y); by = Math.max(by, y); }
-  if (bx < 0) { ax = ay = 0; bx = g.w - 1; by = g.h - 1; }
-  const sites = holdings(g, P), vis = P.vis;
-  const cell = (x: number, y: number) => { const i = y * g.w + x; if (!P.explored[i]) return null; const p = g.map[i]; return { t: p.t, river: !!p.river, road: !!p.road, vis: !vis || !!vis[i] }; };
-  const rs: ReliefSite[] = sites.map(h => ({ x: h.x, y: h.y, kind: h.kind, mine: h.mine, color: facColor(g, h.pos), lair: h.lair, ruin: h.ruin }));
-  const key = `${g.name}|${g.seed}|${g.w}x${g.h}|${P.id}|${g.turn}|${seen}|${rs.map(r => `${r.x},${r.y},${r.kind},${+r.mine},${r.color}`).join(';')}`;
-  return { key, inp: { w: g.w, h: g.h, seed: g.seed, cell, sites: rs }, box: [ax, ay, bx + 1, by + 1], sites };
-}
-
-function starPath(c: CanvasRenderingContext2D, x: number, y: number, r: number) {
-  c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i * Math.PI) / 5, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath();
-}
-
-/** Names, arms, banners, marches, and the month's events, drawn flat over the lit land where each stands. */
-function drawOver(c: CanvasRenderingContext2D, R: Relief, ui: UI, sites: Holding[], W: number, H: number, s: number, playT: number | null, night: boolean, aim: Aim | null = null) {
-  const { g, P } = ui, small = W < 520, ph = small ? 19 : 23, fs = small ? 11.5 : 13.5;
-  const K = night ? { float: 'rgba(10,13,20,0.94)', line: '#46527a', text: '#eceee4', shade: 'rgba(0,0,0,0.5)', halo: 'rgba(10,13,20,0.85)' } : { float: 'rgba(252,253,253,0.96)', line: '#121827', text: '#151a28', shade: 'rgba(10,13,20,0.28)', halo: 'rgba(252,253,253,0.88)' };
-  const at = (x: number, y: number, lift = 0) => R.project(x + 0.5, R.heightAt(x + 0.5, y + 0.5) + lift, y + 0.5);
-  const inView = (q: number[]) => q[2] > 0 && q[0] > -90 && q[0] < W + 90 && q[1] > -30 && q[1] < H + 70;
-  const font = `700 ${fs}px ${SANS}`; c.font = font;
-  const cap = c.measureText('H').actualBoundingBoxAscent;
-  c.lineJoin = 'round'; c.lineCap = 'butt';
-  // a line laid over the land from province to province, following the ground between them
-  const trail = (pts: number[][]) => {
-    c.beginPath(); let pen = false;
-    const to = (x: number, y: number) => { const q = at(x, y, 0.035); if (q[2] <= 0) { pen = false; return; } if (pen) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); pen = true; };
-    pts.forEach((p, i) => { if (!i) { to(p[0], p[1]); return; } const a = pts[i - 1]; for (let k = 1; k <= 4; k++) to(a[0] + (p[0] - a[0]) * k / 4, a[1] + (p[1] - a[1]) * k / 4); });
-  };
-  const taken: number[][] = [];
-  const room = (r: number[]) => !taken.some(t => r[0] < t[2] && r[2] > t[0] && r[1] < t[3] && r[3] > t[1]);
-  const box = (x: number, y: number, w: number, h: number, rad: number) => { c.beginPath(); c.moveTo(x + rad, y); c.arcTo(x + w, y, x + w, y + h, rad); c.arcTo(x + w, y + h, x, y + h, rad); c.arcTo(x, y + h, x, y, rad); c.arcTo(x, y, x + w, y, rad); c.closePath(); };
-  /** A name plate, or a round badge when there is no name, standing on a stem over a point. False when there was no room for it. */
-  const plate = (px: number, py: number, o: { arms: Arms; name?: string; own: boolean; star?: boolean; stem: number; alpha?: number; size?: number; force?: boolean }) => {
-    const h = o.size || ph, a = Math.round(h * 0.57), tw = o.name ? c.measureText(o.name).width : 0;
-    const w = o.name ? 5 + a + 5 + tw + (o.star ? 13 : 0) + 8 : h, x = Math.round(px - w / 2), y = Math.round(py - o.stem - h), r = [x - 3, y - 3, x + w + 3, y + h + 4];
-    if (!o.force && !room(r)) return false;
-    taken.push(r); c.globalAlpha = o.alpha ?? 1;
-    const edge = o.own ? '#121827' : K.line, rad = o.name ? 3 : h / 2, cy = y + h / 2;
-    c.fillStyle = edge; c.fillRect(px - 0.75, y + h, 1.5, o.stem);
-    box(x, y + 2, w, h, rad); c.fillStyle = K.shade; c.fill();
-    box(x, y, w, h, rad);
-    if (o.own) { const gr = c.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, STAIN); gr.addColorStop(1, '#e9a21e'); c.fillStyle = gr; } else c.fillStyle = K.float;
-    c.fill(); c.lineWidth = 1.5; c.strokeStyle = edge; c.stroke();
-    drawShield(c, o.arms, o.name ? x + 5 : x + (w - a) / 2, cy - a / 2, a);
-    if (o.name) {
-      c.fillStyle = o.own ? '#1c1503' : K.text; c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillText(o.name, x + 10 + a, cy + cap / 2);
-      if (o.star) { starPath(c, x + 10 + a + tw + 8, cy, 5); c.fillStyle = o.own ? '#1c1503' : AMBER; c.fill(); }
-    }
-    c.globalAlpha = 1; return true;
-  };
-
-  // the names of the regions, written large across the land
-  if (g.world && s <= 40) {
-    c.textAlign = 'center'; c.textBaseline = 'middle'; c.shadowBlur = 8; c.shadowOffsetY = night ? 1 : 0;
-    c.shadowColor = night ? 'rgba(10,13,20,0.6)' : 'rgba(252,253,253,0.95)'; c.fillStyle = night ? 'rgba(255,255,255,0.6)' : 'rgba(18,24,39,0.5)';
-    for (const Rg of g.world.regions) {
-      let n = 0; for (let y = Rg.ry * RH; y < (Rg.ry + 1) * RH; y += 2) for (let x = Rg.rx * RW; x < (Rg.rx + 1) * RW; x += 2) if (P.explored[y * g.w + x]) n++;
-      if (n < 8) continue;
-      const q = R.project((Rg.rx + 0.5) * RW, 0, (Rg.ry + 0.5) * RH); if (q[2] <= 0 || q[0] < -400 || q[0] > W + 400 || q[1] < -100 || q[1] > H + 100) continue;
-      const size = clampN(15, 34, R.unit(q[2]) * 1.5);
-      c.font = `500 ${size}px ${DISPLAY}`;
-      try { (c as any).letterSpacing = `${Math.round(size * 0.2)}px`; } catch { /* older canvases */ }
-      c.fillText(Rg.name.toUpperCase(), q[0], q[1]);
-      try { (c as any).letterSpacing = '0px'; } catch { /* older canvases */ }
-    }
-    c.shadowColor = 'transparent'; c.shadowBlur = 0; c.shadowOffsetY = 0; c.font = font;
-  }
-
-  const playing = playT !== null && ui.playing ? ui.playing.evs : null;
-  if (!playing) {
-    // the force under command: how far it can go this month, a ring about it, and the route being dragged out
-    const af = aim ? g.forces[aim.fid] : undefined;
-    if (aim && af) {
-      const flat = Math.max(0.35, Math.sin(R.pitch()));
-      if (aim.reach) for (const [k] of aim.reach) {
-        const x = k % g.w, y = Math.floor(k / g.w); if (x === af.x && y === af.y) continue;
-        const q = at(x, y, 0.03); if (!inView(q)) continue;
-        const r = clampN(2.2, 6, R.unit(q[2]) * 0.085);
-        c.beginPath(); c.ellipse(q[0], q[1], r, r * flat, 0, 0, 7); c.fillStyle = 'rgba(247,215,116,0.95)'; c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#121827'; c.stroke();
-      }
-      const q = at(af.x, af.y, 0.03);
-      if (inView(q)) { const r = R.unit(q[2]) * 0.52; c.beginPath(); c.ellipse(q[0], q[1], r, r * flat, 0, 0, 7); c.lineWidth = 5; c.strokeStyle = K.halo; c.stroke(); c.lineWidth = 2.5; c.strokeStyle = AMBER; c.stroke(); }
-      if (aim.ghost && aim.ghost.path) {
-        trail([[af.x, af.y], ...walk(af, aim.ghost.path)]);
-        c.lineCap = 'round'; c.strokeStyle = K.halo; c.lineWidth = Math.max(5, s * 0.18); c.stroke(); c.strokeStyle = RUBY; c.lineWidth = Math.max(2.5, s * 0.09); c.stroke(); c.lineCap = 'butt';
-      }
-    }
-    // marches already ordered, and the one being written
-    const d = ui.draft, df = d && d.code === 'V1' ? sponsorForce(g, d.who) : undefined;
-    const routes: { f: Force; path: string; mode: string; live: boolean; ghost?: boolean }[] = [];
-    for (const o of P.orders) if (o.code === 'V1' && g.forces[o.who] && o.uid !== ui.editing) routes.push({ f: g.forces[o.who], path: String(o.p.path || ''), mode: o.p.mode, live: false });
-    for (const o of ui.ghost) if (o.code === 'V1' && g.forces[o.who]) routes.push({ f: g.forces[o.who], path: String(o.p.path || ''), mode: o.p.mode, live: false, ghost: true });
-    if (df && d!.p.path) routes.push({ f: df, path: String(d!.p.path), mode: d!.p.mode, live: true });
-    for (const r of routes) {
-      const reach = trimPath(g, r.f, r.path, r.mode === 'forced' ? 1.3 : r.mode === 'stealth' ? 0.7 : 1).length, pts = walk(r.f, r.path);
-      let prev: number[] = [r.f.x, r.f.y];
-      pts.forEach((p, i) => {
-        trail([prev, p]);
-        c.lineCap = 'round'; c.strokeStyle = K.halo; c.lineWidth = Math.max(4, s * 0.15); c.stroke();
-        c.strokeStyle = r.ghost ? AMBER : RUBY; c.globalAlpha = r.live || r.ghost ? 1 : 0.7; c.lineWidth = Math.max(2, s * 0.075); c.setLineDash(i < reach ? [] : [s * 0.14, s * 0.16]); c.stroke(); c.setLineDash([]); c.globalAlpha = 1; c.lineCap = 'butt';
-        if (i === reach - 1 || i === pts.length - 1) { const q = at(p[0], p[1], 0.035); if (q[2] > 0) { c.beginPath(); c.fillStyle = i === reach - 1 ? RUBY : '#fcfdfd'; c.arc(q[0], q[1], Math.max(3.5, s * 0.11), 0, 7); c.fill(); c.strokeStyle = i === reach - 1 ? '#fcfdfd' : RUBY; c.lineWidth = 1.5; c.stroke(); } }
-        prev = p;
-      });
-    }
-    // what a plan being weighed goes after, ringed
-    for (const o of ui.ghost) {
-      const t = 'target' in o.p ? g.forces[+o.p.target] : undefined; if (!t || t.x < 0) continue;
-      const q = at(t.x, t.y, 0.03); if (!inView(q)) continue;
-      const r = R.unit(q[2]) * 0.62, flat = Math.max(0.35, Math.sin(R.pitch()));
-      c.beginPath(); c.ellipse(q[0], q[1], r, r * flat, 0, 0, 7); c.lineWidth = 6; c.strokeStyle = K.halo; c.stroke(); c.lineWidth = 3; c.strokeStyle = RUBY; c.stroke();
-    }
-    // contests the house can see: a pennon where the heralds have called one
-    for (const k of g.contests || []) {
-      if (k.done) continue;
-      const q = R.project(k.x + 0.2, R.heightAt(k.x + 0.2, k.y + 0.8), k.y + 0.8); if (!inView(q)) continue;
-      const u = clampN(5, 12, R.unit(q[2]) * 0.2);
-      c.strokeStyle = '#121827'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[0], q[1] - u * 2.6); c.stroke();
-      c.beginPath(); c.fillStyle = AMBER; c.moveTo(q[0], q[1] - u * 2.6); c.lineTo(q[0] + u * 1.7, q[1] - u * 2.1); c.lineTo(q[0], q[1] - u * 1.5); c.closePath(); c.fill(); c.stroke();
-    }
-  }
-
-  // holdings: your own first, then seats and towns, so the plates that matter most find room
-  const plates = new Map<number, number[]>();
-  const rank = (h: Holding) => (h.mine ? 4 : 0) + (h.seat ? 2 : 0) + (MAJOR[h.kind] ? 1 : 0);
-  for (const h of sites.filter(h => !h.lair).sort((a, b) => rank(b) - rank(a))) {
-    const q = at(h.x, h.y, TOP[h.kind] ?? 0.2); if (!inView(q)) continue;
-    const u = R.unit(q[2]), major = MAJOR[h.kind] || h.mine || h.seat; if (u < 12 && !major) continue;
-    const o = { arms: armsFor(g, h.pos), own: h.mine, stem: clampN(4, 12, u * 0.3), alpha: h.stale ? 0.62 : 1 };
-    if (!((u >= 24 || (major && u >= 16)) && plate(q[0], q[1], { ...o, name: h.name, star: h.seat }))) { if (!plate(q[0], q[1], { ...o, size: u < 12 ? 15 : ph - 2 })) continue; }
-    plates.set(h.y * g.w + h.x, taken[taken.length - 1]);
-  }
-  // forces in the field: a badge of arms at the corner of the province, up to three to a province
-  const banners = new Map<number, { pos: number; mine: boolean; party: boolean; stale: boolean }[]>();
-  const banner = (x: number, y: number, pos: number, mine: boolean, party: boolean, stale: boolean) => { const k = y * g.w + x; if (!banners.has(k)) banners.set(k, []); banners.get(k)!.push({ pos, mine, party, stale }); };
-  for (const f of ownForces(g, P.id)) if (f.type === 'field') banner(f.x, f.y, f.pos, true, soldiers(f) === 0, false);
-  for (const sn of Object.values(P.seen) as Seen[]) if (sn.type === 'field') banner(sn.x, sn.y, sn.pos, false, sn.kind === 'Party', sn.turn < g.turn - 1);
-  for (const [k, list] of banners) {
-    const x = k % g.w, y = Math.floor(k / g.w), q = R.project(x + 0.84, R.heightAt(x + 0.84, y + 0.7) + 0.03, y + 0.7); if (!inView(q)) continue;
-    const u = R.unit(q[2]);
-    list.sort((a, b) => +a.mine - +b.mine);
-    list.slice(-3).forEach((b, i, l) => {
-      if (u < 9 && !b.mine) return;
-      const z = (u < 14 ? 16 : ph) - (b.party ? 4 : 0), n = l.length - 1 - i, by = plates.get(k);
-      // a force in a holding stands at the end of the holding's plate, so the name stays readable
-      if (by) plate(by[2] - 4 + z / 2 + n * z * 0.7, by[3] - 4, { arms: armsFor(g, b.pos), own: b.mine, stem: 0, alpha: b.stale ? 0.55 : 1, size: z, force: true });
-      else plate(q[0] - n * z * 0.7, q[1] - n * 3, { arms: armsFor(g, b.pos), own: b.mine, stem: clampN(3, 8, u * 0.2), alpha: b.stale ? 0.55 : 1, size: z, force: true });
-    });
-  }
-
-  if (!playing) return;
-  // the month played back: the marches first, then each battle and event in its turn
-  const marches = playing.filter(e => e.k === 'march') as Extract<Ev, { k: 'march' }>[], f = marches.length ? Math.min(1, playT! / MARCH_MS) : 1, ease = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
-  const mine = armsFor(g, P.id);
-  for (const m of [...marches].sort((a, b) => +b.own - +a.own)) {
-    const p = along(m.pts, ease), col = m.own ? RUBY : night ? '#c9cfdb' : '#2c3447';
-    trail([...m.pts.slice(0, p.i + 1), [p.x, p.y]]);
-    c.lineCap = 'round'; c.strokeStyle = K.halo; c.lineWidth = Math.max(4, s * 0.16); c.stroke();
-    c.strokeStyle = col; c.lineWidth = Math.max(2, s * 0.075); c.setLineDash(m.own ? [] : [s * 0.16, s * 0.16]); c.stroke(); c.setLineDash([]); c.lineCap = 'butt';
-    const q = at(p.x, p.y, 0.06); if (q[2] <= 0) continue;
-    if (m.own) plate(q[0], q[1], { arms: mine, own: true, stem: 5, force: true });
-    else { c.beginPath(); c.fillStyle = '#fcfdfd'; c.arc(q[0], q[1] - 6, 6, 0, 7); c.fill(); c.strokeStyle = col; c.lineWidth = 2; c.stroke(); }
-    if (s >= 20 && f < 1) { // the marcher's name, unless another name already stands there
-      c.font = font; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
-      const ty = q[1] - (m.own ? ph + 12 : 18), tw = c.measureText(m.name).width / 2 + 4, r = [q[0] - tw, ty - fs, q[0] + tw, ty + 4];
-      if (room(r)) { taken.push(r); c.lineWidth = 3; c.strokeStyle = K.halo; c.strokeText(m.name, q[0], ty); c.fillStyle = K.text; c.fillText(m.name, q[0], ty); }
-    }
-  }
-  const t2 = playT! - (marches.length ? MARCH_MS : 0), flat = Math.sin(R.pitch());
-  beats(playing).forEach((e, i) => {
-    const age = t2 - i * BEAT_MS; if (age < 0) return;
-    const q = at(e.x, e.y, 0.05); if (q[2] <= 0) return;
-    const u = R.unit(q[2]), pop = Math.min(1, age / 260), r = Math.max(9, u * 0.3) * (0.6 + 0.4 * pop), x = q[0], y = q[1] - r * 0.6;
-    if (age < BEAT_MS) { const rr = r + (age / BEAT_MS) * u * 1.4; c.beginPath(); c.strokeStyle = e.k === 'battle' ? `rgba(194,38,46,${1 - age / BEAT_MS})` : `rgba(240,180,41,${1 - age / BEAT_MS})`; c.lineWidth = 3; c.ellipse(q[0], q[1], rr, rr * flat, 0, 0, 7); c.stroke(); }
-    if (e.k === 'battle') crossed(c, x, y, r * 0.8, e.won ? EMERALD : RUBY);
-    else { c.beginPath(); c.fillStyle = e.tone === 'bad' ? RUBY : e.tone === 'good' ? EMERALD : AMBER; c.strokeStyle = '#fcfdfd'; c.lineWidth = 2; c.moveTo(x, y - r); c.lineTo(x + r * 0.7, y); c.lineTo(x, y + r); c.lineTo(x - r * 0.7, y); c.closePath(); c.fill(); c.stroke(); }
-  });
-}
-
 /** How long the map keeps its full pace after the last thing the player did, and the sharpest the relief is drawn. */
 const AWAKE_MS = 8000, GL_DPR = 1.5;
+/** Chronicles whose chart has been unrolled since the game was opened: the first look comes down from high above it. */
+const unrolled = new Set<string>();
 
 function ReliefMap(p: MapProps & { lost: () => void }) {
   const ui = useUI();
   const { g, P } = ui;
   const aim = useAim(ui), ghost = useRef<Aim['ghost']>(null);
   const wrap = useRef<HTMLDivElement>(null), glc = useRef<HTMLCanvasElement>(null), over = useRef<HTMLCanvasElement>(null);
-  const relief = useRef<Relief | null>(null), cam = useRef<Camera>({ x: g.w / 2, z: g.h / 2, s: 34, yaw: 0 });
+  const thin = useRef<HTMLCanvasElement>(null), life = useRef<Life>(null as any); if (!life.current) life.current = createLife();
+  const relief = useRef<Relief | null>(null), cam = useRef<Camera>({ x: g.w / 2, z: g.h / 2, s: 34, yaw: 0 }), hits = useRef<Hit[]>([]);
+  /** A flight of the eye from one view to another, and whether the sheet has been inked yet. */
+  const flight = useRef<{ from: Camera; to: Camera; t0: number; ms: number } | null>(null), inked = useRef('');
   const dirty = useRef(true), playT = useRef<number | null>(null);
   const [hover, setHover] = useState<[number, number] | null>(null);
   const [caption, setCaption] = useState('');
   const [turned, setTurned] = useState(false);
   const world = useMemo(() => worldOf(g, P), [g.name, g.seed, g.w, g.h, g.turn, P.id, ui.ver]);
-  const live = useRef({ ui, hover, world, aim }); live.current = { ui, hover, world, aim };
+  const season = seasonOf(g), live = useRef({ ui, hover, world, aim, season }); live.current = { ui, hover, world, aim, season };
   // redraw when something on the map changed, not on every render: the game's clock re-renders the screen each second
   useEffect(() => { dirty.current = true; }, [ui, hover, world, aim?.fid, aim?.reach]);
   const touches = useRef(new Map<number, { x: number; y: number }>());
   const drag = useRef<{ x: number; y: number; moved: boolean; turn: boolean; march?: number } | null>(null), pinch = useRef<{ d: number; s: number } | null>(null);
 
-  const clampView = () => {
-    const c = cam.current, b = live.current.world.box;
-    c.s = clampN(g.world ? 7 : 12, 120, c.s); c.x = clampN(b[0] - 1, b[2] + 1, c.x); c.z = clampN(b[1] - 1, b[3] + 1, c.z); dirty.current = true;
+  /** As far off as the eye can go: until the whole sheet lies before it on the table. */
+  const farthest = () => { const S = sheetOf(g.w, g.h), el = glc.current; return el && el.clientWidth ? Math.max(2.6, Math.min(el.clientWidth / S.w, el.clientHeight / S.h) * 0.94) : 7; };
+  const clampView = (c = cam.current) => { c.s = clampN(farthest(), 120, c.s); c.x = clampN(-7, g.w + 7, c.x); c.z = clampN(-7, g.h + 7, c.z); dirty.current = true; };
+  /** Takes the eye to another view, in a glide unless the player has asked for stillness. */
+  const fly = (to: Partial<Camera>, ms = 700) => {
+    const c = cam.current, end = { ...c, ...to }; clampView(end);
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) { cam.current = end; clampView(); return; }
+    flight.current = { from: { ...c }, to: end, t0: performance.now(), ms }; dirty.current = true;
   };
-  const centerOn = (x: number, y: number) => { cam.current.x = x + 0.5; cam.current.z = y + 0.5; clampView(); };
+  const centerOn = (x: number, y: number) => fly({ x: x + 0.5, z: y + 0.5, s: Math.max(cam.current.s, 20) });
   // zooming keeps the ground under the pointer where it is
   const zoom = (f: number, mx?: number, my?: number) => {
     const R = relief.current, el = glc.current, c = cam.current; if (!R || !el) return;
     const x = mx ?? el.clientWidth / 2, y = my ?? el.clientHeight / 2;
-    R.aim(c); const a = R.ground(x, y);
-    c.s = clampN(g.world ? 7 : 12, 120, c.s * f);
+    flight.current = null; R.aim(c); const a = R.ground(x, y);
+    c.s = clampN(farthest(), 120, c.s * f);
     R.aim(c); const b = R.ground(x, y);
     c.x += a[0] - b[0]; c.z += a[1] - b[1]; clampView();
   };
 
   useEffect(() => {
-    const el = glc.current!, ov = over.current!, R = createRelief(el);
+    const el = glc.current!, ov = over.current!, th = thin.current!, R = createRelief(el);
     if (!R) { p.lost(); return; }
     relief.current = R; // the world is handed over by the effect below, which also runs now
     const still = window.matchMedia('(prefers-reduced-motion: reduce)'), t0 = performance.now();
@@ -755,38 +554,68 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     const mo = new MutationObserver(wake); mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     const ro = new ResizeObserver(wake); ro.observe(el);
     document.fonts?.ready.then(wake); // the names are drawn in fonts that may still be on their way
+    muster().then(wake); whenSightsCome(wake); picture('oak').then(im => { if (im && relief.current === R) { R.setTable(im); wake(); } });
     const gone = (e: Event) => { e.preventDefault(); p.lost(); };
     el.addEventListener('webglcontextlost', gone);
+    let breath = -1e9;
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
-      const goal = isDark() ? 1 : 0, busy = dirty.current || night !== goal || playT.current !== null;
-      if (busy) stir = now;
+      const goal = isDark() ? 1 : 0, fl = flight.current, moved = dirty.current || night !== goal || playT.current !== null || !!fl;
+      if (moved) stir = now;
       // anything the player does is drawn at once; the sea and the clouds move at an easy pace while the player is
       // at the map, and slow to a few frames a second once it has been left alone, so an open tab does not keep the
-      // graphics card working flat out
-      if (!busy && (still.matches || now - last < (now - stir < AWAKE_MS ? 40 : 250))) return;
+      // graphics card working flat out. What walks and flies is drawn on a thin sheet by itself, which costs little
+      const awake = now - stir < AWAKE_MS, ground = moved || (!still.matches && now - last >= (awake ? 40 : 250)), stirs = ground || (!still.matches && now - breath >= (now - stir < 60000 ? 90 : 250));
+      if (!stirs) return;
       const w = el.clientWidth, h = el.clientHeight; if (!w || !h) return;
       // a city, a host, a person or the month's tour covers the map, which is only hidden beneath it: draw nothing
-      if (live.current.ui.scene.k !== 'map' || live.current.ui.recap) return;
-      night += clampN(-0.07, 0.07, goal - night);
+      const { ui: u, hover: hv, world: wd, aim: am, season: sn } = live.current;
+      if (u.scene.k !== 'map' || u.recap) return;
+      if (fl) { const t = Math.min(1, Math.max(0, (now - fl.t0) / fl.ms)), e = t * t * t * (t * (t * 6 - 15) + 10), c = cam.current, k = Math.exp(Math.log(fl.from.s) + (Math.log(fl.to.s) - Math.log(fl.from.s)) * e), m = fl.from.s === fl.to.s ? e : (1 / fl.from.s - 1 / k) / (1 / fl.from.s - 1 / fl.to.s); c.s = k; c.x = fl.from.x + (fl.to.x - fl.from.x) * m; c.z = fl.from.z + (fl.to.z - fl.from.z) * m; if (t >= 1) flight.current = null; }
       // the lettering is drawn sharp; the relief, whose every pixel is costly, a little softer on a fine screen
-      const dpr = Math.min(2, window.devicePixelRatio || 1), gdpr = Math.min(GL_DPR, dpr);
-      for (const [cv, k] of [[el, gdpr], [ov, dpr]] as [HTMLCanvasElement, number][]) if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
-      const { ui: u, hover: hv, world: wd, aim: am } = live.current, d = u.draft, spot = d ? (Object.values(d.p).find(x => Array.isArray(x) && x.length === 2) as [number, number] | undefined) : undefined;
-      dirty.current = false; last = now;
-      R.render(cam.current, { time: (now - t0) / 1000, night, hover: u.playing ? null : hv, sel: u.playing ? null : u.sel, spot: u.playing ? null : spot || null });
-      const c = ov.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
-      drawOver(c, R, u, wd.sites, w, h, cam.current.s, playT.current, night > 0.5, am ? { ...am, ghost: ghost.current } : null);
+      const dpr = Math.min(2, window.devicePixelRatio || 1), gdpr = Math.min(GL_DPR, dpr); let sized = false;
+      for (const [cv, k] of [[el, gdpr], [ov, dpr], [th, dpr]] as [HTMLCanvasElement, number][]) if (cv.width !== Math.round(w * k) || cv.height !== Math.round(h * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); sized = true; }
+      if (ground || sized) {
+        night += clampN(-0.07, 0.07, goal - night);
+        const d = u.draft, spot = d ? (Object.values(d.p).find(x => Array.isArray(x) && x.length === 2) as [number, number] | undefined) : undefined;
+        R.render(cam.current, { time: (now - t0) / 1000, night, hover: u.playing ? null : hv, sel: u.playing ? null : u.sel, spot: u.playing ? null : spot || null, ...sn });
+        last = now;
+      }
+      if (moved || sized) { // the names and the hosts are laid down again only when something about them has changed
+        dirty.current = false; const c = ov.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h);
+        hits.current = drawOver(c, R, u, wd.sites, w, h, cam.current.s, playT.current, night > 0.5, dpr, am ? { ...am, ghost: ghost.current } : null, u.word);
+      }
+      const c = th.getContext('2d')!; c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, h); life.current.draw(c, R, w, h, cam.current.s, now, night, still.matches); breath = now;
     };
     raf = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(raf); mo.disconnect(); ro.disconnect(); el.removeEventListener('webglcontextlost', gone); R.dispose(); relief.current = null; };
   }, []);
   useEffect(() => { relief.current?.setWorld(world.inp); clampView(); }, [world.key]);
-  // a new chronicle opens on the house's home, close enough that a small known world fills the frame
+  useEffect(() => { life.current.setWorld(g, P, world.sites); dirty.current = true; }, [world.key, P.rumours?.length]);
+  // the chart is inked once, when the hands it is lettered in have come; again only if the world has grown, or a
+  // country has become known well enough to be named on the land itself
+  const names = useMemo(() => (g.world?.regions || []).filter(q => { let n = 0; for (let y = q.ry * RH; y < (q.ry + 1) * RH; y += 2) for (let x = q.rx * RW; x < (q.rx + 1) * RW; x += 2) if (P.explored[y * g.w + x]) n++; return n < 8; }), [world.key]);
   useEffect(() => {
-    const home = g.forces[P.home] || ownForces(g, P.id)[0], el = glc.current, b = live.current.world.box;
-    if (el && el.clientWidth) cam.current.s = clampN(30, 58, Math.min(el.clientWidth / (b[2] - b[0] + 2), el.clientHeight / (b[3] - b[1] + 1)));
-    if (home) centerOn(home.x, home.y);
+    const R = relief.current, key = `${g.name}|${g.world?.id || ''}|${g.w}x${g.h}|${names.map(n => n.name).join()}`; if (!R || inked.current === key) return;
+    let gone = false;
+    Promise.all(LETTERS.map(f => document.fonts.load(f).catch(() => []))).then(() => {
+      if (gone || relief.current !== R) return;
+      const S = sheetOf(g.w, g.h), most = window.innerWidth < 700 ? 2048 : 3400, u = Math.min(46, Math.floor(most / Math.max(S.w, S.h)));
+      let seed = 7; for (const ch of g.world?.id || g.name) seed = (seed * 31 + ch.charCodeAt(0)) | 0;
+      R.setSheet(inkChart({ w: g.w, h: g.h, seed: Math.abs(seed), title: 'The Realm of Lewilyn', regions: names.map(n => ({ name: n.name, x: (n.rx + 0.5) * RW, y: (n.ry + 0.5) * RH })) }, u), S);
+      inked.current = key; dirty.current = true;
+    });
+    return () => { gone = true; };
+  }, [names, g.name]);
+  // a chronicle opens on the whole chart, and the eye comes down from there to the house's own door
+  useEffect(() => {
+    const home = g.forces[P.home] || ownForces(g, P.id)[0], el = glc.current, b = live.current.world.box; if (!el || !home) return;
+    const to = { x: home.x + 0.5, z: home.y + 0.5, s: clampN(30, 48, Math.min(el.clientWidth / (b[2] - b[0] + 6), el.clientHeight / (b[3] - b[1] + 5))), yaw: 0 }, key = `${g.name}|${P.id}`;
+    cam.current = { ...cam.current, ...to }; clampView(); if (unrolled.has(key)) return;
+    cam.current = { x: g.w / 2, z: g.h / 2, s: farthest(), yaw: 0 }; clampView(); const from = { ...cam.current };
+    // it waits until the map is in sight and the sheet is inked
+    const id = setInterval(() => { const u = live.current.ui; if (u.scene.k !== 'map' || u.recap || !inked.current || document.querySelector('.veil')) return; clearInterval(id); unrolled.add(key); if (cam.current.s === from.s && cam.current.x === from.x) fly(to, 2600); }, 200);
+    return () => clearInterval(id);
   }, [g.name]);
   useEffect(() => { if (ui.center) centerOn(ui.center.x, ui.center.y); }, [ui.center?.n]);
 
@@ -797,7 +626,7 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     for (const e of pl.evs) { if (e.k === 'march') for (const q of e.pts) { xs.push(q[0]); ys.push(q[1]); } else { xs.push(e.x); ys.push(e.y); } }
     if (xs.length && glc.current) {
       const c = cam.current, w = glc.current.clientWidth, h = glc.current.clientHeight, ax = Math.min(...xs) - 2, bx = Math.max(...xs) + 3, ay = Math.min(...ys) - 2, by = Math.max(...ys) + 3;
-      c.s = clampN(14, 44, Math.min(w / (bx - ax), h / (by - ay))); c.x = (ax + bx) / 2; c.z = (ay + by) / 2; clampView();
+      fly({ s: clampN(14, 44, Math.min(w / (bx - ax), h / (by - ay))), x: (ax + bx) / 2, z: (ay + by) / 2 }, 600);
     }
     const len = playLen(pl.evs), t0 = performance.now(), bs = beats(pl.evs), lead = pl.evs.some(e => e.k === 'march') ? MARCH_MS : 0;
     let raf = 0, last = '';
@@ -821,6 +650,8 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
     const c = R.pick(mx, my);
     return c && c[0] >= 0 && c[1] >= 0 && c[0] < g.w && c[1] < g.h ? c : null;
   };
+  /** What stands on the overlay under a pixel: a rumour's mark or a host. */
+  const hitAt = (e: { clientX: number; clientY: number }): Hit | undefined => { const [x, y] = spotOf(e); return [...hits.current].reverse().find(h => Math.hypot(h.x - x, h.y - y) <= h.r); };
   const spread = () => { const [a, b] = [...touches.current.values()]; return { d: Math.hypot(a.x - b.x, a.y - b.y), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; };
 
   return (
@@ -828,7 +659,7 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
       <canvas ref={glc} class="relief-land"
         onContextMenu={e => e.preventDefault()}
         onPointerDown={e => {
-          const [x, y] = spotOf(e); touches.current.set(e.pointerId, { x, y });
+          const [x, y] = spotOf(e); touches.current.set(e.pointerId, { x, y }); flight.current = null;
           try { glc.current!.setPointerCapture(e.pointerId); } catch { /* the pointer has already gone */ }
           if (touches.current.size === 2) { pinch.current = { d: spread().d, s: cam.current.s }; drag.current = null; }
           else {
@@ -853,7 +684,7 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
             if (d.turn) { c.yaw -= (x - d.x) * 0.008; if (!turned) setTurned(true); }
             else { R.aim(c); const a = R.ground(d.x, d.y), b = R.ground(x, y); c.x += a[0] - b[0]; c.z += a[1] - b[1]; }
             d.x = x; d.y = y; clampView();
-          } else if (e.pointerType === 'mouse') { const c = cellAt(e); if (c?.[0] !== hover?.[0] || c?.[1] !== hover?.[1]) setHover(c); }
+          } else if (e.pointerType === 'mouse') { const c = cellAt(e); glc.current!.classList.toggle('over', !ui.pick && !!hitAt(e)); if (c?.[0] !== hover?.[0] || c?.[1] !== hover?.[1]) setHover(c); }
         }}
         onPointerUp={e => {
           const d = drag.current, held = touches.current.delete(e.pointerId);
@@ -861,12 +692,17 @@ function ReliefMap(p: MapProps & { lost: () => void }) {
           drag.current = null;
           const gh = ghost.current; ghost.current = null; dirty.current = true;
           if (held && d && d.march != null && d.moved) { if (gh && gh.path) p.onDrag(d.march, gh.x, gh.y); return; }
-          if (held && d && !d.moved && !d.turn) { const c = cellAt(e); if (c) p.onCell(c[0], c[1], e.shiftKey); }
+          if (held && d && !d.moved && !d.turn) {
+            const hit = ui.pick || ui.playing || (aim && !ui.locked) ? undefined : hitAt(e), f = hit?.k === 'host' ? g.forces[hit.id] : undefined, sn = hit?.k === 'host' ? P.seen[hit.id] : undefined;
+            if (hit?.k === 'word') { ui.hear(ui.word === hit.id ? null : hit.id); return; }
+            const c: [number, number] | null = f && f.pos === P.id ? [f.x, f.y] : sn ? [sn.x, sn.y] : cellAt(e); if (c) p.onCell(c[0], c[1], e.shiftKey);
+          }
         }}
         onPointerCancel={e => { touches.current.delete(e.pointerId); pinch.current = null; drag.current = null; ghost.current = null; }}
         onPointerLeave={() => { if (!touches.current.size) setHover(null); }}
         onWheel={e => { e.preventDefault(); const [x, y] = spotOf(e); zoom(e.deltaY < 0 ? 1.12 : 1 / 1.12, x, y); }}
       />
+      <canvas ref={thin} class="relief-over" />
       <canvas ref={over} class="relief-over" />
       <Furniture hover={hover} caption={caption}>
         {turned && <Btn small onClick={() => { cam.current.yaw = 0; dirty.current = true; setTurned(false); }} title="Turn the map north up">North</Btn>}

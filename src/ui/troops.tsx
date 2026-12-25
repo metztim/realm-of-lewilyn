@@ -8,27 +8,35 @@ import { ART, CUTS, blank, picture } from './pictures';
 // its side's colour once and then used as often as it is needed.
 
 let sheet: HTMLImageElement | null = null, cloths: HTMLImageElement | null = null;
-/** Fetches the sheet of soldiers. True once it is there, and the picture can be laid. */
+/** Fetches the sheet of soldiers, once for the whole game. */
+export const muster = (): Promise<boolean> => Promise.all([picture('host'), picture('host-banner')]).then(([a, b]) => { sheet = a; cloths = b; return !!a; });
+/** True once the sheet is there, and the picture can be laid. */
 export function useSoldiers(): boolean {
   const [ready, set] = useState(!!sheet);
   useEffect(() => {
     if (ready) return;
     let live = true;
-    Promise.all([picture('host'), picture('host-banner')]).then(([a, b]) => { sheet = a; cloths = b; if (live) set(!!a); });
+    muster().then(ok => { if (live) set(ok); });
     return () => { live = false; };
   }, []);
   return ready;
 }
 
-const dressed = new Map<string, string>();
-/** One figure cut from the sheet, in this colour, by day or by night. */
-function dress(n: string, cloth: string, night: boolean): string {
-  const key = `${n} ${cloth} ${night}`, had = dressed.get(key); if (had) return had;
+/** One figure cut from the sheet and dyed, by day or by night, or nothing while the sheet is still on its way. */
+export function figure(n: string, cloth: string, night: boolean): HTMLCanvasElement | null {
+  if (!sheet || !CUTS.host?.[n]) return null;
   const [x, y, w, h] = CUTS.host[n], c = blank(w, h), k = c.getContext('2d')!, t = blank(w, h), d = t.getContext('2d')!;
-  k.drawImage(sheet!, x, y, w, h, 0, 0, w, h);
+  k.drawImage(sheet, x, y, w, h, 0, 0, w, h);
   if (cloths) { d.drawImage(cloths, x, y, w, h, 0, 0, w, h); d.globalCompositeOperation = 'source-in'; d.fillStyle = cloth; d.fillRect(0, 0, w, h); k.globalCompositeOperation = 'multiply'; k.drawImage(t, 0, 0); }
-  if (night && n !== 'fire') { k.globalCompositeOperation = 'multiply'; k.fillStyle = '#5c6cae'; k.fillRect(0, 0, w, h); k.globalCompositeOperation = 'destination-in'; k.drawImage(sheet!, x, y, w, h, 0, 0, w, h); }
-  const url = c.toDataURL('image/webp', 0.9); dressed.set(key, url); return url;
+  if (night && n !== 'fire') { k.globalCompositeOperation = 'multiply'; k.fillStyle = '#5c6cae'; k.fillRect(0, 0, w, h); k.globalCompositeOperation = 'destination-in'; k.drawImage(sheet, x, y, w, h, 0, 0, w, h); }
+  return c;
+}
+const dressed = new Map<string, string>();
+/** The same figure as a picture for a drawing in the page. */
+function dress(n: string, cloth: string, night: boolean): string {
+  const key = `${n} ${cloth} ${night}`; let url = dressed.get(key);
+  if (!url) { url = figure(n, cloth, night)?.toDataURL('image/webp', 0.9) ?? ''; if (url) dressed.set(key, url); }
+  return url;
 }
 
 /** How large the sheet is shown: a soldier stands about thirty points tall. */
@@ -44,8 +52,8 @@ const KIND = Object.fromEntries(Object.entries(TROOPS).map(([k, t]) => [t.name.t
 /** What a company is, whether or not its people are named before it: "riders" or "Marchfolk riders". */
 const kindOf = (what: string) => { const w = what.toLowerCase(); return KIND[w] || KIND[Object.keys(KIND).find(k => w.endsWith(' ' + k)) ?? ''] || 'guards'; };
 /** The few that have no picture of their own borrow a likeness, at their own size. */
-const LIKE: Record<string, [string, number]> = { giant: ['ogre', 1.7], wyvern: ['harpy', 2], drake: ['serpent', 2.4] };
-const BIG = /^(riders|knights|revenant|bear|serpent|troll|ogre|spider|harpy|giant|wyvern|drake)$/;
+export const LIKE: Record<string, [string, number]> = { giant: ['ogre', 1.7], wyvern: ['harpy', 2], drake: ['serpent', 2.4] };
+export const BIG = /^(riders|knights|revenant|bear|serpent|troll|ogre|spider|harpy|giant|wyvern|drake)$/;
 
 /** A company in ranks about its own middle. `up` faces it up the picture, so its ranks fall away below. */
 export function ranks(p: { full: number; alive: number; glass: string; up: boolean; night: boolean; fight?: boolean; what: string }) {

@@ -347,12 +347,12 @@ def _(k, M, r):
     for sx in (-1, 1):
         for y in (4, 34, 64, 94): k.box('stone', (sx * 22, y, 0), (7, 7, 2.4)); k.cyl('ashlar', (sx * 22, y, 2.4), 2.5, 21 if y != 34 or sx > 0 else 9, 2.3, 20); (y != 34 or sx > 0) and k.cyl('stone', (sx * 22, y, 23.4), 2.5, 2.4, 4.4, 20)
         [arch(k, 'ashlar', sx * 22, y + 2.4, y + 27.6, 26, 0, 4.4, None, 52) for y in (4, 34, 64)]; k.box('ashlar', (sx * 40, 45, 0), (3, 150, 60))
-    for x0, x1, z0, z1 in ((-42, -5, 0, 62), (5, 42, 0, 62), (-5, 5, 0, 22), (-5, 5, 50, 62)): k.box('ashlar', ((x0 + x1) / 2, 118, z0), (x1 - x0, 4, z1 - z0))
-    [k.box('stone', (0, 92 - i * 2, i * 2), (26 - i * 5, 20 - i * 4, 2)) for i in range(3)]; k.box('ashlar', (0, 88, 6), (13, 7, 6)); k.box('stone', (0, 88, 12), (15, 8.6, 1.4)); more(M); F = Fig(M, np.eye(3), (0, 86, 22), 1.35); sword(F, (0, 0, 2), (0, 0, -1), 9.4)
+    for x0, x1, z0, z1 in ((-42, -5, 0, 62), (5, 42, 0, 62), (-5, 5, 0, 37), (-5, 5, 56, 62)): k.box('ashlar', ((x0 + x1) / 2, 118, z0), (x1 - x0, 4, z1 - z0))
+    [k.box('stone', (0, 92 - i * 2, i * 2), (26 - i * 5, 20 - i * 4, 2)) for i in range(3)]; k.box('ashlar', (0, 88, 6), (13, 7, 6)); k.box('stone', (0, 88, 12), (15, 8.6, 1.4)); more(M); F = Fig(M, np.eye(3), (0, 86, 22), 1.35); sword(F, (0, 0, 2), (0, 0, -1), 9.4); glow((0, 80, 24), 1500, (1., .8, .4), .6)
     for _ in range(70): a, u = r.random() * 6.3, r.random() ** .5; x, y = -20 + math.cos(a) * 20 * u, 36 + math.sin(a) * 16 * u; k.box('ashlar', (x, y, -.4), (1.5 + 3 * r.random(), 1.5 + 2.4 * r.random(), 1 + 2.4 * r.random()), Rz(r.random() * 180) @ Rx(r.normal() * 20))
     [(k.cyl('white', (x, y, z), .6, 3 + 2 * r.random(), .55, 10), k.cyl('fire', (x, y, z + 5), .3, 1.6, .03, 8)) for x, y, z in ((-10, 80, 4), (-12, 83, 4), (10, 80, 4), (12.5, 84, 4))]; [glow((x, 78, 12), 900, (1., .6, .25)) for x in (-11, 11)]
     k.box('soot', (0, 50, 62), (90, 170, 1)); light('AREA', (0, 150, 84), (0, 84, 10), 520000, 9, (.75, .88, 1.)); light('AREA', (0, -30, 26), (0, 60, 8), 5200, 20, (.5, .6, .9)); world((.1, .14, .24), .25); camera((-7, -18, 11), (0, 84, 19), 34)
-    return dict(hy=.4, sky=dict(stops=[(0, bgr((.75, .86, .95))), (1, bgr((.6, .75, .9)))], seed=65), fog=(330, bgr((.2, .27, .36)), .5), after=lambda im, pt, sm: rays(im, *pt((0, 116, 48)), 60, 120, bgr((.75, .88, 1.)), .75, 5, 13), grade=dict(g=.7, sat=1.05, con=.3, vig=.5))
+    return dict(hy=.4, sky=dict(stops=[(0, bgr((.75, .86, .95))), (1, bgr((.6, .75, .9)))], seed=65), fog=(330, bgr((.2, .27, .36)), .5), after=lambda im, pt, sm: rays(im, *pt((0, 116, 48)), 60, 120, bgr((.75, .88, 1.)), .5, 5, 13), grade=dict(g=.7, sat=1.05, con=.3, vig=.5))
 
 @sight('inn')
 def _(k, M, r):

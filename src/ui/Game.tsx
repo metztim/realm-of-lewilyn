@@ -51,7 +51,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
   const [ver, setVer] = useState(0);
   const [now, setNow] = useState(Date.now());
   const [sel, setSel] = useState<[number, number] | null>(null);
-  const [center, setCenter] = useState<{ x: number; y: number; n: number } | null>(null);
+  const [center, setCenter] = useState<{ x: number; y: number; n: number } | null>(null), [word, setWord] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab | null>(null);
   const [draft, setDraft] = useState<Order | null>(null);
   const [editing, setEditing] = useState<number | null>(null);
@@ -102,7 +102,11 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         if (ch === 'host') { const fs = forces.filter(f => f.type === 'field'), f = fs.find(x => !marchOf(P, x.id) && !milOf(P, x.id)) || fs[0]; if (f) { setFocus(f.id); look(f.x, f.y); } }
       },
       play: evs => { if (evs.length) { setSel(null); setRecap(null); setTab(null); setScene({ k: 'map' }); setPlaying({ evs, n: Date.now() }); } }, stopPlay: () => setPlaying(null),
-      select: (x, y, c) => { setSel([x, y]); if (c) { setScene({ k: 'map' }); look(x, y); } },
+      word, hear: id => {
+        const r = id == null ? undefined : P.rumours?.find(x => x.id === id); setWord(r ? r.id : null); if (!r) return;
+        setTab(null); setRecap(null); setSel(null); setPickRaw(null); setScene({ k: 'map' }); look(r.x, r.y);
+      },
+      select: (x, y, c) => { setSel([x, y]); setWord(null); if (c) { setScene({ k: 'map' }); look(x, y); } },
       setTab, setDraft, setEditing, setFocus,
       open: s => { setVoice(v => (v?.stay ? v : null)); if (s.k !== 'map') { setPickRaw(null); setTab(null); } if (s.k !== 'people') setPerson(null); setRecap(null); setScene(s); },
       compose: (who, code) => {
@@ -127,7 +131,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
         say(`Taken back: ${SPECS[o.code]?.name.toLowerCase() || 'the order'}.`, () => act(g => { const list = g.pos[g.player].orders; if (!list.some(x => x.uid === o.uid)) list.splice(Math.min(i, list.length), 0, o); }));
       },
     };
-  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, plan, ms, seats, ahead, recap, link, ghost, person]);
+  }, [g, ver, sel, center, tab, draft, editing, pick, locked, net, playing, scene, focus, plan, ms, seats, ahead, recap, link, ghost, person, word]);
 
   // ---------- the table: what the assistant lays on it, this desk shows
   const shownKey = p.table ? `lewilyn-shown:${net ? net.seat.id : g.name}` : '', shown = useRef(-1);
@@ -175,14 +179,15 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
       if (ways) { setWays(null); began.set(g); return; }
       if (tab) { setTab(null); return; }
       if (recap) { setRecap(null); return; }
+      if (word != null) { setWord(null); return; }
       if (draft) { setDraft(null); setEditing(null); setPickRaw(null); } else if (scene.k !== 'map') setScene({ k: 'map' }); else if (focus != null) setFocus(null); else setSel(null);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [draft, scene, focus, ended, recap, ways, tab]);
+  }, [draft, scene, focus, ended, recap, ways, tab, word]);
 
   /** The desk as a new month finds it. */
-  const fresh = () => { clear(); setScene({ k: 'map' }); setFocus(null); setSel(null); setToast(null); setVoice(null); setRecap(null); setTab(null); setPerson(null); if (g.over) setEnded(true); };
+  const fresh = () => { clear(); setScene({ k: 'map' }); setFocus(null); setSel(null); setToast(null); setVoice(null); setRecap(null); setTab(null); setPerson(null); setWord(null); if (g.over) setEnded(true); };
   const ride = () => { runCourier(g); saveSoon(g); flush(); fresh(); setVer(v => v + 1); };
   const tick = useRef(0);
   useEffect(() => {
@@ -229,6 +234,7 @@ export function GameScreen(p: { g: Game; onClose: () => void; net?: Net; hold?: 
       if (fo.x === x && fo.y === y && !shift) { setSel([x, y]); return; }
       march(fo.id, x, y, shift); return;
     }
+    setWord(null);
     if (field) { setFocus(field.id); setSel(null); return; }
     if (sel && sel[0] === x && sel[1] === y && mine[0]?.type === 'location') { setScene({ k: 'city', id: mine[0].id }); return; }
     setSel([x, y]);
