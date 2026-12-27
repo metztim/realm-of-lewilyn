@@ -314,7 +314,7 @@ The people, towns, hosts, far-off sights, and miniatures are painted pictures ma
 | `src/ui/counsel.ts` | The council's advice, built on the same code that writes a steward-run house's orders, and the helpers that place and describe orders given from the picture. |
 | `src/ui/advisors.ts` | The council's seats, the courses and their goals, the choices in each decision, the opinion on an order in hand, and the stops of the inspection. |
 | `electron/` | The desktop shell. The page runs sandboxed and reaches save files through a four-call bridge. |
-| `site/` | The game's page, a single HTML file that lists the servers in `servers.json` and the worlds on each. |
+| `site/` | The game's page: one HTML file with its pictures and short clips, which lists the servers in `servers.json` and the worlds on each. `npm run site:publish` copies it into a `timmetz-nl` checkout beside this one. The trailer is kept only there, in `public/realm-of-lewilyn/trailer/`, because of its size. |
 | `deploy/` | What a host needs to keep the server running on a Mac. |
 | `scripts/` | The update script for a server, the headless simulation, the living-world simulation, the order smoke test, the shared-play test, the assistant's test (`npm run test:mcp`), the fuzzer, and the replay of the council's advice. |
 
